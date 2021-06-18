@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Timers;
 
 namespace JosephSeedBot
 {
@@ -140,7 +141,12 @@ namespace JosephSeedBot
                 /*Environment.GetEnvironmentVariable("DiscordToken")*/);
             await _client.StartAsync();
 
-            await _client.SetGameAsync("Preaching to Eden's Gate", null, ActivityType.Playing);
+            //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
+            System.Timers.Timer aTimer = new System.Timers.Timer();
+            aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
+            aTimer.Interval = 60000 * 30;
+            aTimer.Enabled = true;
+            Status_Tick(null, null);
 
             // Wait infinitely so your bot actually stays connected.
             await Task.Delay(Timeout.Infinite);
@@ -270,6 +276,23 @@ namespace JosephSeedBot
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Red);
             await channel.SendMessageAsync("My children, member left us.", false, builder.Build());
+        }
+
+        private async void Status_Tick(object source, ElapsedEventArgs e)
+        {
+            string status = "";
+
+            Random random = new();
+            int rnd = random.Next(1, 7);
+
+            if (rnd == 1) status = "Preaching at Joseph's Compound";
+            if (rnd == 2) status = "Preaching at Eden's Convent";
+            if (rnd == 3) status = "Visiting Veteran's Center";
+            if (rnd == 4) status = "Seeing status of John's Gate";
+            if (rnd == 5) status = "Checking Bliss at Faith's Gate";
+            if (rnd == 6) status = "Relaxing...";
+
+            await _client.SetGameAsync(status, null, ActivityType.Playing);
         }
     }
 
@@ -468,7 +491,7 @@ namespace JosephSeedBot
         // ~binhex <type> <value>
         [Command("binhex")]
         [Summary("Convert a defined type to BinHex value.")]
-        public async Task BinHexAsync(string type, string value)
+        public async Task BinHexAsync(string type, [Remainder] string value)
         {
             try
             {
