@@ -1,0 +1,631 @@
+﻿using Discord;
+using Discord.Commands;
+using Discord.WebSocket;
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace JosephSeedBot
+{
+    class Program
+    {
+        public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+
+        const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
+
+        public static string cultEmote = "<:Cult:847021965737852938>";
+        public static string happyFatherEmote = "<:HappyFather:846442150577438750>";
+
+        const ulong channelWelcome = 846424999522467914;
+        const ulong channelGoodbye = 854261305736167474;
+
+        // Program entry point
+        static void Main(string[] args)
+        {
+            // Call the Program constructor, followed by the 
+            // MainAsync method and wait until it finishes (which should be never).
+            new Program().MainAsync().GetAwaiter().GetResult();
+        }
+
+        private readonly DiscordSocketClient _client;
+
+        // Keep the CommandService and DI container around for use with commands.
+        // These two types require you install the Discord.Net.Commands package.
+        private readonly CommandService _commands;
+        private readonly IServiceProvider _services;
+
+        private Program()
+        {
+            _client = new DiscordSocketClient(new DiscordSocketConfig
+            {
+                // How much logging do you want to see?
+                LogLevel = LogSeverity.Info,
+
+                // If you or another service needs to do anything with messages
+                // (eg. checking Reactions, checking the content of edited/deleted messages),
+                // you must set the MessageCacheSize. You may adjust the number as needed.
+                //MessageCacheSize = 50,
+
+                // If your platform doesn't have native WebSockets,
+                // add Discord.Net.Providers.WS4Net from NuGet,
+                // add the `using` at the top, and uncomment this line:
+                //WebSocketProvider = WS4NetProvider.Instance
+            });
+
+            _commands = new CommandService(new CommandServiceConfig
+            {
+                // Again, log level:
+                LogLevel = LogSeverity.Info,
+
+                // There's a few more properties you can set,
+                // for example, case-insensitive commands.
+                CaseSensitiveCommands = false,
+            });
+
+            // Subscribe the logging handler to both the client and the CommandService.
+            _client.Log += Log;
+            _commands.Log += Log;
+
+            // Setup your DI container.
+            //_services = ConfigureServices();
+
+        }
+
+        // If any services require the client, or the CommandService, or something else you keep on hand,
+        // pass them as parameters into this method as needed.
+        // If this method is getting pretty long, you can seperate it out into another file using partials.
+        /*private static IServiceProvider ConfigureServices()
+        {
+            var map = new ServiceCollection()
+                // Repeat this for all the service classes
+                // and other dependencies that your commands might need.
+                .AddSingleton(new SomeServiceClass());
+
+            // When all your required services are in the collection, build the container.
+            // Tip: There's an overload taking in a 'validateScopes' bool to make sure
+            // you haven't made any mistakes in your dependency graph.
+            return map.BuildServiceProvider();
+        }*/
+
+        // Example of a logging handler. This can be re-used by addons
+        // that ask for a Func<LogMessage, Task>.
+        private static Task Log(LogMessage message)
+        {
+            switch (message.Severity)
+            {
+                case LogSeverity.Critical:
+                case LogSeverity.Error:
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    break;
+                case LogSeverity.Warning:
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    break;
+                case LogSeverity.Info:
+                    Console.ForegroundColor = ConsoleColor.White;
+                    break;
+                case LogSeverity.Verbose:
+                case LogSeverity.Debug:
+                    Console.ForegroundColor = ConsoleColor.DarkGray;
+                    break;
+            }
+            string data = $"{DateTime.Now,-19} [{message.Severity,8}] {message.Source}: {message.Message} {message.Exception}";
+
+            Console.WriteLine(data);
+            Console.ResetColor();
+
+            File.AppendAllText(m_Path + @"/" + DateTime.Now.ToString("yyyy-MM-dd") + ".log", data + Environment.NewLine);
+
+            // If you get an error saying 'CompletedTask' doesn't exist,
+            // your project is targeting .NET 4.5.2 or lower. You'll need
+            // to adjust your project's target framework to 4.6 or higher
+            // (instructions for this are easily Googled).
+            // If you *need* to run on .NET 4.5 for compat/other reasons,
+            // the alternative is to 'return Task.Delay(0);' instead.
+            return Task.CompletedTask;
+        }
+
+        private async Task MainAsync()
+        {
+            // Centralize the logic for commands into a separate method.
+            await InitCommands();
+
+            // Login and connect.
+            await _client.LoginAsync(TokenType.Bot, token
+                // < DO NOT HARDCODE YOUR TOKEN >
+                /*Environment.GetEnvironmentVariable("DiscordToken")*/);
+            await _client.StartAsync();
+
+            await _client.SetGameAsync("Preaching to Eden's Gate", null, ActivityType.Playing);
+
+            // Wait infinitely so your bot actually stays connected.
+            await Task.Delay(Timeout.Infinite);
+        }
+
+        private async Task InitCommands()
+        {
+            // Either search the program and add all Module classes that can be found.
+            // Module classes MUST be marked 'public' or they will be ignored.
+            // You also need to pass your 'IServiceProvider' instance now,
+            // so make sure that's done before you get here.
+            //await _commands.AddModulesAsync(Assembly.GetEntryAssembly(), _services);
+            // Or add Modules manually if you prefer to be a little more explicit:
+            await _commands.AddModuleAsync<InfoModule>(_services);
+            // Note that the first one is 'Modules' (plural) and the second is 'Module' (singular).
+
+            // Subscribe a handler to see if a message invokes a command.
+            _client.MessageReceived += HandleCommandAsync;
+
+            _client.UserJoined += AnnounceJoinedUser;
+            _client.UserLeft += AnnounceLeftUser;
+        }
+
+        private async Task HandleCommandAsync(SocketMessage arg)
+        {
+            // Bail out if it's a System Message.
+            var msg = arg as SocketUserMessage;
+            if (msg == null) return;
+
+            // We don't want the bot to respond to itself or other bots.
+            if (msg.Author.Id == _client.CurrentUser.Id || msg.Author.IsBot) return;
+
+            var context = new SocketCommandContext(_client, msg);
+            //await Log(new(LogSeverity.Info, msg.Author.ToString() + " in " + context.Channel.ToString(), msg.Content));
+
+            // Create a number to track where the prefix ends and the command begins
+            int pos = 0;
+            // Replace the '!' with whatever character
+            // you want to prefix your commands with.
+            // Uncomment the second half if you also want
+            // commands to be invoked by mentioning the bot instead.
+            if (msg.HasCharPrefix('!', ref pos) /* || msg.HasMentionPrefix(_client.CurrentUser, ref pos) */)
+            {
+                // Create a Command Context.
+                //var context = new SocketCommandContext(_client, msg);
+
+                // Execute the command. (result does not indicate a return value, 
+                // rather an object stating if the command executed successfully).
+                var result = await _commands.ExecuteAsync(context, pos, _services);
+
+                // Uncomment the following lines if you want the bot
+                // to send a message if it failed.
+                // This does not catch errors from commands with 'RunMode.Async',
+                // subscribe a handler for '_commands.CommandExecuted' to see those.
+                //if (!result.IsSuccess && result.Error != CommandError.UnknownCommand)
+                //    await msg.Channel.SendMessageAsync(result.ErrorReason);
+            }
+
+            if (msg.HasMentionPrefix(_client.CurrentUser, ref pos))
+            {
+                //var result = await _commands.ExecuteAsync(context, pos, _servicesMentions);
+
+                Emote.TryParse(cultEmote, out var emote);
+
+                if (msg.Content.ToLower().EndsWith("hi") || msg.Content.ToLower().Contains("thank"))
+                {
+                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} Blessing my child.");
+                }
+                else if (msg.Content.ToLower().EndsWith("who"))
+                {
+                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} I am your Father and you are my Child. Together, we will march to Eden's Gate.");
+                }
+                else
+                {
+                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} I can't tell you more, ask any admin here.");
+                }
+            }
+
+            if (msg.Content.ToLower() == "praise the father")
+            {
+                Emote.TryParse(cultEmote, out var cultEmoteI);
+                Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
+                await context.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
+                await context.Channel.SendFileAsync(m_Path + @"/joseph_seed.jpg", $"I am your Father and you are my Children. Together, we will march to Eden's Gate.");
+            }
+        }
+
+        private async Task AnnounceJoinedUser(SocketGuildUser user) //Welcomes the new user
+        {
+            if (user.IsBot || user.IsWebhook) return;
+            var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
+
+            Helpers.TimeSpanToDateParts(DateTime.UtcNow, user.CreatedAt.DateTime, out int years, out int months, out int days, out int hours, out int minutes);
+
+            string time = "";
+
+            if (years > 0) time += years + " years ";
+            if (months > 0) time += months + " months ";
+            if (days > 0) time += days + " days ";
+
+            if (years == 0 && months == 0)
+            {
+                time += hours + " hours " + minutes + " minutes";
+            }
+
+            Emote.TryParse(cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new EmbedBuilder();
+            builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
+            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
+            builder.AddField("Account age", time, false);
+            builder.WithThumbnailUrl(user.GetAvatarUrl());
+            builder.WithColor(Color.Green);
+            await channel.SendMessageAsync("My children, new member came to us.", false, builder.Build());
+        }
+
+        private async Task AnnounceLeftUser(SocketGuildUser user)
+        {
+            if (user.IsBot || user.IsWebhook) return;
+            var channel = _client.GetChannel(channelGoodbye) as SocketTextChannel;
+
+            Emote.TryParse(cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new EmbedBuilder();
+            builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
+            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
+            builder.WithThumbnailUrl(user.GetAvatarUrl());
+            builder.WithColor(Color.Red);
+            await channel.SendMessageAsync("My children, member left us.", false, builder.Build());
+        }
+    }
+
+    public class InfoModule : ModuleBase<SocketCommandContext>
+    {
+        // ~say hello world -> hello world
+        /*[Command("say")]
+        [Summary("Echoes a message.")]
+        public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
+            => ReplyAsync(echo);*/
+
+        // ReplyAsync is a method on ModuleBase 
+
+        // ~sample square 20 -> 400
+        /*[Command("square")]
+        [Summary("Squares a number.")]
+        public async Task SquareAsync(
+            [Summary("The number to square.")]
+        int num)
+        {
+            // We can also access the channel from the Command Context.
+            await Context.Channel.SendMessageAsync($"{num}^2 = {Math.Pow(num, 2)}");
+        }*/
+
+        /*[Command("test")]
+        [Summary("test")]
+        public async Task TestAsync()
+        {
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new EmbedBuilder();
+            builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
+            builder.AddField("Name", Context.User.Mention + " " + Context.User.ToString(), false);
+            builder.WithThumbnailUrl(Context.User.GetAvatarUrl());
+            builder.WithColor(Color.Green);
+            await Context.Channel.SendMessageAsync("My children, member left us.", false, builder.Build());
+        }*/
+
+        [Command("runs")]
+        [Summary("runs")]
+        public async Task RunsAsync()
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            await Context.Channel.SendMessageAsync(runs.ToString());
+        }
+
+        // ~sample userinfo --> foxbot#0282
+        // ~sample userinfo @Khionu --> Khionu#8708
+        // ~sample userinfo Khionu#8708 --> Khionu#8708
+        // ~sample userinfo Khionu --> Khionu#8708
+        // ~sample userinfo 96642168176807936 --> Khionu#8708
+        // ~sample whois 96642168176807936 --> Khionu#8708
+        /*[Command("userinfo")]
+        [Summary
+        ("Returns info about the current user, or the user parameter, if one passed.")]
+        [Alias("user", "whois")]
+        public async Task UserInfoAsync(
+            [Summary("The (optional) user to get info from")]
+        SocketUser user = null)
+        {
+            var userInfo = user ?? Context.Client.CurrentUser;
+            await ReplyAsync($"{userInfo.Username}#{userInfo.Discriminator}");
+        }*/
+
+
+        [Command("saychannel")]
+        [Summary("saychannel")]
+        public async Task SayChannelAsync(string channelID, string message)
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync(message);
+        }
+
+
+        [Command("boost")]
+        [Summary("boost")]
+        public async Task BoostAsync(string channelID, SocketUser user)
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
+        }
+
+
+        /*[Command("embed")]
+        [Summary("embed")]
+        public async Task EmbedAsync()
+        {
+            EmbedBuilder builder = new EmbedBuilder();
+
+            builder.WithTitle("Ice Wizard Stats");
+            builder.AddField("Cost", "3", true);    // true - for inline
+            builder.AddField("HP", "665", true);
+            builder.AddField("DPS", "42", true);
+            builder.AddField("Hit Speed", "1.5sec", true);
+            builder.AddField("SlowDown", "35%", true);
+            builder.AddField("AOE", "63", true);
+            //builder.WithThumbnailUrl("http://...");
+
+            builder.WithColor(Color.Red);
+            await Context.Channel.SendMessageAsync("", false, builder.Build());
+        }*/
+
+
+        // ~readable <type> <value>
+        [Command("readable")]
+        [Summary("Convert a BinHex value to defined type.")]
+        public async Task ReadableAsync(string type, string value)
+        {
+            try
+            {
+                string output = "";
+                byte[] bts = value.StringToByteArray();
+
+                if (type == "UInt16") output = BitConverter.ToUInt16(bts, 0).ToString();
+                else if (type == "Int16") output = BitConverter.ToInt16(bts, 0).ToString();
+                else if (type == "UInt32") output = BitConverter.ToUInt32(bts, 0).ToString();
+                else if (type == "Int32") output = BitConverter.ToInt32(bts, 0).ToString();
+                else if (type == "UInt64") output = BitConverter.ToUInt64(bts, 0).ToString();
+                else if (type == "Int64") output = BitConverter.ToInt64(bts, 0).ToString();
+
+                else if (type == "Float32") output = BitConverter.ToSingle(bts, 0).ToString();
+                else if (type == "Float64") output = BitConverter.ToDouble(bts, 0).ToString();
+
+                else if (type == "Vector2")
+                {
+                    float X = BitConverter.ToSingle(bts, 0);
+                    float Y = BitConverter.ToSingle(bts, 4);
+
+                    output = X + "," + Y;
+                }
+                else if (type == "Vector3")
+                {
+                    float X = BitConverter.ToSingle(bts, 0);
+                    float Y = BitConverter.ToSingle(bts, 4);
+                    float Z = BitConverter.ToSingle(bts, 8);
+
+                    output = X + "," + Y + "," + Z;
+                }
+                else if (type == "Vector4")
+                {
+                    float X = BitConverter.ToSingle(bts, 0);
+                    float Y = BitConverter.ToSingle(bts, 4);
+                    float Z = BitConverter.ToSingle(bts, 8);
+                    float W = BitConverter.ToSingle(bts, 12);
+
+                    output = X + "," + Y + "," + Z + "," + W;
+                }
+
+                else if (type == "String") output = Encoding.UTF8.GetString(bts, 0, bts.Length);
+
+                else if (type == "Enum") output = BitConverter.ToInt32(bts, 0).ToString();
+
+                else if (type == "Hash32") output = BitConverter.ToUInt32(bts, 0).ToString();
+                else if (type == "Hash64") output = BitConverter.ToUInt64(bts, 0).ToString();
+
+                else if (type == "Id32") output = BitConverter.ToUInt32(bts, 0).ToString();
+                else if (type == "Id64") output = BitConverter.ToUInt64(bts, 0).ToString();
+
+                else throw new Exception();
+
+                Emote.TryParse(Program.cultEmote, out var emote);
+                await Context.Channel.SendMessageAsync($"{emote} Converted value is {Format.Bold(output)}, my child.");
+            }
+            catch (Exception)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+            }
+        }
+
+        // ~binhex <type> <value>
+        [Command("binhex")]
+        [Summary("Convert a defined type to BinHex value.")]
+        public async Task BinHexAsync(string type, string value)
+        {
+            try
+            {
+                string output = "";
+
+                if (type == "UInt16") output = BitConverter.GetBytes(ushort.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Int16") output = BitConverter.GetBytes(short.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "UInt32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Int32") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "UInt64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Int64") output = BitConverter.GetBytes(long.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Float32") output = BitConverter.GetBytes(float.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Float64") output = BitConverter.GetBytes(double.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Vector2")
+                {
+                    var parts = value.Split(',');
+                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
+                }
+                else if (type == "Vector3")
+                {
+                    var parts = value.Split(',');
+                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[2])).ByteArrayToHexViaLookup32();
+                }
+                else if (type == "Vector4")
+                {
+                    var parts = value.Split(',');
+                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[2])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[3])).ByteArrayToHexViaLookup32();
+                }
+
+                else if (type == "String")
+                {
+                    var data = Encoding.UTF8.GetBytes(value);
+                    Array.Resize(ref data, data.Length + 1);
+                    output = data.ByteArrayToHexViaLookup32();
+                }
+
+                else if (type == "Enum") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Hash32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Hash64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Id32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Id64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "ComputeHash32") output = BitConverter.GetBytes(CRC32.Hash(value)).ByteArrayToHexViaLookup32();
+                else if (type == "ComputeHash64") output = BitConverter.GetBytes(CRC64.Hash(value)).ByteArrayToHexViaLookup32();
+
+                else throw new Exception();
+
+                Emote.TryParse(Program.cultEmote, out var emote);
+                await Context.Channel.SendMessageAsync($"{emote} Converted value is {Format.Bold(output)}, my child.");
+            }
+            catch (Exception)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+            }
+        }
+    }
+
+    public static class StringExtensions
+    {
+        private static readonly uint[] _lookup32 = CreateLookup32();
+
+        private static uint[] CreateLookup32()
+        {
+            var result = new uint[256];
+            for (int i = 0; i < 256; i++)
+            {
+                string s = i.ToString("X2");
+                result[i] = ((uint)s[0]) + ((uint)s[1] << 16);
+            }
+            return result;
+        }
+
+        public static string ByteArrayToHexViaLookup32(this byte[] bytes)
+        {
+            var lookup32 = _lookup32;
+            var result = new char[bytes.Length * 2];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                var val = lookup32[bytes[i]];
+                result[2 * i] = (char)val;
+                result[2 * i + 1] = (char)(val >> 16);
+            }
+            return new string(result);
+        }
+
+        public static byte[] StringToByteArray(this string hex)
+        {
+            return Enumerable.Range(0, hex.Length)
+                             .Where(x => x % 2 == 0)
+                             .Select(x => Convert.ToByte(hex.Substring(x, 2), 16))
+                             .ToArray();
+        }
+
+        public static uint ToUInt(this string input)
+        {
+            return uint.Parse(input, System.Globalization.NumberStyles.HexNumber);
+        }
+    }
+
+    public static class Helpers
+    {
+        public static void TimeSpanToDateParts(DateTime d1, DateTime d2, out int years, out int months, out int days, out int hours, out int minutes)
+        {
+            if (d1 < d2)
+            {
+                var d3 = d2;
+                d2 = d1;
+                d1 = d3;
+            }
+
+            var span = d1 - d2;
+
+            months = 12 * (d1.Year - d2.Year) + (d1.Month - d2.Month);
+
+            //month may need to be decremented because the above calculates the ceiling of the months, not the floor.
+            //to do so we increase d2 by the same number of months and compare.
+            //(500ms fudge factor because datetimes are not precise enough to compare exactly)
+            if (d1.CompareTo(d2.AddMonths(months).AddMilliseconds(-500)) <= 0)
+            {
+                --months;
+            }
+
+            years = months / 12;
+            months -= years * 12;
+
+            if (months == 0 && years == 0)
+            {
+                days = span.Days;
+            }
+            else
+            {
+                var md1 = new DateTime(d1.Year, d1.Month, d1.Day);
+                // Fixed to use d2.Day instead of d1.Day
+                var md2 = new DateTime(d2.Year, d2.Month, d2.Day);
+                var mDays = (int)(md1 - md2).TotalDays;
+
+                if (mDays > span.Days)
+                {
+                    mDays = (int)(md1.AddMonths(-1) - md2).TotalDays;
+                }
+
+                days = span.Days - mDays;
+
+
+            }
+            hours = span.Hours;
+            minutes = span.Minutes;
+        }
+    }
+}
