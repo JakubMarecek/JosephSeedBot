@@ -25,6 +25,8 @@ namespace JosephSeedBot
         const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
 
+        static int statusCnt = 0;
+
         // Program entry point
         static void Main(string[] args)
         {
@@ -209,15 +211,29 @@ namespace JosephSeedBot
             {
                 //var result = await _commands.ExecuteAsync(context, pos, _servicesMentions);
 
+                string message = msg.Content.Replace(_client.CurrentUser.Mention, "").ToLower().Trim();
+
                 Emote.TryParse(cultEmote, out var emote);
 
-                if (msg.Content.ToLower().EndsWith("hi") || msg.Content.ToLower().Contains("thank"))
+                if (message == "hi" || message.Contains("thank"))
                 {
                     await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} Blessing my child.");
                 }
-                else if (msg.Content.ToLower().EndsWith("who"))
+                else if (message == "who")
                 {
-                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} I am your Father and you are my Child. Together, we will march to Eden's Gate.");
+                    await context.Channel.SendFileAsync(m_Path + @"/joseph_seed.jpg", $"{msg.Author.Mention} {emote} I am your Father and you are my Children. Together, we will march to Eden's Gate.");
+                }
+                else if (message == "praise the father")
+                {
+                    Emote.TryParse(cultEmote, out var cultEmoteI);
+                    Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
+                    await context.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
+                }
+                else if (message == "runs")
+                {
+                    Emote.TryParse(cultEmote, out var cultEmoteI);
+                    var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
+                    await context.Channel.SendMessageAsync($"{cultEmoteI} I got up before: {runs.ToReadableString()}");
                 }
                 else
                 {
@@ -225,13 +241,12 @@ namespace JosephSeedBot
                 }
             }
 
-            if (msg.Content.ToLower() == "praise the father")
+            /*if (msg.Content.ToLower() == "praise the father")
             {
                 Emote.TryParse(cultEmote, out var cultEmoteI);
                 Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
                 await context.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
-                await context.Channel.SendFileAsync(m_Path + @"/joseph_seed.jpg", $"I am your Father and you are my Children. Together, we will march to Eden's Gate.");
-            }
+            }*/
         }
 
         private async Task AnnounceJoinedUser(SocketGuildUser user) //Welcomes the new user
@@ -282,15 +297,18 @@ namespace JosephSeedBot
         {
             string status = "";
 
-            Random random = new();
-            int rnd = random.Next(1, 7);
+            if (statusCnt == 0) status = "Relaxing...";
+            if (statusCnt == 1) status = "Preaching at Joseph's Compound";
+            if (statusCnt == 2) status = "Preaching at Eden's Convent";
+            if (statusCnt == 3) status = "Visiting Veteran's Center";
+            if (statusCnt == 4) status = "Seeing status of John's Gate";
+            if (statusCnt == 5) status = "Checking Bliss at Faith's Gate";
+            if (statusCnt == 6) status = "Relaxing...";
 
-            if (rnd == 1) status = "Preaching at Joseph's Compound";
-            if (rnd == 2) status = "Preaching at Eden's Convent";
-            if (rnd == 3) status = "Visiting Veteran's Center";
-            if (rnd == 4) status = "Seeing status of John's Gate";
-            if (rnd == 5) status = "Checking Bliss at Faith's Gate";
-            if (rnd == 6) status = "Relaxing...";
+            statusCnt++;
+
+            if (statusCnt > 6)
+                statusCnt = 0;
 
             await _client.SetGameAsync(status, null, ActivityType.Playing);
         }
@@ -331,23 +349,6 @@ namespace JosephSeedBot
             await Context.Channel.SendMessageAsync("My children, member left us.", false, builder.Build());
         }*/
 
-        [Command("runs")]
-        [Summary("runs")]
-        public async Task RunsAsync()
-        {
-            if (Context.User is SocketGuildUser callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
-                {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-            await Context.Channel.SendMessageAsync(runs.ToString());
-        }
-
         // ~sample userinfo --> foxbot#0282
         // ~sample userinfo @Khionu --> Khionu#8708
         // ~sample userinfo Khionu#8708 --> Khionu#8708
@@ -365,42 +366,6 @@ namespace JosephSeedBot
             var userInfo = user ?? Context.Client.CurrentUser;
             await ReplyAsync($"{userInfo.Username}#{userInfo.Discriminator}");
         }*/
-
-
-        [Command("saychannel")]
-        [Summary("saychannel")]
-        public async Task SayChannelAsync(string channelID, string message)
-        {
-            if (Context.User is SocketGuildUser callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
-                {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync(message);
-        }
-
-
-        [Command("boost")]
-        [Summary("boost")]
-        public async Task BoostAsync(string channelID, SocketUser user)
-        {
-            if (Context.User is SocketGuildUser callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
-                {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
-        }
-
 
         /*[Command("embed")]
         [Summary("embed")]
@@ -421,8 +386,86 @@ namespace JosephSeedBot
             await Context.Channel.SendMessageAsync("", false, builder.Build());
         }*/
 
+        /*[Command("runs")]
+        [Summary("runs")]
+        public async Task RunsAsync()
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
 
-        // ~readable <type> <value>
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            await Context.Channel.SendMessageAsync($"{cultEmoteI} I got up before: {runs.ToReadableString()}");
+        }*/
+
+        [Command("saychannel")]
+        [Summary("saychannel")]
+        public async Task SayChannelAsync(string channelID, [Remainder] string message)
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync(message);
+        }
+
+        [Command("boost")]
+        [Summary("boost")]
+        public async Task BoostAsync(string channelID, SocketUser user)
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
+        }
+
+        [Command("crc")]
+        [Summary("Make CRC from entered string.")]
+        public async Task CrcAsync(int type, [Remainder] string message)
+        {
+            string outputDEC;
+            string outputHEX;
+
+            message = message.Replace("`", "");
+
+            if (type == 32)
+            {
+                outputDEC = CRC32.Hash(message).ToString();
+                outputHEX = BitConverter.GetBytes(CRC32.Hash(message)).ByteArrayToHexViaLookup32();
+            }
+            else if (type == 64)
+            {
+                outputDEC = CRC64.Hash(message).ToString();
+                outputHEX = BitConverter.GetBytes(CRC64.Hash(message)).ByteArrayToHexViaLookup32();
+            }
+            else
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                return;
+            }
+
+            Emote.TryParse(Program.cultEmote, out var emote);
+            await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)} and in HEX {Format.Bold(outputHEX)}");
+        }
+
         [Command("readable")]
         [Summary("Convert a BinHex value to defined type.")]
         public async Task ReadableAsync(string type, string value)
@@ -480,7 +523,7 @@ namespace JosephSeedBot
                 else throw new Exception();
 
                 Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Converted value is {Format.Bold(output)}, my child.");
+                await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(value)} is {Format.Bold(output)}, my child.");
             }
             catch (Exception)
             {
@@ -488,7 +531,6 @@ namespace JosephSeedBot
             }
         }
 
-        // ~binhex <type> <value>
         [Command("binhex")]
         [Summary("Convert a defined type to BinHex value.")]
         public async Task BinHexAsync(string type, [Remainder] string value)
@@ -550,7 +592,7 @@ namespace JosephSeedBot
                 else throw new Exception();
 
                 Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Converted value is {Format.Bold(output)}, my child.");
+                await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(value)} is {Format.Bold(output)}, my child.");
             }
             catch (Exception)
             {
@@ -598,6 +640,29 @@ namespace JosephSeedBot
         public static uint ToUInt(this string input)
         {
             return uint.Parse(input, System.Globalization.NumberStyles.HexNumber);
+        }
+    }
+
+    public static class TimeSpanExtension
+    {
+        public static string ToReadableAgeString(this TimeSpan span)
+        {
+            return string.Format("{0:0}", span.Days / 365.25);
+        }
+
+        public static string ToReadableString(this TimeSpan span)
+        {
+            string formatted = string.Format("{0}{1}{2}{3}",
+                span.Duration().Days > 0 ? string.Format("{0:0} day{1}, ", span.Days, span.Days == 1 ? string.Empty : "s") : string.Empty,
+                span.Duration().Hours > 0 ? string.Format("{0:0} hour{1}, ", span.Hours, span.Hours == 1 ? string.Empty : "s") : string.Empty,
+                span.Duration().Minutes > 0 ? string.Format("{0:0} minute{1}, ", span.Minutes, span.Minutes == 1 ? string.Empty : "s") : string.Empty,
+                span.Duration().Seconds > 0 ? string.Format("{0:0} second{1}", span.Seconds, span.Seconds == 1 ? string.Empty : "s") : string.Empty);
+
+            if (formatted.EndsWith(", ")) formatted = formatted.Substring(0, formatted.Length - 2);
+
+            if (string.IsNullOrEmpty(formatted)) formatted = "0 seconds";
+
+            return formatted;
         }
     }
 
