@@ -24,6 +24,9 @@ namespace JosephSeedBot
 
         const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
+        const ulong channelInfo = 847036191106269184; //849161039349284905
+
+        const ulong countdownMessageID = 856614080722108426;
 
         static int statusCnt = 0;
 
@@ -143,12 +146,7 @@ namespace JosephSeedBot
                 /*Environment.GetEnvironmentVariable("DiscordToken")*/);
             await _client.StartAsync();
 
-            //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
-            System.Timers.Timer aTimer = new System.Timers.Timer();
-            aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
-            aTimer.Interval = 60000 * 30;
-            aTimer.Enabled = true;
-            Status_Tick(null, null);
+            _client.Ready += Client_Ready;
 
             // Wait infinitely so your bot actually stays connected.
             await Task.Delay(Timeout.Infinite);
@@ -211,7 +209,7 @@ namespace JosephSeedBot
             {
                 //var result = await _commands.ExecuteAsync(context, pos, _servicesMentions);
 
-                string message = msg.Content.Replace(_client.CurrentUser.Mention, "").ToLower().Trim();
+                string message = msg.Content[pos..].ToLower().Trim();
 
                 Emote.TryParse(cultEmote, out var emote);
 
@@ -275,7 +273,7 @@ namespace JosephSeedBot
             builder.AddField("Account age", time, false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
-            await channel.SendMessageAsync("My children, new member came to us.", false, builder.Build());
+            await channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
         }
 
         private async Task AnnounceLeftUser(SocketGuildUser user)
@@ -290,7 +288,23 @@ namespace JosephSeedBot
             builder.AddField("Name", user.Mention + " " + user.ToString(), false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Red);
-            await channel.SendMessageAsync("My children, member left us.", false, builder.Build());
+            await channel.SendMessageAsync("My Children, member left us.", false, builder.Build());
+        }
+
+        private async Task Client_Ready()
+        {
+            //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
+            System.Timers.Timer aTimer = new System.Timers.Timer();
+            aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
+            aTimer.Interval = 60000 * 30; // tick every 30mins
+            aTimer.Enabled = true;
+            Status_Tick(null, null);
+
+            System.Timers.Timer bTimer = new System.Timers.Timer();
+            bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
+            bTimer.Interval = 60000 * 60 * 12; //  tick every 12h
+            bTimer.Enabled = true;
+            StatusCountdown_Tick(null, null);
         }
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
@@ -312,15 +326,39 @@ namespace JosephSeedBot
 
             await _client.SetGameAsync(status, null, ActivityType.Playing);
         }
+
+        private async void StatusCountdown_Tick(object source, ElapsedEventArgs e)
+        {
+            if (countdownMessageID == 0)
+                return;
+
+            var channel = _client.GetChannel(channelInfo) as ISocketMessageChannel;
+
+            var msg = await channel.GetMessageAsync(countdownMessageID);
+
+            DateTime dt = new(2021, 10, 7);
+            int daysSt = (dt - DateTime.UtcNow).Days;
+
+            Helpers.TimeSpanToDateParts(DateTime.UtcNow, dt, out int years, out int months, out int days, out int hours, out int minutes);
+
+            string time = "";
+
+            if (years > 0) time += years + " year" + (years == 1 ? "" : "s") + " ";
+            if (months > 0) time += months + " month" + (months == 1 ? "" : "s") + " ";
+            if (days > 0) time += days + " day" + (days == 1 ? "" : "s") + " ";
+
+            Emote.TryParse(cultEmote, out var cultEmoteI);
+            await channel.ModifyMessageAsync(countdownMessageID, msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToLongDateString())}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString())} days.");
+            //await msg.ModifyAsync(msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToLongDateString())}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString())} days.");
+        }
     }
 
     public class InfoModule : ModuleBase<SocketCommandContext>
     {
-        // ~say hello world -> hello world
-        /*[Command("say")]
+        [Command("say")]
         [Summary("Echoes a message.")]
         public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
-            => ReplyAsync(echo);*/
+            => ReplyAsync(echo);
 
         // ReplyAsync is a method on ModuleBase 
 
@@ -437,6 +475,39 @@ namespace JosephSeedBot
             await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
         }
 
+        [Command("quote")]
+        [Summary("Say an ingame loading screen quote.")]
+        public async Task QuoteAsync()
+        {
+            Random random = new();
+            int rnd = random.Next(0, 12);
+            string output = "";
+
+            if (rnd == 0) output = "I told you that God wouldn’t let you take me.";
+            if (rnd == 1) output = "I did not ask for this. I was chosen.";
+            if (rnd == 2) output = "I can save you. But you have to have faith.";
+            if (rnd == 3) output = "The collapse has begun. And we will take what we need. And we will preserve what we have. And we will kill all those who stand in our way.";
+            if (rnd == 4) output = "Something is coming... You can feel it, can't you?";
+            if (rnd == 5) output = "No one is coming to save you.";
+            if (rnd == 6) output = "I don't claim to be a perfect man, but I saw what was coming and I chose to act.";
+            if (rnd == 7) output = "The lord giveth and the lord...Taketh. Pain. Sacrifice. These are all part of his test.";
+            if (rnd == 8) output = "And I saw, behold it was a white horse… and hell followed with him.";
+            if (rnd == 9) output = "We will not let their greed, their immorality, their depravity, hurt us anymore.";
+            if (rnd == 10) output = "Despite all that you have done, you are not beyond salvation. You're not here by accident or by chance.";
+            if (rnd == 11) output = "Even those who fight against us seek salvation. You're proof of that.";
+
+            Emote.TryParse(Program.cultEmote, out var emote);
+            await Context.Channel.SendMessageAsync($"{emote} {output}");
+        }
+
+        [Command("fix")]
+        [Summary("Say fast fixes.")]
+        public async Task FixAsync()
+        {
+            Emote.TryParse(Program.cultEmote, out var emote);
+            await Context.Channel.SendMessageAsync($"{emote} ");
+        }
+
         [Command("crc")]
         [Summary("Make CRC from entered string.")]
         public async Task CrcAsync(int type, [Remainder] string message)
@@ -463,7 +534,7 @@ namespace JosephSeedBot
             }
 
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)} and in HEX {Format.Bold(outputHEX)}");
+            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)} and in HEX {Format.Bold(outputHEX)}");
         }
 
         [Command("readable")]
