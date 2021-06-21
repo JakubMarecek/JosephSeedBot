@@ -3,6 +3,7 @@ using Discord.Commands;
 using Discord.WebSocket;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -24,9 +25,9 @@ namespace JosephSeedBot
 
         const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
-        const ulong channelInfo = 847036191106269184; //849161039349284905
+        const ulong channelInfo = 849161039349284905;
 
-        const ulong countdownMessageID = 856614080722108426;
+        const ulong countdownMessageID = 856659350977118252;
 
         static int statusCnt = 0;
 
@@ -43,7 +44,7 @@ namespace JosephSeedBot
         // Keep the CommandService and DI container around for use with commands.
         // These two types require you install the Discord.Net.Commands package.
         private readonly CommandService _commands;
-        private readonly IServiceProvider _services;
+        private readonly IServiceProvider _services = null;
 
         private Program()
         {
@@ -61,6 +62,18 @@ namespace JosephSeedBot
                 // add Discord.Net.Providers.WS4Net from NuGet,
                 // add the `using` at the top, and uncomment this line:
                 //WebSocketProvider = WS4NetProvider.Instance
+
+                GatewayIntents =
+                    GatewayIntents.Guilds |
+                    GatewayIntents.GuildMembers |
+                    GatewayIntents.GuildMessageReactions |
+                    GatewayIntents.GuildMessages |
+                    GatewayIntents.GuildVoiceStates,
+
+                TotalShards = 1,
+                MessageCacheSize = 0,
+                ExclusiveBulkDelete = true,
+                AlwaysDownloadUsers = true,
             });
 
             _commands = new CommandService(new CommandServiceConfig
@@ -223,15 +236,34 @@ namespace JosephSeedBot
                 }
                 else if (message == "praise the father")
                 {
-                    Emote.TryParse(cultEmote, out var cultEmoteI);
                     Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
-                    await context.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
+                    await context.Channel.SendMessageAsync($"{emote} \uD83D\uDE0C {happyFatherEmoteI}");
                 }
                 else if (message == "runs")
                 {
-                    Emote.TryParse(cultEmote, out var cultEmoteI);
                     var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-                    await context.Channel.SendMessageAsync($"{cultEmoteI} I got up before: {runs.ToReadableString()}");
+                    await context.Channel.SendMessageAsync($"{emote} I got up before: {runs.ToReadableString()}");
+                }
+                else if (message == "quote")
+                {
+                    Random random = new();
+                    int rnd = random.Next(0, 12);
+                    string output = "";
+
+                    if (rnd == 0) output = "I told you that God wouldn’t let you take me.";
+                    if (rnd == 1) output = "I did not ask for this. I was chosen.";
+                    if (rnd == 2) output = "I can save you. But you have to have faith.";
+                    if (rnd == 3) output = "The collapse has begun. And we will take what we need. And we will preserve what we have. And we will kill all those who stand in our way.";
+                    if (rnd == 4) output = "Something is coming... You can feel it, can't you?";
+                    if (rnd == 5) output = "No one is coming to save you.";
+                    if (rnd == 6) output = "I don't claim to be a perfect man, but I saw what was coming and I chose to act.";
+                    if (rnd == 7) output = "The lord giveth and the lord...Taketh. Pain. Sacrifice. These are all part of his test.";
+                    if (rnd == 8) output = "And I saw, behold it was a white horse… and hell followed with him.";
+                    if (rnd == 9) output = "We will not let their greed, their immorality, their depravity, hurt us anymore.";
+                    if (rnd == 10) output = "Despite all that you have done, you are not beyond salvation. You're not here by accident or by chance.";
+                    if (rnd == 11) output = "Even those who fight against us seek salvation. You're proof of that.";
+
+                    await context.Channel.SendMessageAsync($"{emote} {output}");
                 }
                 else
                 {
@@ -252,17 +284,17 @@ namespace JosephSeedBot
             if (user.IsBot || user.IsWebhook) return;
             var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
 
-            Helpers.TimeSpanToDateParts(DateTime.UtcNow, user.CreatedAt.DateTime, out int years, out int months, out int days, out int hours, out int minutes);
+            var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
 
             string time = "";
 
-            if (years > 0) time += years + " years ";
-            if (months > 0) time += months + " months ";
-            if (days > 0) time += days + " days ";
+            if (dateSpan.Years > 0) time += dateSpan.Years + " years ";
+            if (dateSpan.Months > 0) time += dateSpan.Months + " months ";
+            if (dateSpan.Days > 0) time += dateSpan.Days + " days ";
 
-            if (years == 0 && months == 0)
+            if (dateSpan.Years == 0 && dateSpan.Months == 0)
             {
-                time += hours + " hours " + minutes + " minutes";
+                time += dateSpan.Hours + " hours " + dateSpan.Minutes + " minutes";
             }
 
             Emote.TryParse(cultEmote, out var cultEmoteI);
@@ -271,6 +303,7 @@ namespace JosephSeedBot
             builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
             builder.AddField("Name", user.Mention + " " + user.ToString(), false);
             builder.AddField("Account age", time, false);
+            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
             await channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
@@ -329,8 +362,8 @@ namespace JosephSeedBot
 
         private async void StatusCountdown_Tick(object source, ElapsedEventArgs e)
         {
-            if (countdownMessageID == 0)
-                return;
+            //if (countdownMessageID == 0)
+            //    return;
 
             var channel = _client.GetChannel(channelInfo) as ISocketMessageChannel;
 
@@ -339,16 +372,18 @@ namespace JosephSeedBot
             DateTime dt = new(2021, 10, 7);
             int daysSt = (dt - DateTime.UtcNow).Days;
 
-            Helpers.TimeSpanToDateParts(DateTime.UtcNow, dt, out int years, out int months, out int days, out int hours, out int minutes);
+            var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
 
             string time = "";
 
-            if (years > 0) time += years + " year" + (years == 1 ? "" : "s") + " ";
-            if (months > 0) time += months + " month" + (months == 1 ? "" : "s") + " ";
-            if (days > 0) time += days + " day" + (days == 1 ? "" : "s") + " ";
+            if (dateSpan.Years > 0) time += dateSpan.Years + " year" + (dateSpan.Years == 1 ? "" : "s") + " ";
+            if (dateSpan.Months > 0) time += dateSpan.Months + " month" + (dateSpan.Months == 1 ? "" : "s") + " ";
+            if (dateSpan.Days > 0) time += dateSpan.Days + " day" + (dateSpan.Days == 1 ? "" : "s") + " ";
+
+            string onlyDay = daysSt == 1 ? " day" : " days";
 
             Emote.TryParse(cultEmote, out var cultEmoteI);
-            await channel.ModifyMessageAsync(countdownMessageID, msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToLongDateString())}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString())} days.");
+            await channel.ModifyMessageAsync(countdownMessageID, msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString() + onlyDay)}.");
             //await msg.ModifyAsync(msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToLongDateString())}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString())} days.");
         }
     }
@@ -458,9 +493,9 @@ namespace JosephSeedBot
             await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync(message);
         }
 
-        [Command("boost")]
-        [Summary("boost")]
-        public async Task BoostAsync(string channelID, SocketUser user)
+        [Command("test")]
+        [Summary("test")]
+        public async Task TestAsync(ulong userID)
         {
             if (Context.User is SocketGuildUser callerUser)
             {
@@ -471,33 +506,50 @@ namespace JosephSeedBot
                 }
             }
 
+            var user = Context.Guild.GetUser(userID);
+
+            var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
+
+            string time = "";
+
+            if (dateSpan.Years > 0) time += dateSpan.Years + " years ";
+            if (dateSpan.Months > 0) time += dateSpan.Months + " months ";
+            if (dateSpan.Days > 0) time += dateSpan.Days + " days ";
+
+            if (dateSpan.Years == 0 && dateSpan.Months == 0)
+            {
+                time += dateSpan.Hours + " hours " + dateSpan.Minutes + " minutes";
+            }
+
             Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
+
+            EmbedBuilder builder = new EmbedBuilder();
+            builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
+            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
+            builder.AddField("Account age", time, false);
+            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
+            builder.WithThumbnailUrl(user.GetAvatarUrl());
+            builder.WithColor(Color.Green);
+            await Context.Channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
         }
 
-        [Command("quote")]
-        [Summary("Say an ingame loading screen quote.")]
-        public async Task QuoteAsync()
+        [Command("boost")]
+        [Summary("boost")]
+        public async Task BoostAsync(string channelID, ulong userID)
         {
-            Random random = new();
-            int rnd = random.Next(0, 12);
-            string output = "";
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
 
-            if (rnd == 0) output = "I told you that God wouldn’t let you take me.";
-            if (rnd == 1) output = "I did not ask for this. I was chosen.";
-            if (rnd == 2) output = "I can save you. But you have to have faith.";
-            if (rnd == 3) output = "The collapse has begun. And we will take what we need. And we will preserve what we have. And we will kill all those who stand in our way.";
-            if (rnd == 4) output = "Something is coming... You can feel it, can't you?";
-            if (rnd == 5) output = "No one is coming to save you.";
-            if (rnd == 6) output = "I don't claim to be a perfect man, but I saw what was coming and I chose to act.";
-            if (rnd == 7) output = "The lord giveth and the lord...Taketh. Pain. Sacrifice. These are all part of his test.";
-            if (rnd == 8) output = "And I saw, behold it was a white horse… and hell followed with him.";
-            if (rnd == 9) output = "We will not let their greed, their immorality, their depravity, hurt us anymore.";
-            if (rnd == 10) output = "Despite all that you have done, you are not beyond salvation. You're not here by accident or by chance.";
-            if (rnd == 11) output = "Even those who fight against us seek salvation. You're proof of that.";
+            var user = Context.Guild.GetUser(userID);
 
-            Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} {output}");
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
         }
 
         [Command("fix")]
@@ -505,7 +557,7 @@ namespace JosephSeedBot
         public async Task FixAsync()
         {
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} ");
+            await Context.Channel.SendMessageAsync($"{emote} Try delete the following folder {Format.Code(@"C:\Users\<Windows profile name>\AppData\Local\Temp\.net\")}");
         }
 
         [Command("crc")]
@@ -672,6 +724,8 @@ namespace JosephSeedBot
         }
     }
 
+    //=================================================================================================
+
     public static class StringExtensions
     {
         private static readonly uint[] _lookup32 = CreateLookup32();
@@ -707,11 +761,6 @@ namespace JosephSeedBot
                              .Select(x => Convert.ToByte(hex.Substring(x, 2), 16))
                              .ToArray();
         }
-
-        public static uint ToUInt(this string input)
-        {
-            return uint.Parse(input, System.Globalization.NumberStyles.HexNumber);
-        }
     }
 
     public static class TimeSpanExtension
@@ -737,54 +786,92 @@ namespace JosephSeedBot
         }
     }
 
-    public static class Helpers
+    public struct DateTimeSpan
     {
-        public static void TimeSpanToDateParts(DateTime d1, DateTime d2, out int years, out int months, out int days, out int hours, out int minutes)
+        public int Years { get; }
+        public int Months { get; }
+        public int Days { get; }
+        public int Hours { get; }
+        public int Minutes { get; }
+        public int Seconds { get; }
+        public int Milliseconds { get; }
+
+        public DateTimeSpan(int years, int months, int days, int hours, int minutes, int seconds, int milliseconds)
         {
-            if (d1 < d2)
+            Years = years;
+            Months = months;
+            Days = days;
+            Hours = hours;
+            Minutes = minutes;
+            Seconds = seconds;
+            Milliseconds = milliseconds;
+        }
+
+        enum Phase { Years, Months, Days, Done }
+
+        public static DateTimeSpan CompareDates(DateTime date1, DateTime date2)
+        {
+            if (date2 < date1)
             {
-                var d3 = d2;
-                d2 = d1;
-                d1 = d3;
+                var sub = date1;
+                date1 = date2;
+                date2 = sub;
             }
 
-            var span = d1 - d2;
+            DateTime current = date1;
+            int years = 0;
+            int months = 0;
+            int days = 0;
 
-            months = 12 * (d1.Year - d2.Year) + (d1.Month - d2.Month);
+            Phase phase = Phase.Years;
+            DateTimeSpan span = new DateTimeSpan();
+            int officialDay = current.Day;
 
-            //month may need to be decremented because the above calculates the ceiling of the months, not the floor.
-            //to do so we increase d2 by the same number of months and compare.
-            //(500ms fudge factor because datetimes are not precise enough to compare exactly)
-            if (d1.CompareTo(d2.AddMonths(months).AddMilliseconds(-500)) <= 0)
+            while (phase != Phase.Done)
             {
-                --months;
-            }
-
-            years = months / 12;
-            months -= years * 12;
-
-            if (months == 0 && years == 0)
-            {
-                days = span.Days;
-            }
-            else
-            {
-                var md1 = new DateTime(d1.Year, d1.Month, d1.Day);
-                // Fixed to use d2.Day instead of d1.Day
-                var md2 = new DateTime(d2.Year, d2.Month, d2.Day);
-                var mDays = (int)(md1 - md2).TotalDays;
-
-                if (mDays > span.Days)
+                switch (phase)
                 {
-                    mDays = (int)(md1.AddMonths(-1) - md2).TotalDays;
+                    case Phase.Years:
+                        if (current.AddYears(years + 1) > date2)
+                        {
+                            phase = Phase.Months;
+                            current = current.AddYears(years);
+                        }
+                        else
+                        {
+                            years++;
+                        }
+                        break;
+                    case Phase.Months:
+                        if (current.AddMonths(months + 1) > date2)
+                        {
+                            phase = Phase.Days;
+                            current = current.AddMonths(months);
+                            if (current.Day < officialDay && officialDay <= DateTime.DaysInMonth(current.Year, current.Month))
+                                current = current.AddDays(officialDay - current.Day);
+                        }
+                        else
+                        {
+                            months++;
+                        }
+                        break;
+                    case Phase.Days:
+                        if (current.AddDays(days + 1) > date2)
+                        {
+                            current = current.AddDays(days);
+                            var timespan = date2 - current;
+                            span = new DateTimeSpan(years, months, days, timespan.Hours, timespan.Minutes, timespan.Seconds, timespan.Milliseconds);
+                            phase = Phase.Done;
+                        }
+                        else
+                        {
+                            days++;
+                        }
+                        break;
                 }
-
-                days = span.Days - mDays;
-
-
             }
-            hours = span.Hours;
-            minutes = span.Minutes;
+
+            return span;
         }
     }
 }
