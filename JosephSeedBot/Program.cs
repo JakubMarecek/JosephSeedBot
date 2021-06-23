@@ -33,6 +33,8 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
+        public static string version = "20210623-2230";
+
         // Program entry point
         static void Main(string[] args)
         {
@@ -346,6 +348,8 @@ namespace JosephSeedBot
             cTimer.Interval = 60000 * 10; //  tick every 10mins
             cTimer.Enabled = true;
             StatusServer_Tick(null, null);
+
+            await Task.CompletedTask;
         }
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
@@ -423,10 +427,10 @@ namespace JosephSeedBot
 
     public class InfoModule : ModuleBase<SocketCommandContext>
     {
-        [Command("say")]
+        /*[Command("say")]
         [Summary("Echoes a message.")]
         public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
-            => ReplyAsync(echo);
+            => ReplyAsync(echo);*/
 
         // ReplyAsync is a method on ModuleBase 
 
@@ -526,9 +530,9 @@ namespace JosephSeedBot
             await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync(message);
         }
 
-        [Command("test")]
-        [Summary("test")]
-        public async Task TestAsync(ulong userID)
+        [Command("boost")]
+        [Summary("boost")]
+        public async Task BoostAsync(string channelID, ulong userID)
         {
             if (Context.User is SocketGuildUser callerUser)
             {
@@ -540,6 +544,25 @@ namespace JosephSeedBot
             }
 
             var user = Context.Guild.GetUser(userID);
+
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
+        }
+
+        [Command("version")]
+        [Summary("Get bot version.")]
+        public async Task VersionAsync()
+        {
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            await Context.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
+        }
+
+        [Command("user")]
+        [Alias("userinfo", "whois")]
+        [Summary("Get info about an user.")]
+        public async Task UserAsync(SocketUser user /*ulong userID*/)
+        {
+            //var user = Context.Guild.GetUser(userID);
 
             var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
 
@@ -564,25 +587,6 @@ namespace JosephSeedBot
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
             await Context.Channel.SendMessageAsync("", false, builder.Build());
-        }
-
-        [Command("boost")]
-        [Summary("boost")]
-        public async Task BoostAsync(string channelID, ulong userID)
-        {
-            if (Context.User is SocketGuildUser callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
-                {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            var user = Context.Guild.GetUser(userID);
-
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
         }
 
         [Command("fix")]
