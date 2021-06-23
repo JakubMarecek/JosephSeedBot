@@ -26,6 +26,8 @@ namespace JosephSeedBot
         const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
         const ulong channelInfo = 849161039349284905;
+        const ulong channelMembers = 857144433019453440;
+        const ulong channelEmojis = 857144756285866054;
 
         const ulong countdownMessageID = 856659350977118252;
 
@@ -159,8 +161,6 @@ namespace JosephSeedBot
                 /*Environment.GetEnvironmentVariable("DiscordToken")*/);
             await _client.StartAsync();
 
-            _client.Ready += Client_Ready;
-
             // Wait infinitely so your bot actually stays connected.
             await Task.Delay(Timeout.Infinite);
         }
@@ -181,6 +181,8 @@ namespace JosephSeedBot
 
             _client.UserJoined += AnnounceJoinedUser;
             _client.UserLeft += AnnounceLeftUser;
+
+            _client.Ready += Client_Ready;
         }
 
         private async Task HandleCommandAsync(SocketMessage arg)
@@ -338,6 +340,12 @@ namespace JosephSeedBot
             bTimer.Interval = 60000 * 60 * 12; //  tick every 12h
             bTimer.Enabled = true;
             StatusCountdown_Tick(null, null);
+
+            System.Timers.Timer cTimer = new System.Timers.Timer();
+            cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
+            cTimer.Interval = 60000 * 10; //  tick every 10mins
+            cTimer.Enabled = true;
+            StatusServer_Tick(null, null);
         }
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
@@ -350,11 +358,14 @@ namespace JosephSeedBot
             if (statusCnt == 3) status = "Visiting Veteran's Center";
             if (statusCnt == 4) status = "Seeing status of John's Gate";
             if (statusCnt == 5) status = "Checking Bliss at Faith's Gate";
-            if (statusCnt == 6) status = "Relaxing...";
+            if (statusCnt == 6) status = "Helping at Jacob's Armory";
+            if (statusCnt == 7) status = "Trying to convince Rye";
+            if (statusCnt == 8) status = "Preaching at Joseph's Word";
+            if (statusCnt == 9) status = "Relaxing...";
 
             statusCnt++;
 
-            if (statusCnt > 6)
+            if (statusCnt > 9)
                 statusCnt = 0;
 
             await _client.SetGameAsync(status, null, ActivityType.Playing);
@@ -385,6 +396,28 @@ namespace JosephSeedBot
             Emote.TryParse(cultEmote, out var cultEmoteI);
             await channel.ModifyMessageAsync(countdownMessageID, msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString() + onlyDay)}.");
             //await msg.ModifyAsync(msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToLongDateString())}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString())} days.");
+        }
+        
+        private async void StatusServer_Tick(object source, ElapsedEventArgs e)
+        {
+            var chMembers = _client.GetChannel(channelMembers) as SocketVoiceChannel;
+            var chEmojis = _client.GetChannel(channelEmojis) as SocketVoiceChannel;
+
+            var guild = chMembers.Guild;
+
+            await guild.DownloadUsersAsync();
+
+            int membersCnt = guild.Users.Where(u => !u.IsBot).Count();
+            int emojisCnt = guild.Emotes.Count;
+
+            string members = $"\uD83D\uDE0E Members: {membersCnt}";
+            string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
+
+            if (chMembers.Name != members)
+                await chMembers.ModifyAsync(prop => prop.Name = members);
+
+            if (chEmojis.Name != emojis)
+                await chEmojis.ModifyAsync(prop => prop.Name = emojis);
         }
     }
 
@@ -524,13 +557,13 @@ namespace JosephSeedBot
             Emote.TryParse(Program.cultEmote, out var cultEmoteI);
 
             EmbedBuilder builder = new EmbedBuilder();
-            builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
+            builder.WithTitle($"{cultEmoteI} Member of Eden's Gate");
             builder.AddField("Name", user.Mention + " " + user.ToString(), false);
             builder.AddField("Account age", time, false);
             builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
-            await Context.Channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
+            await Context.Channel.SendMessageAsync("", false, builder.Build());
         }
 
         [Command("boost")]
