@@ -24,7 +24,7 @@ namespace JosephSeedBot
         public const string cultEmote = "<:Cult:847021965737852938>";
         public const string happyFatherEmote = "<:HappyFather:846442150577438750>";
 
-        const ulong channelWelcome = 846424999522467914;
+        public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
         const ulong channelInfo = 849161039349284905;
         const ulong channelInfoMembers = 857144433019453440;
@@ -37,7 +37,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210624-1345";
+        public const string version = "20210625-0030";
 
         // Program entry point
         static void Main(string[] args)
@@ -247,11 +247,6 @@ namespace JosephSeedBot
                     Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
                     await context.Channel.SendMessageAsync($"{emote} \uD83D\uDE0C {happyFatherEmoteI}");
                 }
-                else if (message == "runs")
-                {
-                    var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-                    await context.Channel.SendMessageAsync($"{emote} I got up before: {runs.ToReadableString()}");
-                }
                 else if (message == "quote")
                 {
                     Random random = new();
@@ -289,32 +284,10 @@ namespace JosephSeedBot
 
         private async Task AnnounceJoinedUser(SocketGuildUser user) //Welcomes the new user
         {
-            if (user.IsBot || user.IsWebhook) return;
             var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
+            UserJoinedMsg(user, channel);
 
-            var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
-
-            string time = "";
-
-            if (dateSpan.Years > 0) time += dateSpan.Years + " years ";
-            if (dateSpan.Months > 0) time += dateSpan.Months + " months ";
-            if (dateSpan.Days > 0) time += dateSpan.Days + " days ";
-
-            if (dateSpan.Years == 0 && dateSpan.Months == 0)
-            {
-                time += dateSpan.Hours + " hours " + dateSpan.Minutes + " minutes";
-            }
-
-            Emote.TryParse(cultEmote, out var cultEmoteI);
-
-            EmbedBuilder builder = new EmbedBuilder();
-            builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
-            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
-            builder.AddField("Account age", time, false);
-            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
-            builder.WithThumbnailUrl(user.GetAvatarUrl());
-            builder.WithColor(Color.Green);
-            await channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
+            await Task.CompletedTask;
         }
 
         private async Task AnnounceLeftUser(SocketGuildUser user)
@@ -432,6 +405,36 @@ namespace JosephSeedBot
 
             if (chHeralds.Name != heralds)
                 await chHeralds.ModifyAsync(prop => prop.Name = heralds);
+        }
+
+
+        public static async void UserJoinedMsg(SocketGuildUser user, SocketTextChannel channel)
+        {
+            if (user.IsBot || user.IsWebhook) return;
+
+            var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
+
+            string time = "";
+
+            if (dateSpan.Years > 0) time += dateSpan.Years + " years ";
+            if (dateSpan.Months > 0) time += dateSpan.Months + " months ";
+            if (dateSpan.Days > 0) time += dateSpan.Days + " days ";
+
+            if (dateSpan.Years == 0 && dateSpan.Months == 0)
+            {
+                time += dateSpan.Hours + " hours " + dateSpan.Minutes + " minutes";
+            }
+
+            Emote.TryParse(cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new EmbedBuilder();
+            builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
+            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
+            builder.AddField("Account age", time, false);
+            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
+            builder.WithThumbnailUrl(user.GetAvatarUrl());
+            builder.WithColor(Color.Green);
+            await channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
         }
     }
 
@@ -557,6 +560,36 @@ namespace JosephSeedBot
 
             Emote.TryParse(Program.cultEmote, out var cultEmoteI);
             await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
+        }
+
+        [Command("welcome")]
+        [Summary("welcome")]
+        public async Task WelcomeAsync(ulong userID)
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            var user = Context.Guild.GetUser(userID);
+            var channel = Context.Guild.GetTextChannel(Program.channelWelcome);
+
+            Program.UserJoinedMsg(user, channel);
+        }
+
+
+
+        [Command("runs")]
+        [Summary("Show how long the bot is running.")]
+        public async Task RunsAsync()
+        {
+            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            Emote.TryParse(Program.cultEmote, out var emote);
+            await Context.Channel.SendMessageAsync($"{emote} I got up before: {runs.ToReadableString()}");
         }
 
         [Command("version")]
