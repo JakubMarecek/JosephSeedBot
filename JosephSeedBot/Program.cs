@@ -2,6 +2,7 @@
 using Discord.Commands;
 using Discord.WebSocket;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -20,20 +21,23 @@ namespace JosephSeedBot
 
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
 
-        public static string cultEmote = "<:Cult:847021965737852938>";
-        public static string happyFatherEmote = "<:HappyFather:846442150577438750>";
+        public const string cultEmote = "<:Cult:847021965737852938>";
+        public const string happyFatherEmote = "<:HappyFather:846442150577438750>";
 
         const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
         const ulong channelInfo = 849161039349284905;
-        const ulong channelMembers = 857144433019453440;
-        const ulong channelEmojis = 857144756285866054;
+        const ulong channelInfoMembers = 857144433019453440;
+        const ulong channelInfoEmojis = 857144756285866054;
+        const ulong channelInfoHeralds = 857525052722118686;
 
         const ulong countdownMessageID = 856659350977118252;
 
+        const ulong boostRole = 847148866905964567;
+
         static int statusCnt = 0;
 
-        public static string version = "20210623-2230";
+        public const string version = "20210624-1345";
 
         // Program entry point
         static void Main(string[] args)
@@ -404,8 +408,9 @@ namespace JosephSeedBot
         
         private async void StatusServer_Tick(object source, ElapsedEventArgs e)
         {
-            var chMembers = _client.GetChannel(channelMembers) as SocketVoiceChannel;
-            var chEmojis = _client.GetChannel(channelEmojis) as SocketVoiceChannel;
+            var chMembers = _client.GetChannel(channelInfoMembers) as SocketVoiceChannel;
+            var chEmojis = _client.GetChannel(channelInfoEmojis) as SocketVoiceChannel;
+            var chHeralds = _client.GetChannel(channelInfoHeralds) as SocketVoiceChannel;
 
             var guild = chMembers.Guild;
 
@@ -413,15 +418,20 @@ namespace JosephSeedBot
 
             int membersCnt = guild.Users.Where(u => !u.IsBot).Count();
             int emojisCnt = guild.Emotes.Count;
+            int heraldsCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count();
 
-            string members = $"\uD83D\uDE0E Members: {membersCnt}";
+            string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
             string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
+            string heralds = $"\uD83D\uDC8E Heralds: {heraldsCnt}";
 
             if (chMembers.Name != members)
                 await chMembers.ModifyAsync(prop => prop.Name = members);
 
             if (chEmojis.Name != emojis)
                 await chEmojis.ModifyAsync(prop => prop.Name = emojis);
+
+            if (chHeralds.Name != heralds)
+                await chHeralds.ModifyAsync(prop => prop.Name = heralds);
         }
     }
 
@@ -603,18 +613,23 @@ namespace JosephSeedBot
         {
             string outputDEC;
             string outputHEX;
+            string outputBinHEX;
 
             message = message.Replace("`", "");
 
             if (type == 32)
             {
                 outputDEC = CRC32.Hash(message).ToString();
-                outputHEX = BitConverter.GetBytes(CRC32.Hash(message)).ByteArrayToHexViaLookup32();
+                byte[] bytes = BitConverter.GetBytes(CRC32.Hash(message));
+                outputHEX = bytes.Reverse().ToArray().ByteArrayToHexViaLookup32();
+                outputBinHEX = bytes.ByteArrayToHexViaLookup32();
             }
             else if (type == 64)
             {
                 outputDEC = CRC64.Hash(message).ToString();
-                outputHEX = BitConverter.GetBytes(CRC64.Hash(message)).ByteArrayToHexViaLookup32();
+                byte[] bytes = BitConverter.GetBytes(CRC64.Hash(message));
+                outputHEX = bytes.Reverse().ToArray().ByteArrayToHexViaLookup32();
+                outputBinHEX = bytes.ByteArrayToHexViaLookup32();
             }
             else
             {
@@ -623,7 +638,7 @@ namespace JosephSeedBot
             }
 
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)} and in HEX {Format.Bold(outputHEX)}");
+            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}");
         }
 
         [Command("readable")]
@@ -633,6 +648,9 @@ namespace JosephSeedBot
             try
             {
                 string output = "";
+
+                value = value.Replace("`", "");
+
                 byte[] bts = value.StringToByteArray();
 
                 if (type == "UInt16") output = BitConverter.ToUInt16(bts, 0).ToString();
@@ -683,7 +701,7 @@ namespace JosephSeedBot
                 else throw new Exception();
 
                 Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(value)} is {Format.Bold(output)}, my child.");
+                await Context.Channel.SendMessageAsync($"{emote} Converted value of BinHex {Format.Code(value)} is {Format.Bold(output)}");
             }
             catch (Exception)
             {
@@ -698,6 +716,8 @@ namespace JosephSeedBot
             try
             {
                 string output = "";
+
+                value = value.Replace("`", "");
 
                 if (type == "UInt16") output = BitConverter.GetBytes(ushort.Parse(value)).ByteArrayToHexViaLookup32();
                 else if (type == "Int16") output = BitConverter.GetBytes(short.Parse(value)).ByteArrayToHexViaLookup32();
@@ -752,7 +772,96 @@ namespace JosephSeedBot
                 else throw new Exception();
 
                 Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(value)} is {Format.Bold(output)}, my child.");
+                await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(value)} is in BinHex {Format.Bold(output)}");
+            }
+            catch (Exception)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+            }
+        }
+
+        [Command("lookup")]
+        [Summary("Will search in known filelist or in known strings list for entered hash.")]
+        public async Task LookupAsync(string type, string hash)
+        {
+            try
+            {
+                string output = "";
+
+                if (type == "string")
+                {
+                    uint hashN = uint.Parse(hash);
+                    string line;
+
+                    StreamReader file = new(Program.m_Path + @"\a_strings.list");
+                    while ((line = file.ReadLine()) != null && output == "")
+                    {
+                        uint a = CRC32.Hash(line);
+                        if (a == hashN)
+                        {
+                            output = line;
+                        }
+                    }
+                    file.Close();
+                }
+                else if (type == "file")
+                {
+                    ulong hashN = ulong.Parse(hash);
+                    string line;
+
+                    StreamReader file = new(Program.m_Path + @"\a_files.list");
+                    while ((line = file.ReadLine()) != null && output == "")
+                    {
+                        ulong a = CRC64.Hash(line);
+                        if (a == hashN)
+                        {
+                            output = line;
+                        }
+                    }
+                    file.Close();
+                }
+                else if (type == "file5")
+                {
+                    uint hashN = uint.Parse(hash);
+                    string line;
+
+                    StreamReader file = new(Program.m_Path + @"\a_files_5.list");
+                    while ((line = file.ReadLine()) != null && output == "")
+                    {
+                        uint a = CRC32.Hash(line);
+                        if (a == hashN)
+                        {
+                            output = line;
+                        }
+                    }
+                    file.Close();
+                }
+                else throw new Exception();
+
+                Emote.TryParse(Program.cultEmote, out var emote);
+                await Context.Channel.SendMessageAsync($"{emote} {output}");
+            }
+            catch (Exception)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+            }
+        }
+
+        [Command("swap")]
+        [Alias("reverse")]
+        [Summary("Swap HEX string endianness.")]
+        public async Task SwapAsync(string hex)
+        {
+            try
+            {
+                byte[] bytes = hex.StringToByteArray();
+
+                bytes = bytes.Reverse().ToArray();
+
+                string output = bytes.ByteArrayToHexViaLookup32();
+
+                Emote.TryParse(Program.cultEmote, out var emote);
+                await Context.Channel.SendMessageAsync($"{emote} Reversed HEX string is {Format.Code(output)}");
             }
             catch (Exception)
             {
