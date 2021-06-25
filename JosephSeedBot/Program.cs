@@ -2,7 +2,6 @@
 using Discord.Commands;
 using Discord.WebSocket;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -37,7 +36,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210625-0030";
+        public const string version = "20210625-2145";
 
         // Program entry point
         static void Main(string[] args)
@@ -240,7 +239,7 @@ namespace JosephSeedBot
                 }
                 else if (message == "who")
                 {
-                    await context.Channel.SendFileAsync(m_Path + @"/joseph_seed.jpg", $"{msg.Author.Mention} {emote} I am your Father and you are my Children. Together, we will march to Eden's Gate.");
+                    await context.Channel.SendFileAsync(m_Path + @"/a_joseph_seed.jpg", $"{msg.Author.Mention} {emote} I am your Father and you are my Children. Together, we will march to Eden's Gate.");
                 }
                 else if (message == "praise the father")
                 {
@@ -285,9 +284,7 @@ namespace JosephSeedBot
         private async Task AnnounceJoinedUser(SocketGuildUser user) //Welcomes the new user
         {
             var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
-            UserJoinedMsg(user, channel);
-
-            await Task.CompletedTask;
+            await UserJoinedMsg(user, channel, true);
         }
 
         private async Task AnnounceLeftUser(SocketGuildUser user)
@@ -366,11 +363,7 @@ namespace JosephSeedBot
 
             var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
 
-            string time = "";
-
-            if (dateSpan.Years > 0) time += dateSpan.Years + " year" + (dateSpan.Years == 1 ? "" : "s") + " ";
-            if (dateSpan.Months > 0) time += dateSpan.Months + " month" + (dateSpan.Months == 1 ? "" : "s") + " ";
-            if (dateSpan.Days > 0) time += dateSpan.Days + " day" + (dateSpan.Days == 1 ? "" : "s") + " ";
+            string time = dateSpan.ToFormattedString(false);
 
             string onlyDay = daysSt == 1 ? " day" : " days";
 
@@ -408,33 +401,34 @@ namespace JosephSeedBot
         }
 
 
-        public static async void UserJoinedMsg(SocketGuildUser user, SocketTextChannel channel)
+        public static async Task UserJoinedMsg(SocketGuildUser user, SocketTextChannel channel, bool welcome)
         {
-            if (user.IsBot || user.IsWebhook) return;
+            if ((user.IsBot || user.IsWebhook) && welcome) return;
 
             var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
-
-            string time = "";
-
-            if (dateSpan.Years > 0) time += dateSpan.Years + " years ";
-            if (dateSpan.Months > 0) time += dateSpan.Months + " months ";
-            if (dateSpan.Days > 0) time += dateSpan.Days + " days ";
-
-            if (dateSpan.Years == 0 && dateSpan.Months == 0)
-            {
-                time += dateSpan.Hours + " hours " + dateSpan.Minutes + " minutes";
-            }
+            string time = dateSpan.ToFormattedString();
 
             Emote.TryParse(cultEmote, out var cultEmoteI);
 
-            EmbedBuilder builder = new EmbedBuilder();
-            builder.WithTitle($"{cultEmoteI} New member of Eden's Gate");
+            EmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} {(welcome ? "New member" : "Member")} of Eden's Gate");
             builder.AddField("Name", user.Mention + " " + user.ToString(), false);
-            builder.AddField("Account age", time, false);
-            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
+            builder.AddField("Account age", time, !welcome);
+            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), !welcome);
+
+            if (!welcome)
+            {
+                dateSpan = DateTimeSpan.CompareDates(user.JoinedAt?.DateTime ?? DateTime.UtcNow, DateTime.UtcNow);
+                time = dateSpan.ToFormattedString();
+
+                builder.AddField("Member for", time, true);
+                builder.AddField("Joined at", user.JoinedAt?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+                builder.AddField("User ID", user.Id.ToString(), false);
+            }
+            
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
-            await channel.SendMessageAsync("My Children, new member came to us.", false, builder.Build());
+            await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", false, builder.Build());
         }
     }
 
@@ -578,7 +572,7 @@ namespace JosephSeedBot
             var user = Context.Guild.GetUser(userID);
             var channel = Context.Guild.GetTextChannel(Program.channelWelcome);
 
-            Program.UserJoinedMsg(user, channel);
+            await Program.UserJoinedMsg(user, channel, true);
         }
 
 
@@ -603,33 +597,10 @@ namespace JosephSeedBot
         [Command("user")]
         [Alias("userinfo", "whois")]
         [Summary("Get info about an user.")]
-        public async Task UserAsync(SocketUser user /*ulong userID*/)
+        public async Task UserAsync(SocketGuildUser user /*ulong userID*/)
         {
             //var user = Context.Guild.GetUser(userID);
-
-            var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
-
-            string time = "";
-
-            if (dateSpan.Years > 0) time += dateSpan.Years + " years ";
-            if (dateSpan.Months > 0) time += dateSpan.Months + " months ";
-            if (dateSpan.Days > 0) time += dateSpan.Days + " days ";
-
-            if (dateSpan.Years == 0 && dateSpan.Months == 0)
-            {
-                time += dateSpan.Hours + " hours " + dateSpan.Minutes + " minutes";
-            }
-
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-
-            EmbedBuilder builder = new EmbedBuilder();
-            builder.WithTitle($"{cultEmoteI} Member of Eden's Gate");
-            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
-            builder.AddField("Account age", time, false);
-            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), false);
-            builder.WithThumbnailUrl(user.GetAvatarUrl());
-            builder.WithColor(Color.Green);
-            await Context.Channel.SendMessageAsync("", false, builder.Build());
+            await Program.UserJoinedMsg(user, Context.Channel as SocketTextChannel, false);
         }
 
         [Command("fix")]
@@ -817,20 +788,26 @@ namespace JosephSeedBot
         [Summary("Will search in known filelist or in known strings list for entered hash.")]
         public async Task LookupAsync(string type, string hash)
         {
+            Emote.TryParse(Program.cultEmote, out var emote);
+            var message = await Context.Channel.SendMessageAsync($"{emote} Searching...");
+
             try
             {
                 string output = "";
+                byte[] hashByte = hash.StringToByteArray();
+                byte[] hashByteRev = hashByte.Reverse().ToArray();
 
                 if (type == "string")
                 {
-                    uint hashN = uint.Parse(hash);
+                    uint hashN = BitConverter.ToUInt32(hashByte, 0);
+                    uint hashNRev = BitConverter.ToUInt32(hashByteRev, 0);
                     string line;
 
-                    StreamReader file = new(Program.m_Path + @"\a_strings.list");
+                    StreamReader file = new(Program.m_Path + @"/a_strings.list");
                     while ((line = file.ReadLine()) != null && output == "")
                     {
                         uint a = CRC32.Hash(line);
-                        if (a == hashN)
+                        if (a == hashN || a == hashNRev)
                         {
                             output = line;
                         }
@@ -839,10 +816,10 @@ namespace JosephSeedBot
                 }
                 else if (type == "file")
                 {
-                    ulong hashN = ulong.Parse(hash);
+                    ulong hashN = BitConverter.ToUInt64(hashByte, 0);
                     string line;
 
-                    StreamReader file = new(Program.m_Path + @"\a_files.list");
+                    StreamReader file = new(Program.m_Path + @"/a_files.list");
                     while ((line = file.ReadLine()) != null && output == "")
                     {
                         ulong a = CRC64.Hash(line);
@@ -855,10 +832,10 @@ namespace JosephSeedBot
                 }
                 else if (type == "file5")
                 {
-                    uint hashN = uint.Parse(hash);
+                    uint hashN = BitConverter.ToUInt32(hashByte, 0);
                     string line;
 
-                    StreamReader file = new(Program.m_Path + @"\a_files_5.list");
+                    StreamReader file = new(Program.m_Path + @"/a_files_5.list");
                     while ((line = file.ReadLine()) != null && output == "")
                     {
                         uint a = CRC32.Hash(line);
@@ -871,12 +848,14 @@ namespace JosephSeedBot
                 }
                 else throw new Exception();
 
-                Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} {output}");
+                if (output == "")
+                    await message.ModifyAsync(msg => msg.Content = $"{emote} For hash {Format.Code(hash)} there isn't any known string or filename.");
+                else
+                    await message.ModifyAsync(msg => msg.Content = $"{emote} {Format.Code(hash)} is hash for {Format.Code(output)}");
             }
             catch (Exception)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                await message.ModifyAsync(msg => msg.Content = $"\u2757 Bad usage.");
             }
         }
 
@@ -1051,6 +1030,25 @@ namespace JosephSeedBot
             }
 
             return span;
+        }
+    }
+
+    public static class DateTimeSpanExtension
+    {
+        public static string ToFormattedString(this DateTimeSpan dateSpan, bool includeHoursMinutes = true)
+        {
+            string time = "";
+
+            if (dateSpan.Years > 0) time += dateSpan.Years + " year" + (dateSpan.Years == 1 ? "" : "s") + " ";
+            if (dateSpan.Months > 0) time += dateSpan.Months + " month" + (dateSpan.Months == 1 ? "" : "s") + " ";
+            if (dateSpan.Days > 0) time += dateSpan.Days + " day" + (dateSpan.Days == 1 ? "" : "s") + " ";
+
+            if (dateSpan.Years == 0 && dateSpan.Months == 0 && includeHoursMinutes)
+            {
+                time += dateSpan.Hours + " hour" + (dateSpan.Hours == 1 ? "" : "s") + " " + dateSpan.Minutes + " minute" + (dateSpan.Minutes == 1 ? "" : "s");
+            }
+
+            return time;
         }
     }
 }
