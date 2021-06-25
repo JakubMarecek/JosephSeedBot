@@ -36,7 +36,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210625-2145";
+        public const string version = "20210625-2330";
 
         // Program entry point
         static void Main(string[] args)
@@ -789,74 +789,79 @@ namespace JosephSeedBot
         public async Task LookupAsync(string type, string hash)
         {
             Emote.TryParse(Program.cultEmote, out var emote);
-            var message = await Context.Channel.SendMessageAsync($"{emote} Searching...");
+            var message = await Context.Channel.SendMessageAsync($"{emote} {Format.Italics("Searching...")}");
 
-            try
+            Task cont = new(() =>
             {
-                string output = "";
-                byte[] hashByte = hash.StringToByteArray();
-                byte[] hashByteRev = hashByte.Reverse().ToArray();
-
-                if (type == "string")
+                try
                 {
-                    uint hashN = BitConverter.ToUInt32(hashByte, 0);
-                    uint hashNRev = BitConverter.ToUInt32(hashByteRev, 0);
-                    string line;
+                    string output = "";
+                    byte[] hashByte = hash.StringToByteArray();
+                    byte[] hashByteRev = hashByte.Reverse().ToArray();
 
-                    StreamReader file = new(Program.m_Path + @"/a_strings.list");
-                    while ((line = file.ReadLine()) != null && output == "")
+                    if (type == "string")
                     {
-                        uint a = CRC32.Hash(line);
-                        if (a == hashN || a == hashNRev)
+                        uint hashN = BitConverter.ToUInt32(hashByte, 0);
+                        uint hashNRev = BitConverter.ToUInt32(hashByteRev, 0);
+                        string line;
+
+                        StreamReader file = new(Program.m_Path + @"/FCBConverterStrings.list");
+                        while ((line = file.ReadLine()) != null && output == "")
                         {
-                            output = line;
+                            uint a = CRC32.Hash(line);
+                            if (a == hashN || a == hashNRev)
+                            {
+                                output = line;
+                            }
                         }
+                        file.Close();
                     }
-                    file.Close();
+                    else if (type == "file")
+                    {
+                        ulong hashN = BitConverter.ToUInt64(hashByte, 0);
+                        string line;
+
+                        StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames.list");
+                        while ((line = file.ReadLine()) != null && output == "")
+                        {
+                            ulong a = CRC64.Hash(line);
+                            if (a == hashN)
+                            {
+                                output = line;
+                            }
+                        }
+                        file.Close();
+                    }
+                    else if (type == "file5")
+                    {
+                        uint hashN = BitConverter.ToUInt32(hashByte, 0);
+                        string line;
+
+                        StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames_5.list");
+                        while ((line = file.ReadLine()) != null && output == "")
+                        {
+                            uint a = CRC32.Hash(line);
+                            if (a == hashN)
+                            {
+                                output = line;
+                            }
+                        }
+                        file.Close();
+                    }
+                    else throw new Exception();
+
+                    if (output == "")
+                        message.ModifyAsync(msg => msg.Content = $"{emote} For hash {Format.Code(hash)} there isn't any known string or filename.");
+                    else
+                        message.ModifyAsync(msg => msg.Content = $"{emote} {Format.Code(hash)} is hash for {Format.Code(output)}");
                 }
-                else if (type == "file")
+                catch (Exception)
                 {
-                    ulong hashN = BitConverter.ToUInt64(hashByte, 0);
-                    string line;
-
-                    StreamReader file = new(Program.m_Path + @"/a_files.list");
-                    while ((line = file.ReadLine()) != null && output == "")
-                    {
-                        ulong a = CRC64.Hash(line);
-                        if (a == hashN)
-                        {
-                            output = line;
-                        }
-                    }
-                    file.Close();
+                    message.ModifyAsync(msg => msg.Content = $"\u2757 Bad usage.");
                 }
-                else if (type == "file5")
-                {
-                    uint hashN = BitConverter.ToUInt32(hashByte, 0);
-                    string line;
+            });
 
-                    StreamReader file = new(Program.m_Path + @"/a_files_5.list");
-                    while ((line = file.ReadLine()) != null && output == "")
-                    {
-                        uint a = CRC32.Hash(line);
-                        if (a == hashN)
-                        {
-                            output = line;
-                        }
-                    }
-                    file.Close();
-                }
-                else throw new Exception();
-
-                if (output == "")
-                    await message.ModifyAsync(msg => msg.Content = $"{emote} For hash {Format.Code(hash)} there isn't any known string or filename.");
-                else
-                    await message.ModifyAsync(msg => msg.Content = $"{emote} {Format.Code(hash)} is hash for {Format.Code(output)}");
-            }
-            catch (Exception)
-            {
-                await message.ModifyAsync(msg => msg.Content = $"\u2757 Bad usage.");
-            }
+            cont.Start();
         }
 
         [Command("swap")]
