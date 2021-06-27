@@ -36,7 +36,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210627-1830";
+        public const string version = "20210627-1915";
 
         // Program entry point
         static void Main(string[] args)
@@ -287,7 +287,7 @@ namespace JosephSeedBot
                 }
             }
 
-            if (msg.Content.EndsWith(">")) // another way
+            if (msg.Content == _client.CurrentUser.Mention) // another way
             {
                 Emote.TryParse(cultEmote, out var emote);
                 await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} How can I help you? Ask me {Format.Code("help")}.");
