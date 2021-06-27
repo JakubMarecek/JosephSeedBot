@@ -193,7 +193,7 @@ namespace JosephSeedBot
         private async Task HandleCommandAsync(SocketMessage arg)
         {
             // Bail out if it's a System Message.
-            var msg = arg as SocketUserMessage;
+            SocketUserMessage msg = arg as SocketUserMessage;
             if (msg == null) return;
 
             // We don't want the bot to respond to itself or other bots.
@@ -266,6 +266,10 @@ namespace JosephSeedBot
                     if (rnd == 11) output = "Even those who fight against us seek salvation. You're proof of that.";
 
                     await context.Channel.SendMessageAsync($"{emote} {output}");
+                }
+                else if (message == "help")
+                {
+                    await Help(msg.Channel, _client.CurrentUser);
                 }
                 else
                 {
@@ -430,6 +434,25 @@ namespace JosephSeedBot
             builder.WithColor(Color.Green);
             await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", false, builder.Build());
         }
+
+        public static async Task Help(ISocketMessageChannel channel, SocketSelfUser user)
+        {
+            Emote.TryParse(cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Help");
+            builder.WithDescription("List of available commands of Joseph Seed bot.");
+            builder.AddField("Convert values to BinHex", $"Syntax: {Format.Code("!binhex <type> <value>") + Environment.NewLine}Example: {Format.Code("!binhex Int32 1300")}", false);
+            builder.AddField("Convert values to readable", $"Syntax: {Format.Code("!readable <type> <value>") + Environment.NewLine}Example: {Format.Code("!readable Int32 14050000")}", false);
+            builder.AddField("Create CRC of a value", $"Syntax: {Format.Code("!crc <32 or 64> <value>") + Environment.NewLine}Example: {Format.Code("!crc 32 example_value")}", false);
+            builder.AddField("Swap BinHex string endianness", $"Syntax: {Format.Code("!swap <value>") + Environment.NewLine}Example: {Format.Code("!swap 14050000")}", false);
+            builder.AddField("Lookup for a value of a hash", $"Syntax: {Format.Code("!lookup string <value>") + Environment.NewLine}Example: {Format.Code("!lookup string C6F72FC2")}", false);
+            builder.AddField("Info about user", $"Syntax: {Format.Code("!user <name or ID>") + Environment.NewLine}Example: {Format.Code("!user ArmanIII")}", false);
+            builder.AddField("How long the bot is running", $"Syntax: {Format.Code("!runs")}", false);
+            builder.WithThumbnailUrl(user.GetAvatarUrl());
+            builder.WithColor(Color.Green);
+            await channel.SendMessageAsync("", false, builder.Build());
+        }
     }
 
     public class InfoModule : ModuleBase<SocketCommandContext>
@@ -576,6 +599,13 @@ namespace JosephSeedBot
         }
 
 
+
+        [Command("help")]
+        [Summary("Show help.")]
+        public async Task HelpAsync()
+        {
+            await Program.Help(Context.Channel, Context.Client.CurrentUser);
+        }
 
         [Command("runs")]
         [Summary("Show how long the bot is running.")]
