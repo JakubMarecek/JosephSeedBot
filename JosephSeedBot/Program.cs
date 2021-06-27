@@ -36,7 +36,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210625-2330";
+        public const string version = "20210627-1830";
 
         // Program entry point
         static void Main(string[] args)
@@ -235,7 +235,17 @@ namespace JosephSeedBot
 
                 if (message == "hi" || message.Contains("thank"))
                 {
-                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} Blessing my child.");
+                    Random random = new();
+                    int rnd = random.Next(0, 4);
+                    string output = "";
+
+                    if (rnd == 0) output = "Blessings.";
+                    if (rnd == 1) output = "Go in peace.";
+                    if (rnd == 2) output = "Blessings, brother.";
+                    if (rnd == 3) output = "Blessings, brother / sister.";
+                    if (rnd == 3) output = "Blessings, my child.";
+
+                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} {output}");
                 }
                 else if (message == "who")
                 {
@@ -277,12 +287,11 @@ namespace JosephSeedBot
                 }
             }
 
-            /*if (msg.Content.ToLower() == "praise the father")
+            if (msg.Content.EndsWith(">")) // another way
             {
-                Emote.TryParse(cultEmote, out var cultEmoteI);
-                Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
-                await context.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
-            }*/
+                Emote.TryParse(cultEmote, out var emote);
+                await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} How can I help you? Ask me {Format.Code("help")}.");
+            }
         }
 
         private async Task AnnounceJoinedUser(SocketGuildUser user) //Welcomes the new user
@@ -427,7 +436,7 @@ namespace JosephSeedBot
 
                 builder.AddField("Member for", time, true);
                 builder.AddField("Joined at", user.JoinedAt?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
-                builder.AddField("User ID", user.Id.ToString(), false);
+                builder.AddField("User ID", user.Id.ToString(), true);
             }
             
             builder.WithThumbnailUrl(user.GetAvatarUrl());
@@ -449,6 +458,7 @@ namespace JosephSeedBot
             builder.AddField("Lookup for a value of a hash", $"Syntax: {Format.Code("!lookup string <value>") + Environment.NewLine}Example: {Format.Code("!lookup string C6F72FC2")}", false);
             builder.AddField("Info about user", $"Syntax: {Format.Code("!user <name or ID>") + Environment.NewLine}Example: {Format.Code("!user ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Format.Code("!runs")}", false);
+            builder.AddField("Bot version", $"Syntax: {Format.Code("!version")}", false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
             await channel.SendMessageAsync("", false, builder.Build());
@@ -576,7 +586,7 @@ namespace JosephSeedBot
             var user = Context.Guild.GetUser(userID);
 
             Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My children, this kind member {user.Mention} keeps our Garden green.");
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green.");
         }
 
         [Command("welcome")]
@@ -613,7 +623,7 @@ namespace JosephSeedBot
         {
             var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} I got up before: {runs.ToReadableString()}");
+            await Context.Channel.SendMessageAsync($"{emote} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
         }
 
         [Command("version")]
@@ -625,7 +635,7 @@ namespace JosephSeedBot
         }
 
         [Command("user")]
-        [Alias("userinfo", "whois")]
+        [Alias("userinfo", "whois", "member")]
         [Summary("Get info about an user.")]
         public async Task UserAsync(SocketGuildUser user /*ulong userID*/)
         {
