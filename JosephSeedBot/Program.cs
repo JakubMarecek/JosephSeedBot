@@ -29,6 +29,7 @@ namespace JosephSeedBot
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
         const ulong channelInfoHeralds = 857525052722118686;
+        const ulong channelChat = 846424999522467910;
 
         const ulong countdownMessageID = 856659350977118252;
 
@@ -36,7 +37,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210627-1915";
+        public const string version = "20210701-2230";
 
         // Program entry point
         static void Main(string[] args)
@@ -312,7 +313,7 @@ namespace JosephSeedBot
             builder.AddField("Name", user.Mention + " " + user.ToString(), false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Red);
-            await channel.SendMessageAsync("My Children, member left us.", false, builder.Build());
+            await channel.SendMessageAsync("My Children, a seal has been opened.", false, builder.Build());
         }
 
         private async Task Client_Ready()
@@ -411,6 +412,24 @@ namespace JosephSeedBot
 
             if (chHeralds.Name != heralds)
                 await chHeralds.ModifyAsync(prop => prop.Name = heralds);
+
+            // booster message
+            string[] boosterSplit = chHeralds.Name.Split(':');
+            if (boosterSplit.Length > 0)
+            {
+                int oldBoosterCnt = int.Parse(boosterSplit[1].Trim());
+                if (oldBoosterCnt != heraldsCnt)
+                {
+                    var channel = _client.GetChannel(channelChat) as ISocketMessageChannel;
+                    Emote.TryParse(cultEmote, out var cultEmoteI);
+
+                    if (oldBoosterCnt < heraldsCnt)
+                        await channel.SendMessageAsync($"{cultEmoteI} My Children, our kind member keeps our Garden green. He / she become our next herald.");
+
+                    if (oldBoosterCnt > heraldsCnt)
+                        await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald, join together and prepare for The Collapse.");
+                }
+            }
         }
 
 
@@ -626,6 +645,17 @@ namespace JosephSeedBot
             await Context.Channel.SendMessageAsync($"{emote} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
         }
 
+        [Command("system")]
+        [Summary("Show info about system.")]
+        public async Task SystemAsync()
+        {
+            
+            
+            
+            Emote.TryParse(Program.cultEmote, out var emote);
+            await Context.Channel.SendMessageAsync($"{emote} Uptime: {"uptime".Bash()}");
+        }
+
         [Command("version")]
         [Summary("Get bot version.")]
         public async Task VersionAsync()
@@ -649,6 +679,56 @@ namespace JosephSeedBot
         {
             Emote.TryParse(Program.cultEmote, out var emote);
             await Context.Channel.SendMessageAsync($"{emote} Try delete the following folder {Format.Code(@"C:\Users\<Windows profile name>\AppData\Local\Temp\.net\")}");
+        }
+
+        [Command("sector")]
+        [Summary("Return worldsector ID from position.")]
+        public async Task SectorAsync(string position)
+        {
+            string[] readedSplit = position.Split(',');
+
+            double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
+            double sourceY = double.Parse(readedSplit[1], CultureInfo.InvariantCulture);
+
+            if (sourceX < -5120.0)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be higher than -5120.");
+                return;
+            }
+            if (sourceY < -5120.0)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.");
+                return;
+            }
+            if (sourceX > 5119.9)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be lower than 5120.");
+                return;
+            }
+            if (sourceY > 5119.9)
+            {
+                await Context.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.");
+                return;
+            }
+
+            double tmpX = sourceX + 5120.0;
+            double tmpY = sourceY + 5120.0;
+
+            tmpX /= 64.0;
+            tmpY /= 64.0;
+
+            int sectX = (int)Math.Floor(tmpX);
+            int sectY = (int)Math.Floor(tmpY);
+
+            int mainSectChar = (int)Math.Floor(sectY / 16.0);
+            int mainSectNum = (int)Math.Floor(sectX / 16.0);
+
+            int sectID = (sectY * 160) + sectX;
+
+            char[] sectChar = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };
+
+            Emote.TryParse(Program.cultEmote, out var emote);
+            await Context.Channel.SendMessageAsync($"{emote} Position {Format.Bold(position)} is located in sector {Format.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Format.Bold(sectID.ToString())} and it's coordinates {Format.Bold($"X{sectX}Y{sectY}")}.");
         }
 
         [Command("crc")]
@@ -682,7 +762,7 @@ namespace JosephSeedBot
             }
 
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}");
+            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}");
         }
 
         [Command("readable")]
@@ -1090,10 +1170,40 @@ namespace JosephSeedBot
 
             if (dateSpan.Years == 0 && dateSpan.Months == 0 && includeHoursMinutes)
             {
-                time += dateSpan.Hours + " hour" + (dateSpan.Hours == 1 ? "" : "s") + " " + dateSpan.Minutes + " minute" + (dateSpan.Minutes == 1 ? "" : "s");
+                if (dateSpan.Hours > 0) time += dateSpan.Hours + " hour" + (dateSpan.Hours == 1 ? "" : "s") + " ";
+
+                if (dateSpan.Days == 0)
+                {
+                    if (dateSpan.Minutes > 0) time += dateSpan.Minutes + " minute" + (dateSpan.Minutes == 1 ? "" : "s") + " ";
+                    if (dateSpan.Seconds > 0) time += dateSpan.Seconds + " second" + (dateSpan.Seconds == 1 ? "" : "s") + " ";
+                }
             }
 
             return time;
+        }
+    }
+
+    public static class ShellHelper
+    {
+        public static string Bash(this string cmd)
+        {
+            var escapedArgs = cmd.Replace("\"", "\\\"");
+
+            var process = new Process()
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "/bin/bash",
+                    Arguments = $"-c \"{escapedArgs}\"",
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                }
+            };
+            process.Start();
+            string result = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            return result;
         }
     }
 }
