@@ -37,7 +37,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210702-2230";
+        public const string version = "20210703-0015";
 
         // Program entry point
         static void Main(string[] args)
@@ -728,7 +728,7 @@ namespace JosephSeedBot
             char[] sectChar = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };
 
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} Position {Format.Bold(position)} is located in sector {Format.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Format.Bold(sectID.ToString())} and it's coordinates {Format.Bold($"X{sectX}Y{sectY}")}.");
+            await Context.Channel.SendMessageAsync($"{emote} Position {Format.Bold(position)} is located in sector {Format.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Format.Bold(sectID.ToString())} and its coordinates {Format.Bold($"X{sectX}Y{sectY}")}.");
         }
 
         [Command("crc")]
