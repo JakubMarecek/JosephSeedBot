@@ -37,7 +37,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210701-2230";
+        public const string version = "20210702-2230";
 
         // Program entry point
         static void Main(string[] args)
@@ -761,8 +761,12 @@ namespace JosephSeedBot
                 return;
             }
 
+            string warn = "";
+            if (message != message.ToLower())
+                warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
+
             Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}");
+            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}{warn}");
         }
 
         [Command("readable")]
@@ -939,13 +943,14 @@ namespace JosephSeedBot
                     else if (type == "file")
                     {
                         ulong hashN = BitConverter.ToUInt64(hashByte, 0);
+                        ulong hashNRev = BitConverter.ToUInt64(hashByteRev, 0);
                         string line;
 
                         StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames.list");
                         while ((line = file.ReadLine()) != null && output == "")
                         {
                             ulong a = CRC64.Hash(line);
-                            if (a == hashN)
+                            if (a == hashN || a == hashNRev)
                             {
                                 output = line;
                             }
@@ -955,13 +960,14 @@ namespace JosephSeedBot
                     else if (type == "file5")
                     {
                         uint hashN = BitConverter.ToUInt32(hashByte, 0);
+                        uint hashNRev = BitConverter.ToUInt32(hashByteRev, 0);
                         string line;
 
                         StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames_5.list");
                         while ((line = file.ReadLine()) != null && output == "")
                         {
                             uint a = CRC32.Hash(line);
-                            if (a == hashN)
+                            if (a == hashN || a == hashNRev)
                             {
                                 output = line;
                             }
