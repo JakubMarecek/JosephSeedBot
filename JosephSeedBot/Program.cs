@@ -919,9 +919,55 @@ namespace JosephSeedBot
             {
                 try
                 {
+                    string hashType = "";
                     string output = "";
-                    byte[] hashByte = hash.StringToByteArray();
-                    byte[] hashByteRev = hashByte.Reverse().ToArray();
+
+                    if (hash.Length == 8)
+                    {
+                        uint hashDec = 0, hashDecRev = 0;
+                        bool isDec = uint.TryParse(hash, out hashDec);
+
+                        if (isDec)
+                        {
+                            
+                        }
+                        else
+                        {
+                            byte[] hashByte = hash.StringToByteArray();
+                            byte[] hashByteRev = hashByte.Reverse().ToArray();
+                            hashDec = BitConverter.ToUInt32(hashByte, 0);
+                            hashDecRev = BitConverter.ToUInt32(hashByteRev, 0);
+                        }
+
+                        string line;
+                        StreamReader file = new(Program.m_Path + @"/FCBConverterStrings.list");
+                        while ((line = file.ReadLine()) != null && output == "")
+                        {
+                            uint a = CRC32.Hash(line);
+
+                            if (a == hashDec)
+                            {
+                                hashType = "CRC32";
+                                output = line;
+                            }
+
+                            if (a == hashDecRev)
+                            {
+                                hashType = "BinHex";
+                                output = line;
+                            }
+                        }
+                        file.Close();
+                    }
+                    if (hash.Length == 16)
+                    {
+
+                    }
+
+
+
+
+
 
                     if (type == "string")
                     {
@@ -937,6 +983,12 @@ namespace JosephSeedBot
                             {
                                 output = line;
                             }
+
+                            if (a == hashN)
+                                hashType = "BinHex";
+
+                            if (a == hashN)
+                                hashType = "CRC32";
                         }
                         file.Close();
                     }
@@ -977,9 +1029,9 @@ namespace JosephSeedBot
                     else throw new Exception();
 
                     if (output == "")
-                        message.ModifyAsync(msg => msg.Content = $"{emote} For hash {Format.Code(hash)} there isn't any known string or filename.");
+                        message.ModifyAsync(msg => msg.Content = $"{emote} For {hashType} {Format.Code(hash)} there isn't any known string or filename.");
                     else
-                        message.ModifyAsync(msg => msg.Content = $"{emote} {Format.Code(hash)} is hash for {Format.Code(output)}");
+                        message.ModifyAsync(msg => msg.Content = $"{emote} {Format.Code(hash)} is {hashType} for {Format.Code(output)}");
                 }
                 catch (Exception)
                 {
