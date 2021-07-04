@@ -35,6 +35,8 @@ namespace JosephSeedBot
 
         const ulong boostRole = 847148866905964567;
 
+        readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy" };
+
         static int statusCnt = 0;
 
         public const string version = "20210703-0015";
@@ -202,6 +204,13 @@ namespace JosephSeedBot
 
             var context = new SocketCommandContext(_client, msg);
             //await Log(new(LogSeverity.Info, msg.Author.ToString() + " in " + context.Channel.ToString(), msg.Content));
+
+            string msgL = msg.Content.ToLower();
+            if (piratedKeywords.Any(msgL.Contains))
+            {
+                await context.Channel.SendMessageAsync($"\u2620");
+                await context.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
+            }
 
             // Create a number to track where the prefix ends and the command begins
             int pos = 0;
@@ -922,16 +931,12 @@ namespace JosephSeedBot
                     string hashType = "";
                     string output = "";
 
-                    if (hash.Length == 8)
+                    if (type == "string" || type == "file5")
                     {
                         uint hashDec = 0, hashDecRev = 0;
                         bool isDec = uint.TryParse(hash, out hashDec);
 
-                        if (isDec)
-                        {
-                            
-                        }
-                        else
+                        if (!isDec)
                         {
                             byte[] hashByte = hash.StringToByteArray();
                             byte[] hashByteRev = hashByte.Reverse().ToArray();
@@ -940,93 +945,67 @@ namespace JosephSeedBot
                         }
 
                         string line;
-                        StreamReader file = new(Program.m_Path + @"/FCBConverterStrings.list");
+                        StreamReader file = new(Program.m_Path + @"/" + (type == "string" ? "FCBConverterStrings" : "FCBConverterFileNames_5") + ".list");
                         while ((line = file.ReadLine()) != null && output == "")
                         {
                             uint a = CRC32.Hash(line);
 
-                            if (a == hashDec)
+                            if (a == hashDec && !isDec)
                             {
-                                hashType = "CRC32";
+                                hashType = "HEX CRC32";
                                 output = line;
                             }
-
-                            if (a == hashDecRev)
+                            else if (a == hashDec && isDec)
                             {
-                                hashType = "BinHex";
+                                hashType = "DEC CRC32";
+                                output = line;
+                            }
+                            else if (a == hashDecRev)
+                            {
+                                hashType = "BinHex CRC32";
                                 output = line;
                             }
                         }
                         file.Close();
                     }
-                    if (hash.Length == 16)
+
+                    if (type == "file")
                     {
+                        ulong hashDec = 0, hashDecRev = 0;
+                        bool isDec = ulong.TryParse(hash, out hashDec);
 
-                    }
-
-
-
-
-
-
-                    if (type == "string")
-                    {
-                        uint hashN = BitConverter.ToUInt32(hashByte, 0);
-                        uint hashNRev = BitConverter.ToUInt32(hashByteRev, 0);
-                        string line;
-
-                        StreamReader file = new(Program.m_Path + @"/FCBConverterStrings.list");
-                        while ((line = file.ReadLine()) != null && output == "")
+                        if (!isDec)
                         {
-                            uint a = CRC32.Hash(line);
-                            if (a == hashN || a == hashNRev)
-                            {
-                                output = line;
-                            }
-
-                            if (a == hashN)
-                                hashType = "BinHex";
-
-                            if (a == hashN)
-                                hashType = "CRC32";
+                            byte[] hashByte = hash.StringToByteArray();
+                            byte[] hashByteRev = hashByte.Reverse().ToArray();
+                            hashDec = BitConverter.ToUInt64(hashByte, 0);
+                            hashDecRev = BitConverter.ToUInt64(hashByteRev, 0);
                         }
-                        file.Close();
-                    }
-                    else if (type == "file")
-                    {
-                        ulong hashN = BitConverter.ToUInt64(hashByte, 0);
-                        ulong hashNRev = BitConverter.ToUInt64(hashByteRev, 0);
-                        string line;
 
+                        string line;
                         StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames.list");
                         while ((line = file.ReadLine()) != null && output == "")
                         {
                             ulong a = CRC64.Hash(line);
-                            if (a == hashN || a == hashNRev)
-                            {
-                                output = line;
-                            }
-                        }
-                        file.Close();
-                    }
-                    else if (type == "file5")
-                    {
-                        uint hashN = BitConverter.ToUInt32(hashByte, 0);
-                        uint hashNRev = BitConverter.ToUInt32(hashByteRev, 0);
-                        string line;
 
-                        StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames_5.list");
-                        while ((line = file.ReadLine()) != null && output == "")
-                        {
-                            uint a = CRC32.Hash(line);
-                            if (a == hashN || a == hashNRev)
+                            if (a == hashDec && !isDec)
                             {
+                                hashType = "HEX CRC64";
+                                output = line;
+                            }
+                            else if (a == hashDec && isDec)
+                            {
+                                hashType = "DEC CRC64";
+                                output = line;
+                            }
+                            else if (a == hashDecRev)
+                            {
+                                hashType = "BinHex CRC64";
                                 output = line;
                             }
                         }
                         file.Close();
                     }
-                    else throw new Exception();
 
                     if (output == "")
                         message.ModifyAsync(msg => msg.Content = $"{emote} For {hashType} {Format.Code(hash)} there isn't any known string or filename.");
