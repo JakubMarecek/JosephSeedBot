@@ -2,6 +2,7 @@
 using Discord.Commands;
 using Discord.WebSocket;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -35,11 +36,11 @@ namespace JosephSeedBot
 
         const ulong boostRole = 847148866905964567;
 
-        readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy" };
+        readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
 
         static int statusCnt = 0;
 
-        public const string version = "20210703-0015";
+        public const string version = "20210705-1245";
 
         // Program entry point
         static void Main(string[] args)
@@ -251,8 +252,7 @@ namespace JosephSeedBot
 
                     if (rnd == 0) output = "Blessings.";
                     if (rnd == 1) output = "Go in peace.";
-                    if (rnd == 2) output = "Blessings, brother.";
-                    if (rnd == 3) output = "Blessings, brother / sister.";
+                    if (rnd == 2) output = "Blessings, brother / sister.";
                     if (rnd == 3) output = "Blessings, my child.";
 
                     await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} {output}");
@@ -483,7 +483,8 @@ namespace JosephSeedBot
             builder.AddField("Convert values to readable", $"Syntax: {Format.Code("!readable <type> <value>") + Environment.NewLine}Example: {Format.Code("!readable Int32 14050000")}", false);
             builder.AddField("Create CRC of a value", $"Syntax: {Format.Code("!crc <32 or 64> <value>") + Environment.NewLine}Example: {Format.Code("!crc 32 example_value")}", false);
             builder.AddField("Swap BinHex string endianness", $"Syntax: {Format.Code("!swap <value>") + Environment.NewLine}Example: {Format.Code("!swap 14050000")}", false);
-            builder.AddField("Lookup for a value of a hash", $"Syntax: {Format.Code("!lookup string <value>") + Environment.NewLine}Example: {Format.Code("!lookup string C6F72FC2")}", false);
+            builder.AddField("Lookup for a value of a hash", $"Syntax: {Format.Code("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Format.Code("!lookup string C6F72FC2")}", false);
+            builder.AddField("Find sector ID from position", $"Syntax: {Format.Code("!sector <vector 2D position>") + Environment.NewLine}Example: {Format.Code("!sector -1300,-800")}", false);
             builder.AddField("Info about user", $"Syntax: {Format.Code("!user <name or ID>") + Environment.NewLine}Example: {Format.Code("!user ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Format.Code("!runs")}", false);
             builder.AddField("Bot version", $"Syntax: {Format.Code("!version")}", false);
@@ -658,11 +659,39 @@ namespace JosephSeedBot
         [Summary("Show info about system.")]
         public async Task SystemAsync()
         {
-            
-            
-            
-            Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} Uptime: {"uptime".Bash()}");
+            string model = "";
+            string proc_name = "";
+
+            List<string> fileLines = File.ReadAllLines("/proc/cpuinfo").ToList();
+            foreach (string line in fileLines)
+            {
+                if (String.IsNullOrEmpty(line)) continue;
+
+                string[] parts = line.Split(':');
+                if (parts.Length != 2) continue;
+
+                string keyName = parts[0].Replace(" ", String.Empty).Trim();
+                string value = parts[1].Trim();
+
+                if (keyName == "Model")
+                    model = value;
+
+                if (keyName == "modelname")
+                    proc_name = value;
+            }
+
+            string proc_info = @"lscpu | egrep 'Model name|Socket|Thread|NUMA|CPU\(s\)|MHz'".Bash();
+
+            string uptime_all = "uptime".Bash();
+            string uptime_duration = "uptime -p".Bash();
+            string uptime_date = "uptime -s".Bash();
+
+            string temp_str = "cat /sys/class/thermal/thermal_zone0/temp".Bash();
+            double temp_dec = Math.Round(double.Parse(temp_str) / 1000, 1);
+
+            string mem = "free -m".Bash();
+
+            await Context.Channel.SendMessageAsync($"{Format.Bold(model)}{Environment.NewLine}{Format.Code(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
         }
 
         [Command("version")]
@@ -952,7 +981,7 @@ namespace JosephSeedBot
 
                             if (a == hashDec && !isDec)
                             {
-                                hashType = "HEX CRC32";
+                                hashType = "BinHex CRC32";
                                 output = line;
                             }
                             else if (a == hashDec && isDec)
@@ -962,7 +991,7 @@ namespace JosephSeedBot
                             }
                             else if (a == hashDecRev)
                             {
-                                hashType = "BinHex CRC32";
+                                hashType = "HEX CRC32";
                                 output = line;
                             }
                         }
@@ -990,17 +1019,17 @@ namespace JosephSeedBot
 
                             if (a == hashDec && !isDec)
                             {
-                                hashType = "HEX CRC64";
+                                hashType = "BinHex CRC32";
                                 output = line;
                             }
                             else if (a == hashDec && isDec)
                             {
-                                hashType = "DEC CRC64";
+                                hashType = "DEC CRC32";
                                 output = line;
                             }
                             else if (a == hashDecRev)
                             {
-                                hashType = "BinHex CRC64";
+                                hashType = "HEX CRC32";
                                 output = line;
                             }
                         }
