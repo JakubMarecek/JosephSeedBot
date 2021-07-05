@@ -40,7 +40,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210705-1245";
+        public const string version = "20210705-1500";
 
         // Program entry point
         static void Main(string[] args)
@@ -187,11 +187,10 @@ namespace JosephSeedBot
 
             // Subscribe a handler to see if a message invokes a command.
             _client.MessageReceived += HandleCommandAsync;
-
             _client.UserJoined += AnnounceJoinedUser;
             _client.UserLeft += AnnounceLeftUser;
-
             _client.Ready += Client_Ready;
+            _client.GuildMemberUpdated += Client_GuildMemberUpdated;
         }
 
         private async Task HandleCommandAsync(SocketMessage arg)
@@ -423,7 +422,7 @@ namespace JosephSeedBot
                 await chHeralds.ModifyAsync(prop => prop.Name = heralds);
 
             // booster message
-            string[] boosterSplit = chHeralds.Name.Split(':');
+            /*string[] boosterSplit = chHeralds.Name.Split(':');
             if (boosterSplit.Length > 0)
             {
                 int oldBoosterCnt = int.Parse(boosterSplit[1].Trim());
@@ -438,8 +437,31 @@ namespace JosephSeedBot
                     if (oldBoosterCnt > heraldsCnt)
                         await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald, join together and prepare for The Collapse.");
                 }
+            }*/
+        }
+
+        private async Task Client_GuildMemberUpdated(SocketGuildUser before, SocketGuildUser after)
+        {
+            bool oldHasRole = before.Roles.Any(r => r.Id == boostRole);
+            bool newHasRole = after.Roles.Any(r => r.Id == boostRole);
+
+            if (!oldHasRole && newHasRole)
+            {
+                SocketTextChannel channel = _client.GetChannel(channelChat) as SocketTextChannel;
+
+                Emote.TryParse(cultEmote, out var cultEmoteI);
+                await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {after.Mention} keeps our Garden green. {after.Mention} become our next herald.");
+            }
+
+            if (oldHasRole && !newHasRole)
+            {
+                SocketTextChannel channel = _client.GetChannel(channelChat) as SocketTextChannel;
+
+                Emote.TryParse(cultEmote, out var cultEmoteI);
+                await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {before.Mention}, join together and prepare for The Collapse.");
             }
         }
+
 
 
         public static async Task UserJoinedMsg(SocketGuildUser user, SocketTextChannel channel, bool welcome)
