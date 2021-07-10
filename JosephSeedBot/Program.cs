@@ -40,8 +40,9 @@ namespace JosephSeedBot
         readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
 
         static int statusCnt = 0;
+        bool dailyText = true;
 
-        public const string version = "20210710-2215";
+        public const string version = "20210711-0145";
 
         // Program entry point
         static void Main(string[] args)
@@ -425,6 +426,16 @@ namespace JosephSeedBot
             if (chHeralds.Name != heralds)
                 await chHeralds.ModifyAsync(prop => prop.Name = heralds);
 
+
+            if (DateTime.UtcNow.Hour == 12 && dailyText)
+            {
+                var chChat = _client.GetChannel(channelChat) as ISocketMessageChannel;
+                await DailyText(chChat);
+                dailyText = false;
+            }
+            if (DateTime.UtcNow.Hour != 12 && !dailyText)
+                dailyText = true;
+
             // booster message
             /*string[] boosterSplit = chHeralds.Name.Split(':');
             if (boosterSplit.Length > 0)
@@ -522,6 +533,65 @@ namespace JosephSeedBot
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
             await channel.SendMessageAsync("", false, builder.Build());
+        }
+
+        public static async Task DailyText(ISocketMessageChannel channel)
+        {
+            DateTime dt = new(2021, 7, 11);
+            int daysSt = (DateTime.UtcNow - dt).Days;
+            int selPg = daysSt % 13;
+            int selSr = daysSt % 14;
+
+            string pilgrimageTitle = "";
+            string pilgrimageDesc = "";
+            string sermonDesc = "";
+
+            if (selPg == 0) { pilgrimageTitle = "The Call"; pilgrimageDesc = "Joseph Seed hears the Voice. It calls on him to become a leader to give hope to wayward souls."; }
+            if (selPg == 1) { pilgrimageTitle = "The Cleansing"; pilgrimageDesc = "Joseph Seed affirms his obedience to the Voice by cleansing himself with his own two hands, becoming born again."; }
+            if (selPg == 2) { pilgrimageTitle = "The Father"; pilgrimageDesc = "Joseph Seed's message reaches the ears of his first true followers. They soon begin to call him their Father because of his great wisdom and guidance."; }
+            if (selPg == 3) { pilgrimageTitle = "The Revelation"; pilgrimageDesc = "The Voice reveals the coming Collapse, and the true purpose of Joseph's ministry: to save our souls from destruction and guide them to Eden's Gate."; }
+            if (selPg == 4) { pilgrimageTitle = "The Family"; pilgrimageDesc = "Joseph Seed collects his blood family--John, Jacob, and Faith. He anoints them as his Heralds so that they may help guide the growing family of believers."; }
+            if (selPg == 5) { pilgrimageTitle = "The Snakes"; pilgrimageDesc = "Joseph Seed is forced to defend his family from traitors and the unbelievers they bring to Eden's Gate."; }
+            if (selPg == 6) { pilgrimageTitle = "The Homecoming"; pilgrimageDesc = "The Voice guides the Father to bring his disciples to Hope, the place destined to be our New Garden after the Collapse."; }
+            if (selPg == 7) { pilgrimageTitle = "The Message"; pilgrimageDesc = "The Father and his Heralds begin to share their message with the people of Hope, offering them salvation from the Collapse."; }
+            if (selPg == 8) { pilgrimageTitle = "The Sacrament"; pilgrimageDesc = "The Bliss is gifted to disciples who are too full of fear and doubt, elevating them to Angels who can better help prepare for the Collapse."; }
+            if (selPg == 9) { pilgrimageTitle = "The Threshold"; pilgrimageDesc = "The Father prophesies that the coming of a White Horse is the signal that the Collapse is near."; }
+            if (selPg == 10) { pilgrimageTitle = "The Reaping"; pilgrimageDesc = "Chaos swallows the Garden as the First Seal is broken. The heretics fight against the Family as we collect our final harvest of souls and material goods."; }
+            if (selPg == 11) { pilgrimageTitle = "The Collapse"; pilgrimageDesc = "The Seals are opened and fire cleanses the Earth. In the Gates, our Family waits."; }
+            if (selPg == 12) { pilgrimageTitle = "The Garden"; pilgrimageDesc = "After seven years, the Gates are opened to a changed world and the Father's Chosen inherit our New Garden."; }
+
+            if (selSr == 0) sermonDesc = "Bless the name of those who have dealt you blows. Be grateful to those who have caused you harm. For it is these sufferings that have led you to me.";
+            if (selSr == 1) sermonDesc = "He who ignores the low flight of the bird, the darkening skies, and the taste of iron in the blowing wind deserves the thunder and lightning that will rain down upon him.";
+            if (selSr == 2) sermonDesc = "They quote prophets who were born slaves. They sing the praises of saviours born of the people. But in their arrogance, they will never understand that the messenger is not of their caste.";
+            if (selSr == 3) sermonDesc = "They may be united by blood or joined by fortune, but they cannot claim to be family. For the only legitimate family, the only one spared from evil, is the family of those who serve the Father.";
+            if (selSr == 4) sermonDesc = "They command you not to kill, not to steal. Do you think they are doing it to save your soul? No. They could not care less about your soul or your life. Killing, stealing - they just want to be the only ones allowed to do those things.";
+            if (selSr == 5) sermonDesc = "Do not be afraid to punish those who bar your path to the original paradise. Worry not about the justice of mankind. For theirs is the justice of the guilty and the dead.";
+            if (selSr == 6) sermonDesc = "Forget everything you know, for everything you know will be destroyed.";
+            if (selSr == 7) sermonDesc = "They judged you for your manners and they mocked your burns. Soon they will have no manners, for they will be nothing but burns.";
+            if (selSr == 8) sermonDesc = "Let us thank the Father who was chosen by the Voice, the brother who protects us from evil, and the brother who listens to our heart.";
+            if (selSr == 9) sermonDesc = "We have left behind only illusions, families that were not our families in a world that was not our world. May that theatre of shadows burn.";
+            if (selSr == 10) sermonDesc = "Those who open their eyes will see, those who listen will hear, those whose hearts are pure will join us.";
+            if (selSr == 11) sermonDesc = "We will build our fortress and it will be impregnable. Nothing will be able to shake loose the stones cemented in place by our faith.";
+            if (selSr == 12) sermonDesc = "We are a family and Joseph is our Father. Together we will walk to the gates of Heaven.";
+            if (selSr == 13) sermonDesc = "Praise the heavens for giving us our brother John, who hears our confessions, our sister Faith, who soothes us, our brother Jacob, who protects us, and our Father Joseph, whose love is unending.";
+
+            Emote.TryParse(cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} {pilgrimageTitle}");
+            builder.WithDescription(pilgrimageDesc);
+            builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_pilgrimage.jpg")}");
+            builder.WithColor(70, 155, 70);
+            builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
+            await channel.SendFileAsync(m_Path + @"/a_pilgrimage.jpg", "My Children, let's remind Eden's Gate.", false, builder.Build());
+
+            builder = new();
+            builder.WithTitle($"{cultEmoteI} Sermon from the Project at Eden's Gate");
+            builder.WithDescription(sermonDesc);
+            builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_sermon.png")}");
+            builder.WithColor(220, 220, 220);
+            builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
+            await channel.SendFileAsync(m_Path + @"/a_sermon.png", "", false, builder.Build());
         }
     }
 
@@ -700,15 +770,7 @@ namespace JosephSeedBot
                 }
             }
 
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-
-            EmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} Help");
-            builder.WithDescription("List of available commands of Joseph Seed bot.");
-            builder.AddField("header", $"desc", false);
-            builder.WithThumbnailUrl($"attachment://{Path.GetFileName("")}");
-            builder.WithColor(Color.Green);
-            await Context.Channel.SendFileAsync("", "", false, builder.Build());
+            await Program.DailyText(Context.Channel);
         }
 
 
@@ -874,8 +936,8 @@ namespace JosephSeedBot
             }
 
             string warn = "";
-            if (message != message.ToLower())
-                warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
+            //if (message != message.ToLower())
+            //    warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
 
             Emote.TryParse(Program.cultEmote, out var emote);
             await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}{warn}");
