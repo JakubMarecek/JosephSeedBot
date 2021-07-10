@@ -31,6 +31,7 @@ namespace JosephSeedBot
         const ulong channelInfoEmojis = 857144756285866054;
         const ulong channelInfoHeralds = 857525052722118686;
         const ulong channelChat = 846424999522467910;
+        public const ulong channelRules = 846424999522467912;
 
         const ulong countdownMessageID = 856659350977118252;
 
@@ -40,7 +41,7 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
 
-        public const string version = "20210705-1500";
+        public const string version = "20210710-2215";
 
         // Program entry point
         static void Main(string[] args)
@@ -307,6 +308,9 @@ namespace JosephSeedBot
         {
             var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
             await UserJoinedMsg(user, channel, true);
+
+            ITextChannel channel2 = _client.GetChannel(channelRules) as ITextChannel;
+            await SendDM(user, channel2);
         }
 
         private async Task AnnounceLeftUser(SocketGuildUser user)
@@ -494,6 +498,11 @@ namespace JosephSeedBot
             await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", false, builder.Build());
         }
 
+        public static async Task SendDM(SocketGuildUser user, ITextChannel rules)
+        {
+            await user.SendMessageAsync($"Welcome to Far Cry Modding Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
+        }
+
         public static async Task Help(ISocketMessageChannel channel, SocketSelfUser user)
         {
             Emote.TryParse(cultEmote, out var cultEmoteI);
@@ -657,6 +666,49 @@ namespace JosephSeedBot
             var channel = Context.Guild.GetTextChannel(Program.channelWelcome);
 
             await Program.UserJoinedMsg(user, channel, true);
+        }
+
+        [Command("welcomedm")]
+        [Summary("welcomedm")]
+        public async Task WelcomeDMAsync(ulong userID)
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            SocketGuildUser user = Context.Guild.GetUser(userID);
+            ITextChannel channel = Context.Guild.GetTextChannel(Program.channelRules);
+
+            await Program.SendDM(user, channel);
+        }
+
+        [Command("test")]
+        [Summary("test")]
+        public async Task TestAsync()
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Help");
+            builder.WithDescription("List of available commands of Joseph Seed bot.");
+            builder.AddField("header", $"desc", false);
+            builder.WithThumbnailUrl($"attachment://{Path.GetFileName("")}");
+            builder.WithColor(Color.Green);
+            await Context.Channel.SendFileAsync("", "", false, builder.Build());
         }
 
 
