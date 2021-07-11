@@ -27,22 +27,26 @@ namespace JosephSeedBot
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
         const ulong channelInfo = 849161039349284905;
+        const ulong channelChat = 846424999522467910;
+        public const ulong channelRules = 846424999522467912;
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
         const ulong channelInfoHeralds = 857525052722118686;
-        const ulong channelChat = 846424999522467910;
-        public const ulong channelRules = 846424999522467912;
+        const ulong channelInfoModders = 863907519885869098;
 
         const ulong countdownMessageID = 856659350977118252;
+        const ulong nsfwMessageID = 863902490869366785;
 
         const ulong boostRole = 847148866905964567;
+        const ulong modderRole = 846438522202095716;
+        const ulong specialAccessRole = 847024393280290846;
 
         readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
 
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210711-0145";
+        public const string version = "20210712-0100";
 
         // Program entry point
         static void Main(string[] args)
@@ -193,6 +197,8 @@ namespace JosephSeedBot
             _client.UserLeft += AnnounceLeftUser;
             _client.Ready += Client_Ready;
             _client.GuildMemberUpdated += Client_GuildMemberUpdated;
+            _client.ReactionAdded += ReactionAdded;
+            _client.ReactionRemoved += ReactionRemoved;
         }
 
         private async Task HandleCommandAsync(SocketMessage arg)
@@ -404,27 +410,33 @@ namespace JosephSeedBot
             var chMembers = _client.GetChannel(channelInfoMembers) as SocketVoiceChannel;
             var chEmojis = _client.GetChannel(channelInfoEmojis) as SocketVoiceChannel;
             var chHeralds = _client.GetChannel(channelInfoHeralds) as SocketVoiceChannel;
+            var chModders = _client.GetChannel(channelInfoModders) as SocketVoiceChannel;
 
             var guild = chMembers.Guild;
 
             await guild.DownloadUsersAsync();
 
-            int membersCnt = guild.Users.Where(u => !u.IsBot).Count();
-            int emojisCnt = guild.Emotes.Count;
-            int heraldsCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count();
+            string membersCnt = guild.Users.Where(u => !u.IsBot).Count().ToString();
+            string emojisCnt = guild.Emotes.Count.ToString();
+            string heraldsCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
+            string moddersCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
 
-            string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
+            /*string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
             string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
             string heralds = $"\uD83D\uDC8E Heralds: {heraldsCnt}";
+            string modders = $"\uD83D\uDD29 Modders: {moddersCnt}";*/
 
-            if (chMembers.Name != members)
-                await chMembers.ModifyAsync(prop => prop.Name = members);
+            if (chMembers.Name.Split(':')[1].Trim() != membersCnt)
+                await chMembers.ModifyAsync(prop => prop.Name = $"{chMembers.Name.Split(':')[0]}: {membersCnt}");
 
-            if (chEmojis.Name != emojis)
-                await chEmojis.ModifyAsync(prop => prop.Name = emojis);
+            if (chEmojis.Name.Split(':')[1].Trim() != emojisCnt)
+                await chEmojis.ModifyAsync(prop => prop.Name = $"{chEmojis.Name.Split(':')[0]}: {emojisCnt}");
 
-            if (chHeralds.Name != heralds)
-                await chHeralds.ModifyAsync(prop => prop.Name = heralds);
+            if (chHeralds.Name.Split(':')[1].Trim() != heraldsCnt)
+                await chHeralds.ModifyAsync(prop => prop.Name = $"{chHeralds.Name.Split(':')[0]}: {heraldsCnt}");
+
+            if (chModders.Name.Split(':')[1].Trim() != moddersCnt)
+                await chModders.ModifyAsync(prop => prop.Name = $"{chModders.Name.Split(':')[0]}: {moddersCnt}");
 
 
             if (DateTime.UtcNow.Hour == 12 && dailyText)
@@ -474,6 +486,34 @@ namespace JosephSeedBot
 
                 Emote.TryParse(cultEmote, out var cultEmoteI);
                 await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {before.Mention}, join together and prepare for The Collapse.");
+            }
+        }
+
+        private async Task ReactionAdded(Cacheable<IUserMessage, UInt64> message, ISocketMessageChannel channel, SocketReaction reaction)
+        {
+            if (message.Id == nsfwMessageID)
+            {
+                Emote.TryParse(cultEmote, out var emote);
+
+                if ((reaction.Emote as Emote).Id == emote.Id)
+                {
+                    var user = reaction.User.Value;
+                    await (user as IGuildUser).AddRoleAsync(specialAccessRole);
+                }
+            }
+        }
+
+        private async Task ReactionRemoved(Cacheable<IUserMessage, UInt64> message, ISocketMessageChannel channel, SocketReaction reaction)
+        {
+            if (message.Id == nsfwMessageID)
+            {
+                Emote.TryParse(cultEmote, out var emote);
+
+                if ((reaction.Emote as Emote).Id == emote.Id)
+                {
+                    var user = reaction.User.Value;
+                    await (user as IGuildUser).RemoveRoleAsync(specialAccessRole);
+                }
             }
         }
 
