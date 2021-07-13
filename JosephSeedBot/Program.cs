@@ -35,10 +35,23 @@ namespace JosephSeedBot
         const ulong channelInfoModders = 863907519885869098;
 
         const ulong countdownMessageID = 856659350977118252;
-        const ulong nsfwMessageID = 863902490869366785;
+        const ulong rolesMessageID = 864459260587278336;
 
         const ulong boostRole = 847148866905964567;
         const ulong modderRole = 846438522202095716;
+
+        const ulong facHighwaymenRole = 864478080219086868;
+        const ulong facScavengersRole = 864477924367269916;
+        const ulong facEdensGateRole = 864478800329572373;
+        const ulong facResistanceRole = 864478710027517972;
+        const ulong facPagansRoyalArmyRole = 864479846512066571;
+        const ulong facGoldenPathRole = 864479739031977985;
+        const ulong facPiratesRole = 864480127466209281;
+        const ulong facPrivateersRole = 864480238008664075;
+        const ulong facRakyatRole = 864479996709437470;
+        const ulong facUFLLRole = 864480442975256588;
+        const ulong facAPRRole = 864480536843780116;
+        const ulong facKriegerCorpRole = 864584849423990822;
         const ulong specialAccessRole = 847024393280290846;
 
         readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
@@ -491,29 +504,45 @@ namespace JosephSeedBot
 
         private async Task ReactionAdded(Cacheable<IUserMessage, UInt64> message, ISocketMessageChannel channel, SocketReaction reaction)
         {
-            if (message.Id == nsfwMessageID)
+            if (message.Id == rolesMessageID)
             {
-                Emote.TryParse(cultEmote, out var emote);
+                var user = reaction.User.Value;
 
-                if ((reaction.Emote as Emote).Id == emote.Id)
-                {
-                    var user = reaction.User.Value;
-                    await (user as IGuildUser).AddRoleAsync(specialAccessRole);
-                }
+                if ((reaction.Emote as Emote).Name == "Highwaymen") await (user as IGuildUser).AddRoleAsync(facHighwaymenRole);
+                if ((reaction.Emote as Emote).Name == "Scavengers") await (user as IGuildUser).AddRoleAsync(facScavengersRole);
+                if ((reaction.Emote as Emote).Name == "Cult") await (user as IGuildUser).AddRoleAsync(facEdensGateRole);
+                if ((reaction.Emote as Emote).Name == "Resistance") await (user as IGuildUser).AddRoleAsync(facResistanceRole);
+                if ((reaction.Emote as Emote).Name == "RoyalArmy") await (user as IGuildUser).AddRoleAsync(facPagansRoyalArmyRole);
+                if ((reaction.Emote as Emote).Name == "GoldenPath") await (user as IGuildUser).AddRoleAsync(facGoldenPathRole);
+                if ((reaction.Emote as Emote).Name == "Pirates") await (user as IGuildUser).AddRoleAsync(facPiratesRole);
+                if ((reaction.Emote as Emote).Name == "Privateers") await (user as IGuildUser).AddRoleAsync(facPrivateersRole);
+                if ((reaction.Emote as Emote).Name == "Rakyat") await (user as IGuildUser).AddRoleAsync(facRakyatRole);
+                if ((reaction.Emote as Emote).Name == "UFLL") await (user as IGuildUser).AddRoleAsync(facUFLLRole);
+                if ((reaction.Emote as Emote).Name == "APR") await (user as IGuildUser).AddRoleAsync(facAPRRole);
+                if ((reaction.Emote as Emote).Name == "KriegerCorp") await (user as IGuildUser).AddRoleAsync(facKriegerCorpRole);
+                if ((reaction.Emote as Emote).Name == "smirk") await (user as IGuildUser).AddRoleAsync(specialAccessRole);
             }
         }
 
         private async Task ReactionRemoved(Cacheable<IUserMessage, UInt64> message, ISocketMessageChannel channel, SocketReaction reaction)
         {
-            if (message.Id == nsfwMessageID)
+            if (message.Id == rolesMessageID)
             {
-                Emote.TryParse(cultEmote, out var emote);
+                var user = reaction.User.Value;
 
-                if ((reaction.Emote as Emote).Id == emote.Id)
-                {
-                    var user = reaction.User.Value;
-                    await (user as IGuildUser).RemoveRoleAsync(specialAccessRole);
-                }
+                if ((reaction.Emote as Emote).Name == "Highwaymen") await (user as IGuildUser).RemoveRoleAsync(facHighwaymenRole);
+                if ((reaction.Emote as Emote).Name == "Scavengers") await (user as IGuildUser).RemoveRoleAsync(facScavengersRole);
+                if ((reaction.Emote as Emote).Name == "Cult") await (user as IGuildUser).RemoveRoleAsync(facEdensGateRole);
+                if ((reaction.Emote as Emote).Name == "Resistance") await (user as IGuildUser).RemoveRoleAsync(facResistanceRole);
+                if ((reaction.Emote as Emote).Name == "RoyalArmy") await (user as IGuildUser).RemoveRoleAsync(facPagansRoyalArmyRole);
+                if ((reaction.Emote as Emote).Name == "GoldenPath") await (user as IGuildUser).RemoveRoleAsync(facGoldenPathRole);
+                if ((reaction.Emote as Emote).Name == "Pirates") await (user as IGuildUser).RemoveRoleAsync(facPiratesRole);
+                if ((reaction.Emote as Emote).Name == "Privateers") await (user as IGuildUser).RemoveRoleAsync(facPrivateersRole);
+                if ((reaction.Emote as Emote).Name == "Rakyat") await (user as IGuildUser).RemoveRoleAsync(facRakyatRole);
+                if ((reaction.Emote as Emote).Name == "UFLL") await (user as IGuildUser).RemoveRoleAsync(facUFLLRole);
+                if ((reaction.Emote as Emote).Name == "APR") await (user as IGuildUser).RemoveRoleAsync(facAPRRole);
+                if ((reaction.Emote as Emote).Name == "KriegerCorp") await (user as IGuildUser).RemoveRoleAsync(facKriegerCorpRole);
+                if ((reaction.Emote as Emote).Name == "smirk") await (user as IGuildUser).RemoveRoleAsync(specialAccessRole);
             }
         }
 
