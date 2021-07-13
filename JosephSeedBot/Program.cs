@@ -29,6 +29,7 @@ namespace JosephSeedBot
         const ulong channelInfo = 849161039349284905;
         const ulong channelChat = 846424999522467910;
         public const ulong channelRules = 846424999522467912;
+        public const ulong channelRoles = 864459166668029962;
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
         const ulong channelInfoHeralds = 857525052722118686;
@@ -59,7 +60,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210712-0100";
+        public const string version = "20210713-2300";
 
         // Program entry point
         static void Main(string[] args)
@@ -329,8 +330,9 @@ namespace JosephSeedBot
             var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
             await UserJoinedMsg(user, channel, true);
 
-            ITextChannel channel2 = _client.GetChannel(channelRules) as ITextChannel;
-            await SendDM(user, channel2);
+            ITextChannel channelRules = _client.GetChannel(Program.channelRules) as ITextChannel;
+            ITextChannel channelRoles = _client.GetChannel(Program.channelRoles) as ITextChannel;
+            await SendDM(user, channelRules, channelRoles);
         }
 
         private async Task AnnounceLeftUser(SocketGuildUser user)
@@ -508,19 +510,19 @@ namespace JosephSeedBot
             {
                 var user = reaction.User.Value;
 
-                if ((reaction.Emote as Emote).Name == "Highwaymen") await (user as IGuildUser).AddRoleAsync(facHighwaymenRole);
-                if ((reaction.Emote as Emote).Name == "Scavengers") await (user as IGuildUser).AddRoleAsync(facScavengersRole);
-                if ((reaction.Emote as Emote).Name == "Cult") await (user as IGuildUser).AddRoleAsync(facEdensGateRole);
-                if ((reaction.Emote as Emote).Name == "Resistance") await (user as IGuildUser).AddRoleAsync(facResistanceRole);
-                if ((reaction.Emote as Emote).Name == "RoyalArmy") await (user as IGuildUser).AddRoleAsync(facPagansRoyalArmyRole);
-                if ((reaction.Emote as Emote).Name == "GoldenPath") await (user as IGuildUser).AddRoleAsync(facGoldenPathRole);
-                if ((reaction.Emote as Emote).Name == "Pirates") await (user as IGuildUser).AddRoleAsync(facPiratesRole);
-                if ((reaction.Emote as Emote).Name == "Privateers") await (user as IGuildUser).AddRoleAsync(facPrivateersRole);
-                if ((reaction.Emote as Emote).Name == "Rakyat") await (user as IGuildUser).AddRoleAsync(facRakyatRole);
-                if ((reaction.Emote as Emote).Name == "UFLL") await (user as IGuildUser).AddRoleAsync(facUFLLRole);
-                if ((reaction.Emote as Emote).Name == "APR") await (user as IGuildUser).AddRoleAsync(facAPRRole);
-                if ((reaction.Emote as Emote).Name == "KriegerCorp") await (user as IGuildUser).AddRoleAsync(facKriegerCorpRole);
-                if ((reaction.Emote as Emote).Name == "smirk") await (user as IGuildUser).AddRoleAsync(specialAccessRole);
+                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).AddRoleAsync(specialAccessRole);
+                if (reaction.Emote.Name == "Highwaymen") await (user as IGuildUser).AddRoleAsync(facHighwaymenRole);
+                if (reaction.Emote.Name == "Scavengers") await (user as IGuildUser).AddRoleAsync(facScavengersRole);
+                if (reaction.Emote.Name == "Cult") await (user as IGuildUser).AddRoleAsync(facEdensGateRole);
+                if (reaction.Emote.Name == "Resistance") await (user as IGuildUser).AddRoleAsync(facResistanceRole);
+                if (reaction.Emote.Name == "RoyalArmy") await (user as IGuildUser).AddRoleAsync(facPagansRoyalArmyRole);
+                if (reaction.Emote.Name == "GoldenPath") await (user as IGuildUser).AddRoleAsync(facGoldenPathRole);
+                if (reaction.Emote.Name == "Pirates") await (user as IGuildUser).AddRoleAsync(facPiratesRole);
+                if (reaction.Emote.Name == "Privateers") await (user as IGuildUser).AddRoleAsync(facPrivateersRole);
+                if (reaction.Emote.Name == "Rakyat") await (user as IGuildUser).AddRoleAsync(facRakyatRole);
+                if (reaction.Emote.Name == "UFLL") await (user as IGuildUser).AddRoleAsync(facUFLLRole);
+                if (reaction.Emote.Name == "APR") await (user as IGuildUser).AddRoleAsync(facAPRRole);
+                if (reaction.Emote.Name == "KriegerCorp") await (user as IGuildUser).AddRoleAsync(facKriegerCorpRole);
             }
         }
 
@@ -530,19 +532,19 @@ namespace JosephSeedBot
             {
                 var user = reaction.User.Value;
 
-                if ((reaction.Emote as Emote).Name == "Highwaymen") await (user as IGuildUser).RemoveRoleAsync(facHighwaymenRole);
-                if ((reaction.Emote as Emote).Name == "Scavengers") await (user as IGuildUser).RemoveRoleAsync(facScavengersRole);
-                if ((reaction.Emote as Emote).Name == "Cult") await (user as IGuildUser).RemoveRoleAsync(facEdensGateRole);
-                if ((reaction.Emote as Emote).Name == "Resistance") await (user as IGuildUser).RemoveRoleAsync(facResistanceRole);
-                if ((reaction.Emote as Emote).Name == "RoyalArmy") await (user as IGuildUser).RemoveRoleAsync(facPagansRoyalArmyRole);
-                if ((reaction.Emote as Emote).Name == "GoldenPath") await (user as IGuildUser).RemoveRoleAsync(facGoldenPathRole);
-                if ((reaction.Emote as Emote).Name == "Pirates") await (user as IGuildUser).RemoveRoleAsync(facPiratesRole);
-                if ((reaction.Emote as Emote).Name == "Privateers") await (user as IGuildUser).RemoveRoleAsync(facPrivateersRole);
-                if ((reaction.Emote as Emote).Name == "Rakyat") await (user as IGuildUser).RemoveRoleAsync(facRakyatRole);
-                if ((reaction.Emote as Emote).Name == "UFLL") await (user as IGuildUser).RemoveRoleAsync(facUFLLRole);
-                if ((reaction.Emote as Emote).Name == "APR") await (user as IGuildUser).RemoveRoleAsync(facAPRRole);
-                if ((reaction.Emote as Emote).Name == "KriegerCorp") await (user as IGuildUser).RemoveRoleAsync(facKriegerCorpRole);
-                if ((reaction.Emote as Emote).Name == "smirk") await (user as IGuildUser).RemoveRoleAsync(specialAccessRole);
+                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).RemoveRoleAsync(specialAccessRole);
+                if (reaction.Emote.Name == "Highwaymen") await (user as IGuildUser).RemoveRoleAsync(facHighwaymenRole);
+                if (reaction.Emote.Name == "Scavengers") await (user as IGuildUser).RemoveRoleAsync(facScavengersRole);
+                if (reaction.Emote.Name == "Cult") await (user as IGuildUser).RemoveRoleAsync(facEdensGateRole);
+                if (reaction.Emote.Name == "Resistance") await (user as IGuildUser).RemoveRoleAsync(facResistanceRole);
+                if (reaction.Emote.Name == "RoyalArmy") await (user as IGuildUser).RemoveRoleAsync(facPagansRoyalArmyRole);
+                if (reaction.Emote.Name == "GoldenPath") await (user as IGuildUser).RemoveRoleAsync(facGoldenPathRole);
+                if (reaction.Emote.Name == "Pirates") await (user as IGuildUser).RemoveRoleAsync(facPiratesRole);
+                if (reaction.Emote.Name == "Privateers") await (user as IGuildUser).RemoveRoleAsync(facPrivateersRole);
+                if (reaction.Emote.Name == "Rakyat") await (user as IGuildUser).RemoveRoleAsync(facRakyatRole);
+                if (reaction.Emote.Name == "UFLL") await (user as IGuildUser).RemoveRoleAsync(facUFLLRole);
+                if (reaction.Emote.Name == "APR") await (user as IGuildUser).RemoveRoleAsync(facAPRRole);
+                if (reaction.Emote.Name == "KriegerCorp") await (user as IGuildUser).RemoveRoleAsync(facKriegerCorpRole);
             }
         }
 
@@ -578,9 +580,9 @@ namespace JosephSeedBot
             await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", false, builder.Build());
         }
 
-        public static async Task SendDM(SocketGuildUser user, ITextChannel rules)
+        public static async Task SendDM(SocketGuildUser user, ITextChannel rules, ITextChannel roles)
         {
-            await user.SendMessageAsync($"Welcome to Far Cry Modding Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
+            await user.SendMessageAsync($"Welcome to Far Cry Modding Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Take a look to {roles.Mention} to assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
         }
 
         public static async Task Help(ISocketMessageChannel channel, SocketSelfUser user)
@@ -821,9 +823,10 @@ namespace JosephSeedBot
             }
 
             SocketGuildUser user = Context.Guild.GetUser(userID);
-            ITextChannel channel = Context.Guild.GetTextChannel(Program.channelRules);
+            ITextChannel channelRules = Context.Guild.GetTextChannel(Program.channelRules);
+            ITextChannel channelRoles = Context.Guild.GetTextChannel(Program.channelRoles);
 
-            await Program.SendDM(user, channel);
+            await Program.SendDM(user, channelRules, channelRoles);
         }
 
         [Command("test")]
