@@ -30,10 +30,12 @@ namespace JosephSeedBot
         const ulong channelChat = 846424999522467910;
         public const ulong channelRules = 846424999522467912;
         public const ulong channelRoles = 864459166668029962;
+
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
         const ulong channelInfoHeralds = 857525052722118686;
         const ulong channelInfoModders = 863907519885869098;
+        const ulong channelInfoBoostTier = 866572932104847360;
 
         const ulong countdownMessageID = 856659350977118252;
         const ulong rolesMessageID = 864459260587278336;
@@ -53,7 +55,7 @@ namespace JosephSeedBot
         const ulong facUFLLRole = 864480442975256588;
         const ulong facAPRRole = 864480536843780116;
         const ulong facKriegerCorpRole = 864584849423990822;
-        const ulong specialAccessRole = 847024393280290846;
+        const ulong nsfwRole = 847024393280290846;
 
         readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
 
@@ -426,6 +428,7 @@ namespace JosephSeedBot
             var chEmojis = _client.GetChannel(channelInfoEmojis) as SocketVoiceChannel;
             var chHeralds = _client.GetChannel(channelInfoHeralds) as SocketVoiceChannel;
             var chModders = _client.GetChannel(channelInfoModders) as SocketVoiceChannel;
+            var chBoostTier = _client.GetChannel(channelInfoBoostTier) as SocketVoiceChannel;
 
             var guild = chMembers.Guild;
 
@@ -435,6 +438,11 @@ namespace JosephSeedBot
             string emojisCnt = guild.Emotes.Count.ToString();
             string heraldsCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
             string moddersCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
+            string boostTierCnt = "";
+            if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
+            if (guild.PremiumTier == PremiumTier.Tier1) boostTierCnt = "1";
+            if (guild.PremiumTier == PremiumTier.Tier2) boostTierCnt = "2";
+            if (guild.PremiumTier == PremiumTier.Tier3) boostTierCnt = "3";
 
             /*string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
             string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
@@ -452,6 +460,9 @@ namespace JosephSeedBot
 
             if (chModders.Name.Split(':')[1].Trim() != moddersCnt)
                 await chModders.ModifyAsync(prop => prop.Name = $"{chModders.Name.Split(':')[0]}: {moddersCnt}");
+
+            if (chBoostTier.Name.Split(':')[1].Trim() != boostTierCnt)
+                await chBoostTier.ModifyAsync(prop => prop.Name = $"{chBoostTier.Name.Split(':')[0]}: {boostTierCnt}");
 
 
             if (DateTime.UtcNow.Hour == 12 && dailyText)
@@ -510,7 +521,7 @@ namespace JosephSeedBot
             {
                 var user = reaction.User.Value;
 
-                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).AddRoleAsync(specialAccessRole);
+                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).AddRoleAsync(nsfwRole);
                 if (reaction.Emote.Name == "Highwaymen") await (user as IGuildUser).AddRoleAsync(facHighwaymenRole);
                 if (reaction.Emote.Name == "Scavengers") await (user as IGuildUser).AddRoleAsync(facScavengersRole);
                 if (reaction.Emote.Name == "Cult") await (user as IGuildUser).AddRoleAsync(facEdensGateRole);
@@ -532,7 +543,7 @@ namespace JosephSeedBot
             {
                 var user = reaction.User.Value;
 
-                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).RemoveRoleAsync(specialAccessRole);
+                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).RemoveRoleAsync(nsfwRole);
                 if (reaction.Emote.Name == "Highwaymen") await (user as IGuildUser).RemoveRoleAsync(facHighwaymenRole);
                 if (reaction.Emote.Name == "Scavengers") await (user as IGuildUser).RemoveRoleAsync(facScavengersRole);
                 if (reaction.Emote.Name == "Cult") await (user as IGuildUser).RemoveRoleAsync(facEdensGateRole);
@@ -572,6 +583,11 @@ namespace JosephSeedBot
 
                 builder.AddField("Member for", time, true);
                 builder.AddField("Joined at", user.JoinedAt?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+
+                var boostSince = user.PremiumSince;
+                if (boostSince != null)
+                    builder.AddField("Booster since", user.PremiumSince?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+                
                 builder.AddField("User ID", user.Id.ToString(), true);
             }
             
@@ -601,6 +617,7 @@ namespace JosephSeedBot
             builder.AddField("Info about user", $"Syntax: {Format.Code("!user <name or ID>") + Environment.NewLine}Example: {Format.Code("!user ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Format.Code("!runs")}", false);
             builder.AddField("Bot version", $"Syntax: {Format.Code("!version")}", false);
+            builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
             builder.WithThumbnailUrl(user.GetAvatarUrl());
             builder.WithColor(Color.Green);
             await channel.SendMessageAsync("", false, builder.Build());
@@ -610,8 +627,8 @@ namespace JosephSeedBot
         {
             DateTime dt = new(2021, 7, 11);
             int daysSt = (DateTime.UtcNow - dt).Days;
-            int selPg = daysSt % 13;
-            int selSr = daysSt % 14;
+            int selPg = daysSt % 15;
+            int selSr = daysSt % 15;
 
             string pilgrimageTitle = "";
             string pilgrimageDesc = "";
@@ -648,21 +665,27 @@ namespace JosephSeedBot
 
             Emote.TryParse(cultEmote, out var cultEmoteI);
 
-            EmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} {pilgrimageTitle}");
-            builder.WithDescription(pilgrimageDesc);
-            builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_pilgrimage.jpg")}");
-            builder.WithColor(70, 155, 70);
-            builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
-            await channel.SendFileAsync(m_Path + @"/a_pilgrimage.jpg", "My Children, let's remind Eden's Gate.", false, builder.Build());
+            if (pilgrimageTitle != "")
+            {
+                EmbedBuilder builder = new();
+                builder.WithTitle($"{cultEmoteI} {pilgrimageTitle}");
+                builder.WithDescription(pilgrimageDesc);
+                builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_pilgrimage.jpg")}");
+                builder.WithColor(70, 155, 70);
+                builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
+                await channel.SendFileAsync(m_Path + @"/a_pilgrimage.jpg", "My Children, let's remind Eden's Gate.", false, builder.Build());
+            }
 
-            builder = new();
-            builder.WithTitle($"{cultEmoteI} Sermon from the Project at Eden's Gate");
-            builder.WithDescription(sermonDesc);
-            builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_sermon.png")}");
-            builder.WithColor(220, 220, 220);
-            builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
-            await channel.SendFileAsync(m_Path + @"/a_sermon.png", "", false, builder.Build());
+            if (sermonDesc != "")
+            {
+                EmbedBuilder builder = new();
+                builder.WithTitle($"{cultEmoteI} Sermon from the Project at Eden's Gate");
+                builder.WithDescription(sermonDesc);
+                builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_sermon.png")}");
+                builder.WithColor(220, 220, 220);
+                builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
+                await channel.SendFileAsync(m_Path + @"/a_sermon.png", "", false, builder.Build());
+            }
         }
     }
 
@@ -1227,17 +1250,17 @@ namespace JosephSeedBot
 
                             if (a == hashDec && !isDec)
                             {
-                                hashType = "BinHex CRC32";
+                                hashType = "BinHex CRC64";
                                 output = line;
                             }
                             else if (a == hashDec && isDec)
                             {
-                                hashType = "DEC CRC32";
+                                hashType = "DEC CRC64";
                                 output = line;
                             }
                             else if (a == hashDecRev)
                             {
-                                hashType = "HEX CRC32";
+                                hashType = "HEX CRC64";
                                 output = line;
                             }
                         }
