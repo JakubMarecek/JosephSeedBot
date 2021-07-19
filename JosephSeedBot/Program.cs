@@ -62,7 +62,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210713-2300";
+        public const string version = "20210720-0015";
 
         // Program entry point
         static void Main(string[] args)
