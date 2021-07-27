@@ -23,6 +23,7 @@ namespace JosephSeedBot
 
         public const string cultEmote = "<:Cult:847021965737852938>";
         public const string happyFatherEmote = "<:HappyFather:846442150577438750>";
+        public const string boostEmote = "<a:boostanim:854413314699034645>";
 
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
@@ -503,7 +504,8 @@ namespace JosephSeedBot
                 SocketTextChannel channel = _client.GetChannel(channelChat) as SocketTextChannel;
 
                 Emote.TryParse(cultEmote, out var cultEmoteI);
-                await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {after.Mention} keeps our Garden green. {after.Mention} become our next herald.");
+                Emote.TryParse(boostEmote, out var boostEmoteI);
+                await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {after.Mention} keeps our Garden green. {after.Mention} become our next herald {boostEmoteI}.");
             }
 
             if (oldHasRole && !newHasRole)
@@ -598,7 +600,7 @@ namespace JosephSeedBot
 
         public static async Task SendDM(SocketGuildUser user, ITextChannel rules, ITextChannel roles)
         {
-            await user.SendMessageAsync($"Welcome to Far Cry Modding Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Take a look to {roles.Mention} to assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
+            await user.SendMessageAsync($"Welcome to {Format.Bold("Far Cry Modding")} Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Take a look to {roles.Mention} to assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
         }
 
         public static async Task Help(ISocketMessageChannel channel, SocketSelfUser user)
@@ -625,10 +627,10 @@ namespace JosephSeedBot
 
         public static async Task DailyText(ISocketMessageChannel channel)
         {
-            DateTime dt = new(2021, 7, 11);
+            DateTime dt = new(2021, 7, 31);
             int daysSt = (DateTime.UtcNow - dt).Days;
-            int selPg = daysSt % 15;
-            int selSr = daysSt % 15;
+            int selPg = daysSt % 20;
+            int selSr = daysSt % 20;
 
             string pilgrimageTitle = "";
             string pilgrimageDesc = "";
@@ -810,7 +812,8 @@ namespace JosephSeedBot
             var user = Context.Guild.GetUser(userID);
 
             Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green.");
+            Emote.TryParse(Program.boostEmote, out var boostEmoteI);
+            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green. {user.Mention} become our next herald {boostEmoteI}.");
         }
 
         [Command("welcome")]
