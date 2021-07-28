@@ -1,6 +1,9 @@
-﻿using Discord;
-using Discord.Commands;
-using Discord.WebSocket;
+﻿using DSharpPlus;
+using DSharpPlus.CommandsNext;
+using DSharpPlus.CommandsNext.Attributes;
+using DSharpPlus.Entities;
+using DSharpPlus.EventArgs;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,13 +20,15 @@ namespace JosephSeedBot
 {
     class Program
     {
+        public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
+
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
 
-        public const string cultEmote = "<:Cult:847021965737852938>";
-        public const string happyFatherEmote = "<:HappyFather:846442150577438750>";
-        public const string boostEmote = "<a:boostanim:854413314699034645>";
+        public const ulong cultEmote = 847021965737852938;
+        public const ulong happyFatherEmote = 846442150577438750;
+        public const ulong boostEmote = 854413314699034645;
 
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
@@ -65,89 +70,16 @@ namespace JosephSeedBot
 
         public const string version = "20210720-0015";
 
-        // Program entry point
+        private DiscordClient _client;
+
+        private CommandsNextExtension _commands;
+
         static void Main(string[] args)
         {
-            // Call the Program constructor, followed by the 
-            // MainAsync method and wait until it finishes (which should be never).
             new Program().MainAsync().GetAwaiter().GetResult();
         }
 
-        private readonly DiscordSocketClient _client;
-
-        // Keep the CommandService and DI container around for use with commands.
-        // These two types require you install the Discord.Net.Commands package.
-        private readonly CommandService _commands;
-        private readonly IServiceProvider _services = null;
-
-        private Program()
-        {
-            _client = new DiscordSocketClient(new DiscordSocketConfig
-            {
-                // How much logging do you want to see?
-                LogLevel = LogSeverity.Info,
-
-                // If you or another service needs to do anything with messages
-                // (eg. checking Reactions, checking the content of edited/deleted messages),
-                // you must set the MessageCacheSize. You may adjust the number as needed.
-                //MessageCacheSize = 50,
-
-                // If your platform doesn't have native WebSockets,
-                // add Discord.Net.Providers.WS4Net from NuGet,
-                // add the `using` at the top, and uncomment this line:
-                //WebSocketProvider = WS4NetProvider.Instance
-
-                GatewayIntents =
-                    GatewayIntents.Guilds |
-                    GatewayIntents.GuildMembers |
-                    GatewayIntents.GuildMessageReactions |
-                    GatewayIntents.GuildMessages |
-                    GatewayIntents.GuildVoiceStates,
-
-                TotalShards = 1,
-                MessageCacheSize = 0,
-                ExclusiveBulkDelete = true,
-                AlwaysDownloadUsers = true,
-            });
-
-            _commands = new CommandService(new CommandServiceConfig
-            {
-                // Again, log level:
-                LogLevel = LogSeverity.Info,
-
-                // There's a few more properties you can set,
-                // for example, case-insensitive commands.
-                CaseSensitiveCommands = false,
-            });
-
-            // Subscribe the logging handler to both the client and the CommandService.
-            _client.Log += Log;
-            _commands.Log += Log;
-
-            // Setup your DI container.
-            //_services = ConfigureServices();
-
-        }
-
-        // If any services require the client, or the CommandService, or something else you keep on hand,
-        // pass them as parameters into this method as needed.
-        // If this method is getting pretty long, you can seperate it out into another file using partials.
-        /*private static IServiceProvider ConfigureServices()
-        {
-            var map = new ServiceCollection()
-                // Repeat this for all the service classes
-                // and other dependencies that your commands might need.
-                .AddSingleton(new SomeServiceClass());
-
-            // When all your required services are in the collection, build the container.
-            // Tip: There's an overload taking in a 'validateScopes' bool to make sure
-            // you haven't made any mistakes in your dependency graph.
-            return map.BuildServiceProvider();
-        }*/
-
-        // Example of a logging handler. This can be re-used by addons
-        // that ask for a Func<LogMessage, Task>.
-        private static Task Log(LogMessage message)
+        /*private static Task Log(LogMessage message)
         {
             switch (message.Severity)
             {
@@ -180,93 +112,83 @@ namespace JosephSeedBot
             // If you *need* to run on .NET 4.5 for compat/other reasons,
             // the alternative is to 'return Task.Delay(0);' instead.
             return Task.CompletedTask;
-        }
+        }*/
 
         private async Task MainAsync()
         {
-            // Centralize the logic for commands into a separate method.
+            _client = new DiscordClient(new DiscordConfiguration
+            {
+                MinimumLogLevel = LogLevel.Information,
+
+                AutoReconnect = true,
+                Token = token,
+                TokenType = TokenType.Bot,
+
+                Intents =
+                DiscordIntents.Guilds |
+                DiscordIntents.GuildMembers |
+                DiscordIntents.GuildMessageReactions |
+                DiscordIntents.GuildMessages |
+                DiscordIntents.GuildVoiceStates,
+
+                ShardCount = 1,
+                MessageCacheSize = 0,
+                AlwaysCacheMembers = true,
+            });
+
+            _commands = _client.UseCommandsNext(new CommandsNextConfiguration
+            {
+                StringPrefixes = new[] { "!" },
+                EnableDms = false,
+                EnableMentionPrefix = false
+            });
+
             await InitCommands();
 
-            // Login and connect.
-            await _client.LoginAsync(TokenType.Bot, token
-                // < DO NOT HARDCODE YOUR TOKEN >
-                /*Environment.GetEnvironmentVariable("DiscordToken")*/);
-            await _client.StartAsync();
+            await _client.ConnectAsync();
 
-            // Wait infinitely so your bot actually stays connected.
             await Task.Delay(Timeout.Infinite);
         }
 
         private async Task InitCommands()
         {
-            // Either search the program and add all Module classes that can be found.
-            // Module classes MUST be marked 'public' or they will be ignored.
-            // You also need to pass your 'IServiceProvider' instance now,
-            // so make sure that's done before you get here.
-            //await _commands.AddModulesAsync(Assembly.GetEntryAssembly(), _services);
-            // Or add Modules manually if you prefer to be a little more explicit:
-            await _commands.AddModuleAsync<InfoModule>(_services);
-            // Note that the first one is 'Modules' (plural) and the second is 'Module' (singular).
+            _client.GuildAvailable += this.Client_GuildAvailable;
+            _client.ClientErrored += this.Client_ClientError;
 
-            // Subscribe a handler to see if a message invokes a command.
-            _client.MessageReceived += HandleCommandAsync;
-            _client.UserJoined += AnnounceJoinedUser;
-            _client.UserLeft += AnnounceLeftUser;
+            _client.MessageCreated += Client_MessageCreated;
+            _client.GuildMemberAdded += Client_GuildMemberAdded;
+            _client.GuildMemberRemoved += Client_GuildMemberRemoved;
             _client.Ready += Client_Ready;
             _client.GuildMemberUpdated += Client_GuildMemberUpdated;
-            _client.ReactionAdded += ReactionAdded;
-            _client.ReactionRemoved += ReactionRemoved;
+            _client.MessageReactionAdded += Client_MessageReactionAdded;
+            _client.MessageReactionRemoved += Client_MessageReactionRemoved;
+
+            _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
+
+            _commands.RegisterCommands<InfoModule>();
+
+            await Task.CompletedTask;
         }
 
-        private async Task HandleCommandAsync(SocketMessage arg)
+        private async Task Client_MessageCreated(DiscordClient sender, MessageCreateEventArgs e)
         {
-            // Bail out if it's a System Message.
-            SocketUserMessage msg = arg as SocketUserMessage;
-            if (msg == null) return;
+            if (e.Message == null) return;
 
-            // We don't want the bot to respond to itself or other bots.
-            if (msg.Author.Id == _client.CurrentUser.Id || msg.Author.IsBot) return;
+            if (e.Author.Id == _client.CurrentUser.Id || e.Author.IsBot) return;
 
-            var context = new SocketCommandContext(_client, msg);
-            //await Log(new(LogSeverity.Info, msg.Author.ToString() + " in " + context.Channel.ToString(), msg.Content));
-
-            string msgL = msg.Content.ToLower();
+            string msgL = e.Message.Content.ToLower();
             if (piratedKeywords.Any(msgL.Contains))
             {
-                await context.Channel.SendMessageAsync($"\u2620");
-                await context.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
+                await e.Channel.SendMessageAsync($"\u2620");
+                await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
             }
 
-            // Create a number to track where the prefix ends and the command begins
-            int pos = 0;
-            // Replace the '!' with whatever character
-            // you want to prefix your commands with.
-            // Uncomment the second half if you also want
-            // commands to be invoked by mentioning the bot instead.
-            if (msg.HasCharPrefix('!', ref pos) /* || msg.HasMentionPrefix(_client.CurrentUser, ref pos) */)
+            int pos = e.Message.GetMentionPrefixLength(_client.CurrentUser);
+            if (pos >= 0) // e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)
             {
-                // Create a Command Context.
-                //var context = new SocketCommandContext(_client, msg);
+                string message = e.Message.Content[pos..].ToLower().Trim();
 
-                // Execute the command. (result does not indicate a return value, 
-                // rather an object stating if the command executed successfully).
-                var result = await _commands.ExecuteAsync(context, pos, _services);
-
-                // Uncomment the following lines if you want the bot
-                // to send a message if it failed.
-                // This does not catch errors from commands with 'RunMode.Async',
-                // subscribe a handler for '_commands.CommandExecuted' to see those.
-                //if (!result.IsSuccess && result.Error != CommandError.UnknownCommand)
-                //    await msg.Channel.SendMessageAsync(result.ErrorReason);
-            }
-
-            if (msg.HasMentionPrefix(_client.CurrentUser, ref pos))
-            {
-                //var result = await _commands.ExecuteAsync(context, pos, _servicesMentions);
-
-                string message = msg.Content[pos..].ToLower().Trim();
-
-                Emote.TryParse(cultEmote, out var emote);
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
 
                 if (message == "hi" || message.Contains("thank"))
                 {
@@ -279,16 +201,19 @@ namespace JosephSeedBot
                     if (rnd == 2) output = "Blessings, brother / sister.";
                     if (rnd == 3) output = "Blessings, my child.";
 
-                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} {output}");
+                    await e.Channel.SendMessageAsync($"{e.Author.Mention} {cultEmoteI} {output}");
                 }
                 else if (message == "who")
                 {
-                    await context.Channel.SendFileAsync(m_Path + @"/a_joseph_seed.jpg", $"{msg.Author.Mention} {emote} I am your Father and you are my Children. Together, we will march to Eden's Gate.");
+                    DiscordMessageBuilder dmb = new();
+                    dmb.Content = $"{e.Author.Mention} {cultEmoteI} I am your Father and you are my Children. Together, we will march to Eden's Gate.";
+                    dmb.WithFile(File.Open(m_Path + @"/a_joseph_seed.jpg", FileMode.Open));
+                    await e.Channel.SendMessageAsync(dmb);
                 }
                 else if (message == "praise the father")
                 {
-                    Emote.TryParse(happyFatherEmote, out var happyFatherEmoteI);
-                    await context.Channel.SendMessageAsync($"{emote} \uD83D\uDE0C {happyFatherEmoteI}");
+                    DiscordEmoji happyFatherEmoteI = DiscordEmoji.FromGuildEmote(_client, happyFatherEmote);
+                    await e.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
                 }
                 else if (message == "quote")
                 {
@@ -309,52 +234,54 @@ namespace JosephSeedBot
                     if (rnd == 10) output = "Despite all that you have done, you are not beyond salvation. You're not here by accident or by chance.";
                     if (rnd == 11) output = "Even those who fight against us seek salvation. You're proof of that.";
 
-                    await context.Channel.SendMessageAsync($"{emote} {output}");
+                    await e.Channel.SendMessageAsync($"{cultEmoteI} {output}");
                 }
                 else if (message == "help")
                 {
-                    await Help(msg.Channel, _client.CurrentUser);
+                    await Help(_client, _client.CurrentUser, e.Channel);
                 }
                 else
                 {
-                    await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} I can't tell you more, ask any admin here.");
+                    await e.Channel.SendMessageAsync($"{e.Author.Mention} {cultEmoteI} I can't tell you more, ask any admin here.");
                 }
             }
 
-            if (msg.Content == _client.CurrentUser.Mention) // another way
+            if (e.Message.Content == _client.CurrentUser.Mention) // another way
             {
-                Emote.TryParse(cultEmote, out var emote);
-                await context.Channel.SendMessageAsync($"{msg.Author.Mention} {emote} How can I help you? Ask me {Format.Code("help")}.");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
+                await e.Channel.SendMessageAsync($"{e.Author.Mention} {cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}.");
             }
         }
 
-        private async Task AnnounceJoinedUser(SocketGuildUser user) //Welcomes the new user
+        private async Task Client_GuildMemberAdded(DiscordClient s, GuildMemberAddEventArgs e)
         {
-            var channel = _client.GetChannel(channelWelcome) as SocketTextChannel; // Gets the channel to send the message in
-            await UserJoinedMsg(user, channel, true);
+            var channel = await _client.GetChannelAsync(channelWelcome);
+            await UserJoinedMsg(s, e.Member, channel, true);
 
-            ITextChannel channelRules = _client.GetChannel(Program.channelRules) as ITextChannel;
-            ITextChannel channelRoles = _client.GetChannel(Program.channelRoles) as ITextChannel;
-            await SendDM(user, channelRules, channelRoles);
+            DiscordChannel channelRules = await s.GetChannelAsync(Program.channelRules);
+            DiscordChannel channelRoles = await s.GetChannelAsync(Program.channelRoles);
+            await SendDM(e.Member, channelRules, channelRoles);
         }
 
-        private async Task AnnounceLeftUser(SocketGuildUser user)
+        private async Task Client_GuildMemberRemoved(DiscordClient s, GuildMemberRemoveEventArgs e)
         {
-            if (user.IsBot || user.IsWebhook) return;
-            var channel = _client.GetChannel(channelGoodbye) as SocketTextChannel;
+            if (e.Member.IsBot) return;
+            var channel = await _client.GetChannelAsync(channelGoodbye);
 
-            Emote.TryParse(cultEmote, out var cultEmoteI);
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
 
-            EmbedBuilder builder = new EmbedBuilder();
+            DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
             builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
-            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
-            builder.WithThumbnailUrl(user.GetAvatarUrl());
-            builder.WithColor(Color.Red);
-            await channel.SendMessageAsync("My Children, a seal has been opened.", false, builder.Build());
+            builder.AddField("Name", e.Member.Mention + " " + e.Member.ToString(), false);
+            builder.WithThumbnail(e.Member.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Red);
+            await channel.SendMessageAsync("My Children, a seal has been opened.", builder.Build());
         }
 
-        private async Task Client_Ready()
+        private async Task Client_Ready(DiscordClient sender, ReadyEventArgs e)
         {
+            sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
+
             //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
             System.Timers.Timer aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
@@ -366,7 +293,7 @@ namespace JosephSeedBot
             bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
             bTimer.Interval = 60000 * 60 * 12; //  tick every 12h
             bTimer.Enabled = true;
-            StatusCountdown_Tick(null, null);
+            //StatusCountdown_Tick(null, null);
 
             System.Timers.Timer cTimer = new System.Timers.Timer();
             cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
@@ -397,7 +324,11 @@ namespace JosephSeedBot
             if (statusCnt > 9)
                 statusCnt = 0;
 
-            await _client.SetGameAsync(status, null, ActivityType.Playing);
+            DiscordActivity discordActivity = new();
+            discordActivity.ActivityType = ActivityType.Playing;
+            discordActivity.Name = status;
+
+            await _client.UpdateStatusAsync(discordActivity);
         }
 
         private async void StatusCountdown_Tick(object source, ElapsedEventArgs e)
@@ -405,7 +336,7 @@ namespace JosephSeedBot
             //if (countdownMessageID == 0)
             //    return;
 
-            var channel = _client.GetChannel(channelInfo) as ISocketMessageChannel;
+            var channel = await _client.GetChannelAsync(channelInfo);
 
             var msg = await channel.GetMessageAsync(countdownMessageID);
 
@@ -418,32 +349,31 @@ namespace JosephSeedBot
 
             string onlyDay = daysSt == 1 ? " day" : " days";
 
-            Emote.TryParse(cultEmote, out var cultEmoteI);
-            await channel.ModifyMessageAsync(countdownMessageID, msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString() + onlyDay)}.");
-            //await msg.ModifyAsync(msg => msg.Content = $"{cultEmoteI} You will meet Antón Castillo on {Format.Bold(dt.ToLongDateString())}, that's {Format.Bold(time)}or {Format.Bold(daysSt.ToString())} days.");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
+            await msg.ModifyAsync($"{cultEmoteI} You will meet Antón Castillo on {Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Formatter.Bold(time)}or {Formatter.Bold(daysSt.ToString() + onlyDay)}.");
         }
         
         private async void StatusServer_Tick(object source, ElapsedEventArgs e)
         {
-            var chMembers = _client.GetChannel(channelInfoMembers) as SocketVoiceChannel;
-            var chEmojis = _client.GetChannel(channelInfoEmojis) as SocketVoiceChannel;
-            var chHeralds = _client.GetChannel(channelInfoHeralds) as SocketVoiceChannel;
-            var chModders = _client.GetChannel(channelInfoModders) as SocketVoiceChannel;
-            var chBoostTier = _client.GetChannel(channelInfoBoostTier) as SocketVoiceChannel;
+            var chMembers = await _client.GetChannelAsync(channelInfoMembers);
+            var chEmojis = await _client.GetChannelAsync(channelInfoEmojis);
+            var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
+            var chModders = await _client.GetChannelAsync(channelInfoModders);
+            var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
 
             var guild = chMembers.Guild;
 
-            await guild.DownloadUsersAsync();
+            await guild.GetAllMembersAsync();
 
-            string membersCnt = guild.Users.Where(u => !u.IsBot).Count().ToString();
-            string emojisCnt = guild.Emotes.Count.ToString();
-            string heraldsCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
-            string moddersCnt = guild.Users.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
+            string membersCnt = guild.Members.Values.Where(u => !u.IsBot).Count().ToString();
+            string emojisCnt = guild.Emojis.Count.ToString();
+            string heraldsCnt = guild.Members.Values.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
+            string moddersCnt = guild.Members.Values.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
             string boostTierCnt = "";
             if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
-            if (guild.PremiumTier == PremiumTier.Tier1) boostTierCnt = "1";
-            if (guild.PremiumTier == PremiumTier.Tier2) boostTierCnt = "2";
-            if (guild.PremiumTier == PremiumTier.Tier3) boostTierCnt = "3";
+            if (guild.PremiumTier == PremiumTier.Tier_1) boostTierCnt = "1";
+            if (guild.PremiumTier == PremiumTier.Tier_2) boostTierCnt = "2";
+            if (guild.PremiumTier == PremiumTier.Tier_3) boostTierCnt = "3";
 
             /*string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
             string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
@@ -468,8 +398,8 @@ namespace JosephSeedBot
 
             if (DateTime.UtcNow.Hour == 12 && dailyText)
             {
-                var chChat = _client.GetChannel(channelChat) as ISocketMessageChannel;
-                await DailyText(chChat);
+                var chChat = await _client.GetChannelAsync(channelChat);
+                await DailyText(_client, chChat);
                 dailyText = false;
             }
             if (DateTime.UtcNow.Hour != 12 && !dailyText)
@@ -494,97 +424,121 @@ namespace JosephSeedBot
             }*/
         }
 
-        private async Task Client_GuildMemberUpdated(SocketGuildUser before, SocketGuildUser after)
+        private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdateEventArgs e)
         {
-            bool oldHasRole = before.Roles.Any(r => r.Id == boostRole);
-            bool newHasRole = after.Roles.Any(r => r.Id == boostRole);
+            bool oldHasRole = e.RolesBefore.Any(r => r.Id == boostRole);
+            bool newHasRole = e.RolesAfter.Any(r => r.Id == boostRole);
 
             if (!oldHasRole && newHasRole)
             {
-                SocketTextChannel channel = _client.GetChannel(channelChat) as SocketTextChannel;
+                var channel = await _client.GetChannelAsync(channelChat);
 
-                Emote.TryParse(cultEmote, out var cultEmoteI);
-                Emote.TryParse(boostEmote, out var boostEmoteI);
-                await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {after.Mention} keeps our Garden green. {after.Mention} become our next herald {boostEmoteI}.");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
+                DiscordEmoji boostEmoteI = DiscordEmoji.FromGuildEmote(s, boostEmote);
+
+                await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {e.Member.Mention} keeps our Garden green. {e.Member.Mention} become our next herald {boostEmoteI}.");
             }
 
             if (oldHasRole && !newHasRole)
             {
-                SocketTextChannel channel = _client.GetChannel(channelChat) as SocketTextChannel;
+                var channel = await _client.GetChannelAsync(channelChat);
 
-                Emote.TryParse(cultEmote, out var cultEmoteI);
-                await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {before.Mention}, join together and prepare for The Collapse.");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
+                await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {e.Member.Mention}, join together and prepare for The Collapse.");
             }
         }
 
-        private async Task ReactionAdded(Cacheable<IUserMessage, UInt64> message, ISocketMessageChannel channel, SocketReaction reaction)
+        private async Task Client_MessageReactionAdded(DiscordClient s, MessageReactionAddEventArgs e)
         {
-            if (message.Id == rolesMessageID)
+            if (e.Message.Id == rolesMessageID)
             {
-                var user = reaction.User.Value;
+                var user = e.User as DiscordMember;
 
-                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).AddRoleAsync(nsfwRole);
-                if (reaction.Emote.Name == "Highwaymen") await (user as IGuildUser).AddRoleAsync(facHighwaymenRole);
-                if (reaction.Emote.Name == "Scavengers") await (user as IGuildUser).AddRoleAsync(facScavengersRole);
-                if (reaction.Emote.Name == "Cult") await (user as IGuildUser).AddRoleAsync(facEdensGateRole);
-                if (reaction.Emote.Name == "Resistance") await (user as IGuildUser).AddRoleAsync(facResistanceRole);
-                if (reaction.Emote.Name == "RoyalArmy") await (user as IGuildUser).AddRoleAsync(facPagansRoyalArmyRole);
-                if (reaction.Emote.Name == "GoldenPath") await (user as IGuildUser).AddRoleAsync(facGoldenPathRole);
-                if (reaction.Emote.Name == "Pirates") await (user as IGuildUser).AddRoleAsync(facPiratesRole);
-                if (reaction.Emote.Name == "Privateers") await (user as IGuildUser).AddRoleAsync(facPrivateersRole);
-                if (reaction.Emote.Name == "Rakyat") await (user as IGuildUser).AddRoleAsync(facRakyatRole);
-                if (reaction.Emote.Name == "UFLL") await (user as IGuildUser).AddRoleAsync(facUFLLRole);
-                if (reaction.Emote.Name == "APR") await (user as IGuildUser).AddRoleAsync(facAPRRole);
-                if (reaction.Emote.Name == "KriegerCorp") await (user as IGuildUser).AddRoleAsync(facKriegerCorpRole);
+                if (e.Emoji.Name == "\uD83D\uDE0F") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == nsfwRole).Single());
+                if (e.Emoji.Name == "Highwaymen") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facHighwaymenRole).Single());
+                if (e.Emoji.Name == "Scavengers") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facScavengersRole).Single());
+                if (e.Emoji.Name == "Cult") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facEdensGateRole).Single());
+                if (e.Emoji.Name == "Resistance") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facResistanceRole).Single());
+                if (e.Emoji.Name == "RoyalArmy") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPagansRoyalArmyRole).Single());
+                if (e.Emoji.Name == "GoldenPath") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facGoldenPathRole).Single());
+                if (e.Emoji.Name == "Pirates") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPiratesRole).Single());
+                if (e.Emoji.Name == "Privateers") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPrivateersRole).Single());
+                if (e.Emoji.Name == "Rakyat") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facRakyatRole).Single());
+                if (e.Emoji.Name == "UFLL") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facUFLLRole).Single());
+                if (e.Emoji.Name == "APR") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
+                if (e.Emoji.Name == "KriegerCorp") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
             }
         }
 
-        private async Task ReactionRemoved(Cacheable<IUserMessage, UInt64> message, ISocketMessageChannel channel, SocketReaction reaction)
+        private async Task Client_MessageReactionRemoved(DiscordClient s, MessageReactionRemoveEventArgs e)
         {
-            if (message.Id == rolesMessageID)
+            if (e.Message.Id == rolesMessageID)
             {
-                var user = reaction.User.Value;
+                var user = e.User as DiscordMember;
 
-                if (reaction.Emote.Name == "\uD83D\uDE0F") await (user as IGuildUser).RemoveRoleAsync(nsfwRole);
-                if (reaction.Emote.Name == "Highwaymen") await (user as IGuildUser).RemoveRoleAsync(facHighwaymenRole);
-                if (reaction.Emote.Name == "Scavengers") await (user as IGuildUser).RemoveRoleAsync(facScavengersRole);
-                if (reaction.Emote.Name == "Cult") await (user as IGuildUser).RemoveRoleAsync(facEdensGateRole);
-                if (reaction.Emote.Name == "Resistance") await (user as IGuildUser).RemoveRoleAsync(facResistanceRole);
-                if (reaction.Emote.Name == "RoyalArmy") await (user as IGuildUser).RemoveRoleAsync(facPagansRoyalArmyRole);
-                if (reaction.Emote.Name == "GoldenPath") await (user as IGuildUser).RemoveRoleAsync(facGoldenPathRole);
-                if (reaction.Emote.Name == "Pirates") await (user as IGuildUser).RemoveRoleAsync(facPiratesRole);
-                if (reaction.Emote.Name == "Privateers") await (user as IGuildUser).RemoveRoleAsync(facPrivateersRole);
-                if (reaction.Emote.Name == "Rakyat") await (user as IGuildUser).RemoveRoleAsync(facRakyatRole);
-                if (reaction.Emote.Name == "UFLL") await (user as IGuildUser).RemoveRoleAsync(facUFLLRole);
-                if (reaction.Emote.Name == "APR") await (user as IGuildUser).RemoveRoleAsync(facAPRRole);
-                if (reaction.Emote.Name == "KriegerCorp") await (user as IGuildUser).RemoveRoleAsync(facKriegerCorpRole);
+                if (e.Emoji.Name == "\uD83D\uDE0F") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == nsfwRole).Single());
+                if (e.Emoji.Name == "Highwaymen") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facHighwaymenRole).Single());
+                if (e.Emoji.Name == "Scavengers") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facScavengersRole).Single());
+                if (e.Emoji.Name == "Cult") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facEdensGateRole).Single());
+                if (e.Emoji.Name == "Resistance") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facResistanceRole).Single());
+                if (e.Emoji.Name == "RoyalArmy") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPagansRoyalArmyRole).Single());
+                if (e.Emoji.Name == "GoldenPath") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facGoldenPathRole).Single());
+                if (e.Emoji.Name == "Pirates") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPiratesRole).Single());
+                if (e.Emoji.Name == "Privateers") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPrivateersRole).Single());
+                if (e.Emoji.Name == "Rakyat") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facRakyatRole).Single());
+                if (e.Emoji.Name == "UFLL") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facUFLLRole).Single());
+                if (e.Emoji.Name == "APR") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
+                if (e.Emoji.Name == "KriegerCorp") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
             }
         }
 
-
-
-        public static async Task UserJoinedMsg(SocketGuildUser user, SocketTextChannel channel, bool welcome)
+        private Task Client_GuildAvailable(DiscordClient sender, GuildCreateEventArgs e)
         {
-            if ((user.IsBot || user.IsWebhook) && welcome) return;
+            // let's log the name of the guild that was just
+            // sent to our client
+            sender.Logger.LogInformation(BotEventId, $"Guild available: {e.Guild.Name}");
 
-            var dateSpan = DateTimeSpan.CompareDates(user.CreatedAt.DateTime, DateTime.UtcNow);
+            // since this method is not async, let's return
+            // a completed task, so that no additional work
+            // is done
+            return Task.CompletedTask;
+        }
+
+        private Task Client_ClientError(DiscordClient sender, ClientErrorEventArgs e)
+        {
+            // let's log the details of the error that just 
+            // occured in our client
+            sender.Logger.LogError(BotEventId, e.Exception, "Exception occured");
+
+            // since this method is not async, let's return
+            // a completed task, so that no additional work
+            // is done
+            return Task.CompletedTask;
+        }
+
+
+        public static async Task UserJoinedMsg(BaseDiscordClient client, DiscordMember user, DiscordChannel channel, bool welcome)
+        {
+            if ((user.IsBot) && welcome) return;
+
+            var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.UtcNow);
             string time = dateSpan.ToFormattedString();
 
-            Emote.TryParse(cultEmote, out var cultEmoteI);
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
 
-            EmbedBuilder builder = new();
+            DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} {(welcome ? "New member" : "Member")} of Eden's Gate");
             builder.AddField("Name", user.Mention + " " + user.ToString(), false);
             builder.AddField("Account age", time, !welcome);
-            builder.AddField("Created on", user.CreatedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), !welcome);
+            builder.AddField("Created on", user.CreationTimestamp.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), !welcome);
 
             if (!welcome)
             {
-                dateSpan = DateTimeSpan.CompareDates(user.JoinedAt?.DateTime ?? DateTime.UtcNow, DateTime.UtcNow);
+                dateSpan = DateTimeSpan.CompareDates(user.JoinedAt.DateTime, DateTime.UtcNow);
                 time = dateSpan.ToFormattedString();
 
                 builder.AddField("Member for", time, true);
-                builder.AddField("Joined at", user.JoinedAt?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+                builder.AddField("Joined at", user.JoinedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
 
                 var boostSince = user.PremiumSince;
                 if (boostSince != null)
@@ -593,39 +547,39 @@ namespace JosephSeedBot
                 builder.AddField("User ID", user.Id.ToString(), true);
             }
             
-            builder.WithThumbnailUrl(user.GetAvatarUrl());
-            builder.WithColor(Color.Green);
-            await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", false, builder.Build());
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Green);
+            await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", builder.Build());
         }
 
-        public static async Task SendDM(SocketGuildUser user, ITextChannel rules, ITextChannel roles)
+        public static async Task SendDM(DiscordMember user, DiscordChannel rules, DiscordChannel roles)
         {
-            await user.SendMessageAsync($"Welcome to {Format.Bold("Far Cry Modding")} Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Take a look to {roles.Mention} to assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
+            await user.SendMessageAsync($"Welcome to {Formatter.Bold("Far Cry Modding")} Discord server! Have a great time here \uD83D\uDE09{Environment.NewLine}{Environment.NewLine}Head over {rules.Mention} for how to behave on the server.{Environment.NewLine}Take a look to {roles.Mention} to assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}Oh, and don't forget to invite your friends to the server as well! https://discord.gg/fTtgQezapG");
         }
 
-        public static async Task Help(ISocketMessageChannel channel, SocketSelfUser user)
+        public static async Task Help(BaseDiscordClient client, DiscordUser user, DiscordChannel channel)
         {
-            Emote.TryParse(cultEmote, out var cultEmoteI);
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
 
-            EmbedBuilder builder = new();
+            DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Help");
             builder.WithDescription("List of available commands of Joseph Seed bot.");
-            builder.AddField("Convert values to BinHex", $"Syntax: {Format.Code("!binhex <type> <value>") + Environment.NewLine}Example: {Format.Code("!binhex Int32 1300")}", false);
-            builder.AddField("Convert values to readable", $"Syntax: {Format.Code("!readable <type> <value>") + Environment.NewLine}Example: {Format.Code("!readable Int32 14050000")}", false);
-            builder.AddField("Create CRC of a value", $"Syntax: {Format.Code("!crc <32 or 64> <value>") + Environment.NewLine}Example: {Format.Code("!crc 32 example_value")}", false);
-            builder.AddField("Swap BinHex string endianness", $"Syntax: {Format.Code("!swap <value>") + Environment.NewLine}Example: {Format.Code("!swap 14050000")}", false);
-            builder.AddField("Lookup for a value of a hash", $"Syntax: {Format.Code("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Format.Code("!lookup string C6F72FC2")}", false);
-            builder.AddField("Find sector ID from position", $"Syntax: {Format.Code("!sector <vector 2D position>") + Environment.NewLine}Example: {Format.Code("!sector -1300,-800")}", false);
-            builder.AddField("Info about user", $"Syntax: {Format.Code("!user <name or ID>") + Environment.NewLine}Example: {Format.Code("!user ArmanIII")}", false);
-            builder.AddField("How long the bot is running", $"Syntax: {Format.Code("!runs")}", false);
-            builder.AddField("Bot version", $"Syntax: {Format.Code("!version")}", false);
+            builder.AddField("Convert values to BinHex", $"Syntax: {Formatter.InlineCode("!binhex <type> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!binhex Int32 1300")}", false);
+            builder.AddField("Convert values to readable", $"Syntax: {Formatter.InlineCode("!readable <type> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!readable Int32 14050000")}", false);
+            builder.AddField("Create CRC of a value", $"Syntax: {Formatter.InlineCode("!crc <32 or 64> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!crc 32 example_value")}", false);
+            builder.AddField("Swap BinHex string endianness", $"Syntax: {Formatter.InlineCode("!swap <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!swap 14050000")}", false);
+            builder.AddField("Lookup for a value of a hash", $"Syntax: {Formatter.InlineCode("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!lookup string C6F72FC2")}", false);
+            builder.AddField("Find sector ID from position", $"Syntax: {Formatter.InlineCode("!sector <vector 2D position>") + Environment.NewLine}Example: {Formatter.InlineCode("!sector -1300,-800")}", false);
+            builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
+            builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs")}", false);
+            builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
-            builder.WithThumbnailUrl(user.GetAvatarUrl());
-            builder.WithColor(Color.Green);
-            await channel.SendMessageAsync("", false, builder.Build());
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Green);
+            await channel.SendMessageAsync("", builder.Build());
         }
 
-        public static async Task DailyText(ISocketMessageChannel channel)
+        public static async Task DailyText(BaseDiscordClient client, DiscordChannel channel)
         {
             DateTime dt = new(2021, 7, 31);
             int daysSt = (DateTime.UtcNow - dt).Days;
@@ -665,33 +619,45 @@ namespace JosephSeedBot
             if (selSr == 12) sermonDesc = "We are a family and Joseph is our Father. Together we will walk to the gates of Heaven.";
             if (selSr == 13) sermonDesc = "Praise the heavens for giving us our brother John, who hears our confessions, our sister Faith, who soothes us, our brother Jacob, who protects us, and our Father Joseph, whose love is unending.";
 
-            Emote.TryParse(cultEmote, out var cultEmoteI);
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
 
-            if (pilgrimageTitle != "")
+            if (pilgrimageTitle != "" || sermonDesc != "")
             {
-                EmbedBuilder builder = new();
-                builder.WithTitle($"{cultEmoteI} {pilgrimageTitle}");
-                builder.WithDescription(pilgrimageDesc);
-                builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_pilgrimage.jpg")}");
-                builder.WithColor(70, 155, 70);
-                builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
-                await channel.SendFileAsync(m_Path + @"/a_pilgrimage.jpg", "My Children, let's remind Eden's Gate.", false, builder.Build());
-            }
+                DiscordMessageBuilder dmb = new();
+                dmb.Content = "My Children, let's remind Eden's Gate.";
 
-            if (sermonDesc != "")
-            {
-                EmbedBuilder builder = new();
-                builder.WithTitle($"{cultEmoteI} Sermon from the Project at Eden's Gate");
-                builder.WithDescription(sermonDesc);
-                builder.WithThumbnailUrl($"attachment://{Path.GetFileName("a_sermon.png")}");
-                builder.WithColor(220, 220, 220);
-                builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
-                await channel.SendFileAsync(m_Path + @"/a_sermon.png", "", false, builder.Build());
+                if (pilgrimageTitle != "")
+                {
+                    DiscordEmbedBuilder builder = new();
+                    builder.WithTitle($"{cultEmoteI} {pilgrimageTitle}");
+                    builder.WithDescription(pilgrimageDesc);
+                    builder.WithThumbnail($"attachment://{Path.GetFileName("a_pilgrimage.jpg")}");
+                    builder.WithColor(new DiscordColor(70, 155, 70));
+                    builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
+
+                    dmb.WithFile(File.Open(m_Path + @"/a_pilgrimage.jpg", FileMode.Open));
+                    dmb.AddEmbed(builder.Build());
+                }
+
+                if (sermonDesc != "")
+                {
+                    DiscordEmbedBuilder builder = new();
+                    builder.WithTitle($"{cultEmoteI} Sermon from the Project at Eden's Gate");
+                    builder.WithDescription(sermonDesc);
+                    builder.WithThumbnail($"attachment://{Path.GetFileName("a_sermon.png")}");
+                    builder.WithColor(new DiscordColor(220, 220, 220));
+                    builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
+
+                    dmb.WithFile(File.Open(m_Path + @"/a_sermon.png", FileMode.Open));
+                    dmb.AddEmbed(builder.Build());
+                }
+
+                await channel.SendMessageAsync(dmb);
             }
         }
     }
 
-    public class InfoModule : ModuleBase<SocketCommandContext>
+    public class InfoModule : BaseCommandModule
     {
         /*[Command("say")]
         [Summary("Echoes a message.")]
@@ -781,117 +747,125 @@ namespace JosephSeedBot
         }*/
 
         [Command("saychannel")]
-        [Summary("saychannel")]
-        public async Task SayChannelAsync(string channelID, [Remainder] string message)
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task SayChannelAsync(CommandContext ctx, string channelID, [RemainingText] string message)
         {
-            if (Context.User is SocketGuildUser callerUser)
+            if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Name == "Admin"))
                 {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
                 }
             }
 
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync(message);
+            var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
+            await channel.SendMessageAsync(message);
         }
 
         [Command("boost")]
-        [Summary("boost")]
-        public async Task BoostAsync(string channelID, ulong userID)
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task BoostAsync(CommandContext ctx, string channelID, ulong userID)
         {
-            if (Context.User is SocketGuildUser callerUser)
+            if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Name == "Admin"))
                 {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
                 }
             }
 
-            var user = Context.Guild.GetUser(userID);
+            var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
+            var user = await ctx.Guild.GetMemberAsync(userID);
 
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            Emote.TryParse(Program.boostEmote, out var boostEmoteI);
-            await Context.Guild.GetTextChannel(ulong.Parse(channelID)).SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green. {user.Mention} become our next herald {boostEmoteI}.");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            DiscordEmoji boostEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.boostEmote);
+
+            await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green. {user.Mention} become our next herald {boostEmoteI}.");
         }
 
         [Command("welcome")]
-        [Summary("welcome")]
-        public async Task WelcomeAsync(ulong userID)
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task WelcomeAsync(CommandContext ctx, ulong userID)
         {
-            if (Context.User is SocketGuildUser callerUser)
+            if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Name == "Admin"))
                 {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
                 }
             }
 
-            var user = Context.Guild.GetUser(userID);
-            var channel = Context.Guild.GetTextChannel(Program.channelWelcome);
+            var user = await ctx.Guild.GetMemberAsync(userID);
+            var channel = ctx.Guild.GetChannel(Program.channelWelcome);
 
-            await Program.UserJoinedMsg(user, channel, true);
+            await Program.UserJoinedMsg(ctx.Client, user, channel, true);
         }
 
         [Command("welcomedm")]
-        [Summary("welcomedm")]
-        public async Task WelcomeDMAsync(ulong userID)
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task WelcomeDMAsync(CommandContext ctx, ulong userID)
         {
-            if (Context.User is SocketGuildUser callerUser)
+            if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Name == "Admin"))
                 {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
                 }
             }
 
-            SocketGuildUser user = Context.Guild.GetUser(userID);
-            ITextChannel channelRules = Context.Guild.GetTextChannel(Program.channelRules);
-            ITextChannel channelRoles = Context.Guild.GetTextChannel(Program.channelRoles);
+            var user = await ctx.Guild.GetMemberAsync(userID);
+            var channelRules = ctx.Guild.GetChannel(Program.channelRules);
+            var channelRoles = ctx.Guild.GetChannel(Program.channelRoles);
 
             await Program.SendDM(user, channelRules, channelRoles);
         }
 
         [Command("test")]
-        [Summary("test")]
-        public async Task TestAsync()
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task TestAsync(CommandContext ctx)
         {
-            if (Context.User is SocketGuildUser callerUser)
+            if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Name == "Admin"))
                 {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
                 }
             }
 
-            await Program.DailyText(Context.Channel);
+            await Program.DailyText(ctx.Client, ctx.Channel);
         }
 
 
-
+        
         [Command("help")]
-        [Summary("Show help.")]
-        public async Task HelpAsync()
+        [Description("")]
+        public async Task HelpAsync(CommandContext ctx)
         {
-            await Program.Help(Context.Channel, Context.Client.CurrentUser);
+            await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
         }
-
+        
         [Command("runs")]
-        [Summary("Show how long the bot is running.")]
-        public async Task RunsAsync()
+        [Description("")]
+        public async Task RunsAsync(CommandContext ctx)
         {
             var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-            Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
         }
 
         [Command("system")]
-        [Summary("Show info about system.")]
-        public async Task SystemAsync()
+        [Description("")]
+        public async Task SystemAsync(CommandContext ctx)
         {
             string model = "";
             string proc_name = "";
@@ -925,37 +899,36 @@ namespace JosephSeedBot
 
             string mem = "free -m".Bash();
 
-            await Context.Channel.SendMessageAsync($"{Format.Bold(model)}{Environment.NewLine}{Format.Code(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
+            await ctx.Channel.SendMessageAsync($"{Formatter.Bold(model)}{Environment.NewLine}{Formatter.InlineCode(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
         }
 
         [Command("version")]
-        [Summary("Get bot version.")]
-        public async Task VersionAsync()
+        [Description("")]
+        public async Task VersionAsync(CommandContext ctx)
         {
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            await Context.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
         }
 
         [Command("user")]
-        [Alias("userinfo", "whois", "member")]
-        [Summary("Get info about an user.")]
-        public async Task UserAsync(SocketGuildUser user /*ulong userID*/)
+        [Aliases("userinfo", "whois", "member")]
+        [Description("")]
+        public async Task UserAsync(CommandContext ctx, DiscordMember user)
         {
-            //var user = Context.Guild.GetUser(userID);
-            await Program.UserJoinedMsg(user, Context.Channel as SocketTextChannel, false);
+            await Program.UserJoinedMsg(ctx.Client, user, ctx.Channel, false);
         }
 
         [Command("fix")]
-        [Summary("Say fast fixes.")]
-        public async Task FixAsync()
+        [Description("Say fast fixes.")]
+        public async Task FixAsync(CommandContext ctx)
         {
-            Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} Try delete the following folder {Format.Code(@"C:\Users\<Windows profile name>\AppData\Local\Temp\.net\")}");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Try delete the following folder {Formatter.InlineCode(@"C:\Users\<Windows profile name>\AppData\Local\Temp\.net\")}");
         }
 
         [Command("sector")]
-        [Summary("Return worldsector ID from position.")]
-        public async Task SectorAsync(string position)
+        [Description("Return worldsector ID from position.")]
+        public async Task SectorAsync(CommandContext ctx, string position)
         {
             string[] readedSplit = position.Split(',');
 
@@ -964,22 +937,22 @@ namespace JosephSeedBot
 
             if (sourceX < -5120.0)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be higher than -5120.");
+                await ctx.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be higher than -5120.");
                 return;
             }
             if (sourceY < -5120.0)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.");
+                await ctx.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.");
                 return;
             }
             if (sourceX > 5119.9)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be lower than 5120.");
+                await ctx.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be lower than 5120.");
                 return;
             }
             if (sourceY > 5119.9)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.");
+                await ctx.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.");
                 return;
             }
 
@@ -999,13 +972,13 @@ namespace JosephSeedBot
 
             char[] sectChar = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };
 
-            Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} Position {Format.Bold(position)} is located in sector {Format.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Format.Bold(sectID.ToString())} and its coordinates {Format.Bold($"X{sectX}Y{sectY}")}.");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Position {Formatter.Bold(position)} is located in sector {Formatter.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Formatter.Bold(sectID.ToString())} and its coordinates {Formatter.Bold($"X{sectX}Y{sectY}")}.");
         }
 
         [Command("crc")]
-        [Summary("Make CRC from entered string.")]
-        public async Task CrcAsync(int type, [Remainder] string message)
+        [Description("Make CRC from entered string.")]
+        public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
         {
             string outputDEC;
             string outputHEX;
@@ -1029,7 +1002,7 @@ namespace JosephSeedBot
             }
             else
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
                 return;
             }
 
@@ -1037,13 +1010,13 @@ namespace JosephSeedBot
             //if (message != message.ToLower())
             //    warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
 
-            Emote.TryParse(Program.cultEmote, out var emote);
-            await Context.Channel.SendMessageAsync($"{emote} CRC{type} value of {Format.Code(message)} is in DEC {Format.Bold(outputDEC)}, in HEX {Format.Bold(outputHEX)} and in BinHex {Format.Bold(outputBinHEX)}{warn}");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} CRC{type} value of {Formatter.InlineCode(message)} is in DEC {Formatter.Bold(outputDEC)}, in HEX {Formatter.Bold(outputHEX)} and in BinHex {Formatter.Bold(outputBinHEX)}{warn}");
         }
 
         [Command("readable")]
-        [Summary("Convert a BinHex value to defined type.")]
-        public async Task ReadableAsync(string type, string value)
+        [Description("Convert a BinHex value to defined type.")]
+        public async Task ReadableAsync(CommandContext ctx, string type, string value)
         {
             try
             {
@@ -1100,18 +1073,18 @@ namespace JosephSeedBot
 
                 else throw new Exception();
 
-                Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Converted value of BinHex {Format.Code(value)} is {Format.Bold(output)}");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Converted value of BinHex {Formatter.InlineCode(value)} is {Formatter.Bold(output)}");
             }
             catch (Exception)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
             }
         }
 
         [Command("binhex")]
-        [Summary("Convert a defined type to BinHex value.")]
-        public async Task BinHexAsync(string type, [Remainder] string value)
+        [Description("Convert a defined type to BinHex value.")]
+        public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
         {
             try
             {
@@ -1171,21 +1144,23 @@ namespace JosephSeedBot
 
                 else throw new Exception();
 
-                Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Converted value of {Format.Code(value)} is in BinHex {Format.Bold(output)}");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Converted value of {Formatter.InlineCode(value)} is in BinHex {Formatter.Bold(output)}");
             }
             catch (Exception)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
             }
         }
 
         [Command("lookup")]
-        [Summary("Will search in known filelist or in known strings list for entered hash.")]
-        public async Task LookupAsync(string type, string hash)
+        [Description("Will search in known filelist or in known strings list for entered hash.")]
+        public async Task LookupAsync(CommandContext ctx, string type, string hash)
         {
-            Emote.TryParse(Program.cultEmote, out var emote);
-            var message = await Context.Channel.SendMessageAsync($"{emote} {Format.Italics("Searching...")}");
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            var message = await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Formatter.Italic("Searching...")}");
 
             Task cont = new(() =>
             {
@@ -1271,9 +1246,9 @@ namespace JosephSeedBot
                     }
 
                     if (output == "")
-                        message.ModifyAsync(msg => msg.Content = $"{emote} For {hashType} {Format.Code(hash)} there isn't any known string or filename.");
+                        message.ModifyAsync($"{cultEmoteI} For {hashType} {Formatter.InlineCode(hash)} there isn't any known string or filename.");
                     else
-                        message.ModifyAsync(msg => msg.Content = $"{emote} {Format.Code(hash)} is {hashType} for {Format.Code(output)}");
+                        message.ModifyAsync($"{cultEmoteI} {Formatter.InlineCode(hash)} is {hashType} for {Formatter.InlineCode(output)}");
                 }
                 catch (Exception)
                 {
@@ -1285,9 +1260,9 @@ namespace JosephSeedBot
         }
 
         [Command("swap")]
-        [Alias("reverse")]
-        [Summary("Swap HEX string endianness.")]
-        public async Task SwapAsync(string hex)
+        [Aliases("reverse")]
+        [Description("Swap HEX string endianness.")]
+        public async Task SwapAsync(CommandContext ctx, string hex)
         {
             try
             {
@@ -1297,12 +1272,12 @@ namespace JosephSeedBot
 
                 string output = bytes.ByteArrayToHexViaLookup32();
 
-                Emote.TryParse(Program.cultEmote, out var emote);
-                await Context.Channel.SendMessageAsync($"{emote} Reversed HEX string is {Format.Code(output)}");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Reversed HEX string is {Formatter.InlineCode(output)}");
             }
             catch (Exception)
             {
-                await Context.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
             }
         }
     }
