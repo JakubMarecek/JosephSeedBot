@@ -1,6 +1,7 @@
 ﻿using DSharpPlus;
 using DSharpPlus.CommandsNext;
 using DSharpPlus.CommandsNext.Attributes;
+using DSharpPlus.SlashCommands;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using Microsoft.Extensions.Logging;
@@ -42,6 +43,7 @@ namespace JosephSeedBot
         const ulong channelInfoHeralds = 857525052722118686;
         const ulong channelInfoModders = 863907519885869098;
         const ulong channelInfoBoostTier = 866572932104847360;
+        //const ulong channelInfoStickers = 870054435118784522;
 
         const ulong countdownMessageID = 856659350977118252;
         const ulong rolesMessageID = 864459260587278336;
@@ -68,11 +70,12 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210720-0015";
+        public const string version = "20210729-0030";
 
         private DiscordClient _client;
 
         private CommandsNextExtension _commands;
+        private SlashCommandsExtension _slash;
 
         static void Main(string[] args)
         {
@@ -116,6 +119,11 @@ namespace JosephSeedBot
 
         private async Task MainAsync()
         {
+            var ostrm = new FileStream("./Redirect.txt", FileMode.OpenOrCreate, FileAccess.Write);
+            var writer = new StreamWriter(ostrm);
+            writer.AutoFlush = true;
+            Console.SetOut(writer);
+
             _client = new DiscordClient(new DiscordConfiguration
             {
                 MinimumLogLevel = LogLevel.Information,
@@ -125,6 +133,7 @@ namespace JosephSeedBot
                 TokenType = TokenType.Bot,
 
                 Intents =
+                DiscordIntents.All |
                 DiscordIntents.Guilds |
                 DiscordIntents.GuildMembers |
                 DiscordIntents.GuildMessageReactions |
@@ -136,22 +145,6 @@ namespace JosephSeedBot
                 AlwaysCacheMembers = true,
             });
 
-            _commands = _client.UseCommandsNext(new CommandsNextConfiguration
-            {
-                StringPrefixes = new[] { "!" },
-                EnableDms = false,
-                EnableMentionPrefix = false
-            });
-
-            await InitCommands();
-
-            await _client.ConnectAsync();
-
-            await Task.Delay(Timeout.Infinite);
-        }
-
-        private async Task InitCommands()
-        {
             _client.GuildAvailable += this.Client_GuildAvailable;
             _client.ClientErrored += this.Client_ClientError;
 
@@ -163,11 +156,21 @@ namespace JosephSeedBot
             _client.MessageReactionAdded += Client_MessageReactionAdded;
             _client.MessageReactionRemoved += Client_MessageReactionRemoved;
 
+            _commands = _client.UseCommandsNext(new CommandsNextConfiguration
+            {
+                StringPrefixes = new[] { "!" },
+                EnableDms = false,
+                EnableMentionPrefix = false
+            });
             _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
-
             _commands.RegisterCommands<InfoModule>();
 
-            await Task.CompletedTask;
+            _slash = _client.UseSlashCommands();
+            _slash.RegisterCommands<SlashCommands>();
+
+            await _client.ConnectAsync();
+
+            await Task.Delay(Timeout.Infinite);
         }
 
         private async Task Client_MessageCreated(DiscordClient sender, MessageCreateEventArgs e)
@@ -282,6 +285,17 @@ namespace JosephSeedBot
         {
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
+            System.Timers.Timer aTimer = new System.Timers.Timer();
+            aTimer.Elapsed += new ElapsedEventHandler(First_Tick);
+            aTimer.Interval = 10000;
+            aTimer.Enabled = true;
+            aTimer.AutoReset = false;
+
+            await Task.CompletedTask;
+        }
+
+        private void First_Tick(object source, ElapsedEventArgs e)
+        {
             //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
             System.Timers.Timer aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
@@ -293,15 +307,13 @@ namespace JosephSeedBot
             bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
             bTimer.Interval = 60000 * 60 * 12; //  tick every 12h
             bTimer.Enabled = true;
-            //StatusCountdown_Tick(null, null);
+            StatusCountdown_Tick(null, null);
 
             System.Timers.Timer cTimer = new System.Timers.Timer();
             cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
             cTimer.Interval = 60000 * 10; //  tick every 10mins
             cTimer.Enabled = true;
             StatusServer_Tick(null, null);
-
-            await Task.CompletedTask;
         }
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
@@ -360,15 +372,17 @@ namespace JosephSeedBot
             var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
             var chModders = await _client.GetChannelAsync(channelInfoModders);
             var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
+            //var chStickers = await _client.GetChannelAsync(channelInfoStickers);
 
             var guild = chMembers.Guild;
 
-            await guild.GetAllMembersAsync();
+            var members = await guild.GetAllMembersAsync();
 
-            string membersCnt = guild.Members.Values.Where(u => !u.IsBot).Count().ToString();
+            string membersCnt = members.Where(u => !u.IsBot).Count().ToString();
             string emojisCnt = guild.Emojis.Count.ToString();
-            string heraldsCnt = guild.Members.Values.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
-            string moddersCnt = guild.Members.Values.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
+            string heraldsCnt = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
+            string moddersCnt = members.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
+            //string stickersCnt = guild.Stickers.Count.ToString();
             string boostTierCnt = "";
             if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
             if (guild.PremiumTier == PremiumTier.Tier_1) boostTierCnt = "1";
@@ -394,6 +408,9 @@ namespace JosephSeedBot
 
             if (chBoostTier.Name.Split(':')[1].Trim() != boostTierCnt)
                 await chBoostTier.ModifyAsync(prop => prop.Name = $"{chBoostTier.Name.Split(':')[0]}: {boostTierCnt}");
+
+            //if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
+            //    await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
 
 
             if (DateTime.UtcNow.Hour == 12 && dailyText)
@@ -528,7 +545,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} {(welcome ? "New member" : "Member")} of Eden's Gate");
-            builder.AddField("Name", user.Mention + " " + user.ToString(), false);
+            builder.AddField("Name", user.Mention + " " + user.Username + "#" + user.Discriminator, false);
             builder.AddField("Account age", time, !welcome);
             builder.AddField("Created on", user.CreationTimestamp.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), !welcome);
 
@@ -654,6 +671,15 @@ namespace JosephSeedBot
 
                 await channel.SendMessageAsync(dmb);
             }
+        }
+    }
+
+    public class SlashCommands : SlashCommandModule
+    {
+        [SlashCommand("test", "A slash command made to test the DSharpPlusSlashCommands library!")]
+        public async Task TestCommand(InteractionContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.ChannelMessageWithSource, new DiscordInteractionResponseBuilder().WithContent("Success!"));
         }
     }
 
