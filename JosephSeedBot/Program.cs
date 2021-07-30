@@ -119,7 +119,7 @@ namespace JosephSeedBot
 
         private async Task MainAsync()
         {
-            var ostrm = new FileStream("./Redirect.txt", FileMode.OpenOrCreate, FileAccess.Write);
+            var ostrm = new FileStream("./Redirect.txt", FileMode.Append, FileAccess.Write);
             var writer = new StreamWriter(ostrm);
             writer.AutoFlush = true;
             Console.SetOut(writer);
@@ -273,9 +273,13 @@ namespace JosephSeedBot
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
 
+            DateTimeSpan dateSpan = DateTimeSpan.CompareDates(e.Member.JoinedAt.DateTime, DateTime.UtcNow);
+            string time = dateSpan.ToFormattedString();
+
             DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
             builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
-            builder.AddField("Name", e.Member.Mention + " " + e.Member.ToString(), false);
+            builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
+            builder.AddField("", "He / she was member for " + time, false);
             builder.WithThumbnail(e.Member.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Red);
             await channel.SendMessageAsync("My Children, a seal has been opened.", builder.Build());
@@ -677,9 +681,26 @@ namespace JosephSeedBot
     public class SlashCommands : SlashCommandModule
     {
         [SlashCommand("test", "A slash command made to test the DSharpPlusSlashCommands library!")]
+        [RequirePermissions(Permissions.Administrator)]
         public async Task TestCommand(InteractionContext ctx)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.ChannelMessageWithSource, new DiscordInteractionResponseBuilder().WithContent("Success!"));
+        }
+
+        [SlashCommand("test2", "A slash command made to test the DSharpPlusSlashCommands library!")]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task TestCommand2(InteractionContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+            await Task.Delay(5000);
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("5 second delay complete!"));
+        }
+
+        [SlashCommand("user", "Get info about an user.")]
+        public async Task UserCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
+        {
+            user ??= ctx.Member;
+            await Program.UserJoinedMsg(ctx.Client, user as DiscordMember, ctx.Channel, false);
         }
     }
 
@@ -874,25 +895,31 @@ namespace JosephSeedBot
 
         
         [Command("help")]
-        [Description("")]
+        [Description("Show help.")]
         public async Task HelpAsync(CommandContext ctx)
         {
+            await ctx.TriggerTypingAsync();
+
             await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
         }
         
         [Command("runs")]
-        [Description("")]
+        [Description("Show how long the bot is running.")]
         public async Task RunsAsync(CommandContext ctx)
         {
+            await ctx.TriggerTypingAsync();
+
             var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
         }
 
         [Command("system")]
-        [Description("")]
+        [Description("Show info about system.")]
         public async Task SystemAsync(CommandContext ctx)
         {
+            await ctx.TriggerTypingAsync();
+
             string model = "";
             string proc_name = "";
 
@@ -929,7 +956,7 @@ namespace JosephSeedBot
         }
 
         [Command("version")]
-        [Description("")]
+        [Description("Get bot version.")]
         public async Task VersionAsync(CommandContext ctx)
         {
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
@@ -937,10 +964,12 @@ namespace JosephSeedBot
         }
 
         [Command("user")]
-        [Aliases("userinfo", "whois", "member")]
-        [Description("")]
+        [Aliases("userinfo", "whois", "member", "avatar")]
+        [Description("Get info about an user.")]
         public async Task UserAsync(CommandContext ctx, DiscordMember user)
         {
+            await ctx.TriggerTypingAsync();
+
             await Program.UserJoinedMsg(ctx.Client, user, ctx.Channel, false);
         }
 
@@ -956,6 +985,8 @@ namespace JosephSeedBot
         [Description("Return worldsector ID from position.")]
         public async Task SectorAsync(CommandContext ctx, string position)
         {
+            await ctx.TriggerTypingAsync();
+
             string[] readedSplit = position.Split(',');
 
             double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
@@ -1006,6 +1037,8 @@ namespace JosephSeedBot
         [Description("Make CRC from entered string.")]
         public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
         {
+            await ctx.TriggerTypingAsync();
+
             string outputDEC;
             string outputHEX;
             string outputBinHEX;
@@ -1044,6 +1077,8 @@ namespace JosephSeedBot
         [Description("Convert a BinHex value to defined type.")]
         public async Task ReadableAsync(CommandContext ctx, string type, string value)
         {
+            await ctx.TriggerTypingAsync();
+
             try
             {
                 string output = "";
@@ -1112,6 +1147,8 @@ namespace JosephSeedBot
         [Description("Convert a defined type to BinHex value.")]
         public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
         {
+            await ctx.TriggerTypingAsync();
+
             try
             {
                 string output = "";
@@ -1290,6 +1327,8 @@ namespace JosephSeedBot
         [Description("Swap HEX string endianness.")]
         public async Task SwapAsync(CommandContext ctx, string hex)
         {
+            await ctx.TriggerTypingAsync();
+
             try
             {
                 byte[] bytes = hex.StringToByteArray();
