@@ -43,7 +43,7 @@ namespace JosephSeedBot
         const ulong channelInfoHeralds = 857525052722118686;
         const ulong channelInfoModders = 863907519885869098;
         const ulong channelInfoBoostTier = 866572932104847360;
-        //const ulong channelInfoStickers = 870054435118784522;
+        const ulong channelInfoStickers = 870806743674945556;
 
         const ulong countdownMessageID = 856659350977118252;
         const ulong rolesMessageID = 864459260587278336;
@@ -70,7 +70,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210729-0030";
+        public const string version = "20210730-0200";
 
         private DiscordClient _client;
 
@@ -119,7 +119,7 @@ namespace JosephSeedBot
 
         private async Task MainAsync()
         {
-            var ostrm = new FileStream("./Redirect.txt", FileMode.Append, FileAccess.Write);
+            var ostrm = new FileStream(m_Path + @"/a_log.txt", FileMode.Append, FileAccess.Write);
             var writer = new StreamWriter(ostrm);
             writer.AutoFlush = true;
             Console.SetOut(writer);
@@ -204,7 +204,7 @@ namespace JosephSeedBot
                     if (rnd == 2) output = "Blessings, brother / sister.";
                     if (rnd == 3) output = "Blessings, my child.";
 
-                    await e.Channel.SendMessageAsync($"{e.Author.Mention} {cultEmoteI} {output}");
+                    await e.Message.RespondAsync($"{cultEmoteI} {output}"); //{e.Author.Mention} 
                 }
                 else if (message == "who")
                 {
@@ -245,21 +245,22 @@ namespace JosephSeedBot
                 }
                 else
                 {
-                    await e.Channel.SendMessageAsync($"{e.Author.Mention} {cultEmoteI} I can't tell you more, ask any admin here.");
+                    await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention} 
                 }
             }
 
-            if (e.Message.Content == _client.CurrentUser.Mention) // another way
+            if (e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)) // another way e.Message.Content.Trim() == _client.CurrentUser.Mention
             {
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
-                await e.Channel.SendMessageAsync($"{e.Author.Mention} {cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}.");
+                await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
             }
         }
 
         private async Task Client_GuildMemberAdded(DiscordClient s, GuildMemberAddEventArgs e)
         {
             var channel = await _client.GetChannelAsync(channelWelcome);
-            await UserJoinedMsg(s, e.Member, channel, true);
+            DiscordEmbed em = UserJoinedMsg(s, e.Member, true);
+            await channel.SendMessageAsync("My Children, new member came to us.", em);
 
             DiscordChannel channelRules = await s.GetChannelAsync(Program.channelRules);
             DiscordChannel channelRoles = await s.GetChannelAsync(Program.channelRoles);
@@ -341,7 +342,7 @@ namespace JosephSeedBot
                 statusCnt = 0;
 
             DiscordActivity discordActivity = new();
-            discordActivity.ActivityType = ActivityType.Playing;
+            discordActivity.ActivityType = ActivityType.Watching;
             discordActivity.Name = status;
 
             await _client.UpdateStatusAsync(discordActivity);
@@ -368,7 +369,7 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
             await msg.ModifyAsync($"{cultEmoteI} You will meet Antón Castillo on {Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Formatter.Bold(time)}or {Formatter.Bold(daysSt.ToString() + onlyDay)}.");
         }
-        
+
         private async void StatusServer_Tick(object source, ElapsedEventArgs e)
         {
             var chMembers = await _client.GetChannelAsync(channelInfoMembers);
@@ -376,7 +377,7 @@ namespace JosephSeedBot
             var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
             var chModders = await _client.GetChannelAsync(channelInfoModders);
             var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
-            //var chStickers = await _client.GetChannelAsync(channelInfoStickers);
+            var chStickers = await _client.GetChannelAsync(channelInfoStickers);
 
             var guild = chMembers.Guild;
 
@@ -386,7 +387,7 @@ namespace JosephSeedBot
             string emojisCnt = guild.Emojis.Count.ToString();
             string heraldsCnt = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
             string moddersCnt = members.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
-            //string stickersCnt = guild.Stickers.Count.ToString();
+            string stickersCnt = guild.Stickers.Count.ToString();
             string boostTierCnt = "";
             if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
             if (guild.PremiumTier == PremiumTier.Tier_1) boostTierCnt = "1";
@@ -413,8 +414,8 @@ namespace JosephSeedBot
             if (chBoostTier.Name.Split(':')[1].Trim() != boostTierCnt)
                 await chBoostTier.ModifyAsync(prop => prop.Name = $"{chBoostTier.Name.Split(':')[0]}: {boostTierCnt}");
 
-            //if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
-            //    await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
+            if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
+                await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
 
 
             if (DateTime.UtcNow.Hour == 12 && dailyText)
@@ -538,9 +539,9 @@ namespace JosephSeedBot
         }
 
 
-        public static async Task UserJoinedMsg(BaseDiscordClient client, DiscordMember user, DiscordChannel channel, bool welcome)
+        public static DiscordEmbed UserJoinedMsg(BaseDiscordClient client, DiscordMember user, bool welcome)
         {
-            if ((user.IsBot) && welcome) return;
+            if ((user.IsBot) && welcome) return null;
 
             var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.UtcNow);
             string time = dateSpan.ToFormattedString();
@@ -564,13 +565,14 @@ namespace JosephSeedBot
                 var boostSince = user.PremiumSince;
                 if (boostSince != null)
                     builder.AddField("Booster since", user.PremiumSince?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
-                
+
                 builder.AddField("User ID", user.Id.ToString(), true);
             }
-            
+
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Green);
-            await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", builder.Build());
+            return builder.Build();
+            //await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", builder.Build());
         }
 
         public static async Task SendDM(DiscordMember user, DiscordChannel rules, DiscordChannel roles)
@@ -680,28 +682,128 @@ namespace JosephSeedBot
 
     public class SlashCommands : SlashCommandModule
     {
-        [SlashCommand("test", "A slash command made to test the DSharpPlusSlashCommands library!")]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task TestCommand(InteractionContext ctx)
+        public enum TypesEnum
         {
-            await ctx.CreateResponseAsync(InteractionResponseType.ChannelMessageWithSource, new DiscordInteractionResponseBuilder().WithContent("Success!"));
-        }
-
-        [SlashCommand("test2", "A slash command made to test the DSharpPlusSlashCommands library!")]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task TestCommand2(InteractionContext ctx)
-        {
-            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
-            await Task.Delay(5000);
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("5 second delay complete!"));
+            [ChoiceName("UInt16")]
+            UInt16,
+            [ChoiceName("Int16")]
+            Int16,
+            [ChoiceName("UInt32")]
+            UInt32,
+            [ChoiceName("Int32")]
+            Int32,
+            [ChoiceName("UInt64")]
+            UInt64,
+            [ChoiceName("Int64")]
+            Int64,
+            [ChoiceName("Float32")]
+            Float32,
+            [ChoiceName("Float64")]
+            Float64,
+            [ChoiceName("Vector2")]
+            Vector2,
+            [ChoiceName("Vector3")]
+            Vector3,
+            [ChoiceName("Vector4")]
+            Vector4,
+            [ChoiceName("String")]
+            String,
+            [ChoiceName("Enum")]
+            Enum,
+            [ChoiceName("Hash32")]
+            Hash32,
+            [ChoiceName("Hash64")]
+            Hash64,
+            [ChoiceName("Id32")]
+            Id32,
+            [ChoiceName("Id64")]
+            Id64,
+            [ChoiceName("ComputeHash32")]
+            ComputeHash32,
+            [ChoiceName("ComputeHash64")]
+            ComputeHash64
         }
 
         [SlashCommand("user", "Get info about an user.")]
         public async Task UserCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
         {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
             user ??= ctx.Member;
-            await Program.UserJoinedMsg(ctx.Client, user as DiscordMember, ctx.Channel, false);
+            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, user as DiscordMember, false);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
+
+        [SlashCommand("sector", "Return worldsector ID from position.")]
+        public async Task SectorCommand(InteractionContext ctx, [Option("position", "Vector 2D position.")] string position)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.Sector(ctx.Client, position);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("crc", "Make CRC from entered string.")]
+        public async Task CRCCommand(InteractionContext ctx,
+            [Choice("CRC 32", 32)]
+            [Choice("CRC 64", 64)]
+            [Option("type", "Type of CRC")] long type,
+            [Option("value", "Value to convert")] string value)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.CRC(ctx.Client, value, (int)type);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("readable", "Convert a BinHex value to defined type.")]
+        public async Task ReadableCommand(InteractionContext ctx, [Option("type", "Type into a which will be converted the BinHex value")] TypesEnum type, [Option("value", "Value to convert")] string value)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.Readable(ctx.Client, value, type.GetName());
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("binhex", "Convert a defined type to BinHex value.")]
+        public async Task BinHexCommand(InteractionContext ctx, [Option("type", "Type into a which will be converted the readable value")] TypesEnum type, [Option("value", "Value to convert")] string value)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.BinHex(ctx.Client, value, type.GetName());
+           
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("lookup", "Will search in known filelist or in known strings list for entered hash.")]
+        public async Task LookupCommand(InteractionContext ctx,
+            [Choice("Find value in known strings", "string")]
+            [Choice("Find value in known files > FC3", "file")]
+            [Choice("Find value in known files for FC2", "file5")]
+            [Option("type", "Type of lookup")] string type,
+            [Option("value", "Hashed value to find")] string hash)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.Lookup(ctx.Client, null, type, hash);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("swap", "Swap HEX string endianness.")]
+        public async Task SwapCommand(InteractionContext ctx, [Option("hex", "Hex string to be swapped.")] string hex)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.Swap(ctx.Client, hex);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
     }
 
     public class InfoModule : BaseCommandModule
@@ -851,7 +953,8 @@ namespace JosephSeedBot
             var user = await ctx.Guild.GetMemberAsync(userID);
             var channel = ctx.Guild.GetChannel(Program.channelWelcome);
 
-            await Program.UserJoinedMsg(ctx.Client, user, channel, true);
+            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, user, true);
+            await ctx.Channel.SendMessageAsync("My Children, new member came to us.", em);
         }
 
         [Command("welcomedm")]
@@ -893,7 +996,7 @@ namespace JosephSeedBot
         }
 
 
-        
+
         [Command("help")]
         [Description("Show help.")]
         public async Task HelpAsync(CommandContext ctx)
@@ -902,7 +1005,7 @@ namespace JosephSeedBot
 
             await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
         }
-        
+
         [Command("runs")]
         [Description("Show how long the bot is running.")]
         public async Task RunsAsync(CommandContext ctx)
@@ -970,7 +1073,8 @@ namespace JosephSeedBot
         {
             await ctx.TriggerTypingAsync();
 
-            await Program.UserJoinedMsg(ctx.Client, user, ctx.Channel, false);
+            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, user, false);
+            await ctx.Channel.SendMessageAsync("", em);
         }
 
         [Command("fix")]
@@ -986,31 +1090,84 @@ namespace JosephSeedBot
         public async Task SectorAsync(CommandContext ctx, string position)
         {
             await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(Converting.Sector(ctx.Client, position));
+        }
 
+        [Command("crc")]
+        [Description("Make CRC from entered string.")]
+        public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(Converting.CRC(ctx.Client, message, type));
+        }
+
+        [Command("readable")]
+        [Description("Convert a BinHex value to defined type.")]
+        public async Task ReadableAsync(CommandContext ctx, string type, string value)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(Converting.Readable(ctx.Client, value, type));
+        }
+
+        [Command("binhex")]
+        [Description("Convert a defined type to BinHex value.")]
+        public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(Converting.BinHex(ctx.Client, value, type));
+        }
+
+        [Command("lookup")]
+        [Description("Will search in known filelist or in known strings list for entered hash.")]
+        public async Task LookupAsync(CommandContext ctx, string type, string hash)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            var message = await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Formatter.Italic("Searching...")}");
+
+            Converting.Lookup(ctx.Client, message, type, hash);
+        }
+
+        [Command("swap")]
+        [Aliases("reverse")]
+        [Description("Swap HEX string endianness.")]
+        public async Task SwapAsync(CommandContext ctx, string hex)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(Converting.Swap(ctx.Client, hex));
+        }
+    }
+
+    public class Converting
+    {
+        public static string Sector(DiscordClient client, string position)
+        {
             string[] readedSplit = position.Split(',');
+
+            if (readedSplit.Length != 2)
+            {
+                return $"\u2757 Bad usage.";
+            }
 
             double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
             double sourceY = double.Parse(readedSplit[1], CultureInfo.InvariantCulture);
 
             if (sourceX < -5120.0)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be higher than -5120.");
-                return;
+                return $"\u2757 X position is out of bounds of terrain. It must be higher than -5120.";
             }
             if (sourceY < -5120.0)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.");
-                return;
+                return $"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.";
             }
             if (sourceX > 5119.9)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 X position is out of bounds of terrain. It must be lower than 5120.");
-                return;
+                return $"\u2757 X position is out of bounds of terrain. It must be lower than 5120.";
             }
             if (sourceY > 5119.9)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.");
-                return;
+                return $"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.";
             }
 
             double tmpX = sourceX + 5120.0;
@@ -1029,16 +1186,13 @@ namespace JosephSeedBot
 
             char[] sectChar = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };
 
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Position {Formatter.Bold(position)} is located in sector {Formatter.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Formatter.Bold(sectID.ToString())} and its coordinates {Formatter.Bold($"X{sectX}Y{sectY}")}.");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+            return $"{cultEmoteI} Position {Formatter.Bold(position)} is located in sector {Formatter.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Formatter.Bold(sectID.ToString())} and its coordinates {Formatter.Bold($"X{sectX}Y{sectY}")}.";
+
         }
 
-        [Command("crc")]
-        [Description("Make CRC from entered string.")]
-        public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
+        public static string CRC(DiscordClient client, string message, int type)
         {
-            await ctx.TriggerTypingAsync();
-
             string outputDEC;
             string outputHEX;
             string outputBinHEX;
@@ -1061,24 +1215,19 @@ namespace JosephSeedBot
             }
             else
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
-                return;
+                return $"\u2757 Bad usage.";
             }
 
             string warn = "";
             //if (message != message.ToLower())
             //    warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
 
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} CRC{type} value of {Formatter.InlineCode(message)} is in DEC {Formatter.Bold(outputDEC)}, in HEX {Formatter.Bold(outputHEX)} and in BinHex {Formatter.Bold(outputBinHEX)}{warn}");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+            return $"{cultEmoteI} CRC{type} value of {Formatter.InlineCode(message)} is in DEC {Formatter.Bold(outputDEC)}, in HEX {Formatter.Bold(outputHEX)} and in BinHex {Formatter.Bold(outputBinHEX)}{warn}";
         }
 
-        [Command("readable")]
-        [Description("Convert a BinHex value to defined type.")]
-        public async Task ReadableAsync(CommandContext ctx, string type, string value)
+        public static string Readable(DiscordClient client, string value, string type)
         {
-            await ctx.TriggerTypingAsync();
-
             try
             {
                 string output = "";
@@ -1134,21 +1283,17 @@ namespace JosephSeedBot
 
                 else throw new Exception();
 
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Converted value of BinHex {Formatter.InlineCode(value)} is {Formatter.Bold(output)}");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return  $"{cultEmoteI} Converted value of BinHex {Formatter.InlineCode(value)} is {Formatter.Bold(output)}";
             }
             catch (Exception)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                return $"\u2757 Bad usage.";
             }
         }
 
-        [Command("binhex")]
-        [Description("Convert a defined type to BinHex value.")]
-        public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
+        public static string BinHex(DiscordClient client, string value, string type)
         {
-            await ctx.TriggerTypingAsync();
-
             try
             {
                 string output = "";
@@ -1207,23 +1352,20 @@ namespace JosephSeedBot
 
                 else throw new Exception();
 
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Converted value of {Formatter.InlineCode(value)} is in BinHex {Formatter.Bold(output)}");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} Converted value of {Formatter.InlineCode(value)} is in BinHex {Formatter.Bold(output)}";
             }
             catch (Exception)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                return $"\u2757 Bad usage.";
             }
         }
 
-        [Command("lookup")]
-        [Description("Will search in known filelist or in known strings list for entered hash.")]
-        public async Task LookupAsync(CommandContext ctx, string type, string hash)
+        public static string Lookup(DiscordClient client, DiscordMessage message, string type, string hash)
         {
-            await ctx.TriggerTypingAsync();
+            string ret = "";
 
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            var message = await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Formatter.Italic("Searching...")}");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
 
             Task cont = new(() =>
             {
@@ -1309,26 +1451,31 @@ namespace JosephSeedBot
                     }
 
                     if (output == "")
-                        message.ModifyAsync($"{cultEmoteI} For {hashType} {Formatter.InlineCode(hash)} there isn't any known string or filename.");
+                        ret = $"{cultEmoteI} For {hashType} {Formatter.InlineCode(hash)} there isn't any known string or filename.";
                     else
-                        message.ModifyAsync($"{cultEmoteI} {Formatter.InlineCode(hash)} is {hashType} for {Formatter.InlineCode(output)}");
+                        ret = $"{cultEmoteI} {Formatter.InlineCode(hash)} is {hashType} for {Formatter.InlineCode(output)}";
                 }
                 catch (Exception)
                 {
-                    message.ModifyAsync(msg => msg.Content = $"\u2757 Bad usage.");
+                    ret = $"\u2757 Bad usage.";
                 }
+
+                if (message != null) message.ModifyAsync(ret);
             });
 
             cont.Start();
+
+            if (message == null)
+            {
+                cont.Wait();
+                return ret;
+            }
+
+            return "";
         }
 
-        [Command("swap")]
-        [Aliases("reverse")]
-        [Description("Swap HEX string endianness.")]
-        public async Task SwapAsync(CommandContext ctx, string hex)
+        public static string Swap(DiscordClient client, string hex)
         {
-            await ctx.TriggerTypingAsync();
-
             try
             {
                 byte[] bytes = hex.StringToByteArray();
@@ -1337,12 +1484,12 @@ namespace JosephSeedBot
 
                 string output = bytes.ByteArrayToHexViaLookup32();
 
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Reversed HEX string is {Formatter.InlineCode(output)}");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} Reversed HEX string is {Formatter.InlineCode(output)}";
             }
             catch (Exception)
             {
-                await ctx.Channel.SendMessageAsync($"\u2757 Bad usage.");
+                return $"\u2757 Bad usage.";
             }
         }
     }
