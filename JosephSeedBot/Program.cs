@@ -70,7 +70,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210730-0200";
+        public const string version = "20210803-2200";
 
         private DiscordClient _client;
 
@@ -280,7 +280,7 @@ namespace JosephSeedBot
             DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
             builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
             builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
-            builder.AddField("", "He / she was member for " + time, false);
+            builder.AddField("Info", "He / she was member for " + time, false);
             builder.WithThumbnail(e.Member.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Red);
             await channel.SendMessageAsync("My Children, a seal has been opened.", builder.Build());
@@ -604,7 +604,7 @@ namespace JosephSeedBot
 
         public static async Task DailyText(BaseDiscordClient client, DiscordChannel channel)
         {
-            DateTime dt = new(2021, 7, 31);
+            DateTime dt = new(2021, 8, 4);
             int daysSt = (DateTime.UtcNow - dt).Days;
             int selPg = daysSt % 20;
             int selSr = daysSt % 20;
@@ -658,7 +658,7 @@ namespace JosephSeedBot
                     builder.WithColor(new DiscordColor(70, 155, 70));
                     builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
 
-                    dmb.WithFile(File.Open(m_Path + @"/a_pilgrimage.jpg", FileMode.Open));
+                    dmb.WithFile("a_pilgrimage.jpg", File.Open(m_Path + @"/a_pilgrimage.jpg", FileMode.Open));
                     dmb.AddEmbed(builder.Build());
                 }
 
@@ -671,7 +671,7 @@ namespace JosephSeedBot
                     builder.WithColor(new DiscordColor(220, 220, 220));
                     builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
 
-                    dmb.WithFile(File.Open(m_Path + @"/a_sermon.png", FileMode.Open));
+                    dmb.WithFile("a_sermon.png", File.Open(m_Path + @"/a_sermon.png", FileMode.Open));
                     dmb.AddEmbed(builder.Build());
                 }
 
