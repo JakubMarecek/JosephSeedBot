@@ -70,7 +70,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210803-2200";
+        public const string version = "20210804-1930";
 
         private DiscordClient _client;
 
@@ -79,7 +79,23 @@ namespace JosephSeedBot
 
         static void Main(string[] args)
         {
-            new Program().MainAsync().GetAwaiter().GetResult();
+            var ostrm = new FileStream(m_Path + @"/a_log.txt", FileMode.Append, FileAccess.Write);
+            var writer = new StreamWriter(ostrm);
+            writer.AutoFlush = true;
+            Console.SetOut(writer);
+
+            do
+            {
+                try
+                {
+                    new Program().MainAsync().GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(ex.ToString());
+                }
+            }
+            while (true);
         }
 
         /*private static Task Log(LogMessage message)
@@ -119,11 +135,6 @@ namespace JosephSeedBot
 
         private async Task MainAsync()
         {
-            var ostrm = new FileStream(m_Path + @"/a_log.txt", FileMode.Append, FileAccess.Write);
-            var writer = new StreamWriter(ostrm);
-            writer.AutoFlush = true;
-            Console.SetOut(writer);
-
             _client = new DiscordClient(new DiscordConfiguration
             {
                 MinimumLogLevel = LogLevel.Information,
