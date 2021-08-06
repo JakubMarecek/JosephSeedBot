@@ -70,7 +70,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210804-1930";
+        public const string version = "20210806-2100";
 
         private DiscordClient _client;
 
@@ -84,7 +84,7 @@ namespace JosephSeedBot
             writer.AutoFlush = true;
             Console.SetOut(writer);
 
-            do
+            while (true)
             {
                 try
                 {
@@ -92,10 +92,9 @@ namespace JosephSeedBot
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine(ex.ToString());
+                    File.AppendAllText(m_Path + @"/a_crash.txt", ex.ToString());
                 }
             }
-            while (true);
         }
 
         /*private static Task Log(LogMessage message)
@@ -285,7 +284,7 @@ namespace JosephSeedBot
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
 
-            DateTimeSpan dateSpan = DateTimeSpan.CompareDates(e.Member.JoinedAt.DateTime, DateTime.UtcNow);
+            DateTimeSpan dateSpan = DateTimeSpan.CompareDates(e.Member.JoinedAt.DateTime, DateTime.Now);
             string time = dateSpan.ToFormattedString();
 
             DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
@@ -554,7 +553,7 @@ namespace JosephSeedBot
         {
             if ((user.IsBot) && welcome) return null;
 
-            var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.UtcNow);
+            var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.Now);
             string time = dateSpan.ToFormattedString();
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
@@ -567,7 +566,7 @@ namespace JosephSeedBot
 
             if (!welcome)
             {
-                dateSpan = DateTimeSpan.CompareDates(user.JoinedAt.DateTime, DateTime.UtcNow);
+                dateSpan = DateTimeSpan.CompareDates(user.JoinedAt.DateTime, DateTime.Now);
                 time = dateSpan.ToFormattedString();
 
                 builder.AddField("Member for", time, true);
@@ -1040,12 +1039,12 @@ namespace JosephSeedBot
             List<string> fileLines = File.ReadAllLines("/proc/cpuinfo").ToList();
             foreach (string line in fileLines)
             {
-                if (String.IsNullOrEmpty(line)) continue;
+                if (string.IsNullOrEmpty(line)) continue;
 
                 string[] parts = line.Split(':');
                 if (parts.Length != 2) continue;
 
-                string keyName = parts[0].Replace(" ", String.Empty).Trim();
+                string keyName = parts[0].Replace(" ", string.Empty).Trim();
                 string value = parts[1].Trim();
 
                 if (keyName == "Model")
@@ -1066,7 +1065,7 @@ namespace JosephSeedBot
 
             string mem = "free -m".Bash();
 
-            await ctx.Channel.SendMessageAsync($"{Formatter.Bold(model)}{Environment.NewLine}{Formatter.InlineCode(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
+            await ctx.Channel.SendMessageAsync($"{Formatter.Bold(model)}{Environment.NewLine}{Formatter.BlockCode(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
         }
 
         [Command("version")]
