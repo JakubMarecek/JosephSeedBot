@@ -28,7 +28,7 @@ namespace JosephSeedBot
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
 
         public const ulong cultEmote = 847021965737852938;
-        public const ulong happyFatherEmote = 846442150577438750;
+        public const ulong happyFatherEmote = 874946532615544842;
         public const ulong boostEmote = 854413314699034645;
 
         public const ulong channelWelcome = 846424999522467914;
@@ -72,7 +72,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210811-0100";
+        public const string version = "20210812-0100";
 
         private DiscordClient _client;
 
@@ -644,12 +644,30 @@ namespace JosephSeedBot
                     builder.AddField("Booster since", user.PremiumSince?.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
 
                 builder.AddField("User ID", user.Id.ToString(), true);
+
+                string roles = "";
+                foreach (DiscordRole discordRole in user.Roles)
+                {
+                    roles += (roles == "" ? "" : ", ") + discordRole.Name;
+                }
+                builder.AddField("Roles", roles, true);
             }
 
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Green);
             return builder.Build();
             //await channel.SendMessageAsync(welcome ? "My Children, new member came to us." : "", builder.Build());
+        }
+
+        public static DiscordEmbed UserAvatar(BaseDiscordClient client, DiscordMember user)
+        {
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Avatar of {user.Username}");
+            builder.WithImageUrl(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Green);
+            return builder.Build();
         }
 
         public static async Task SendDM(DiscordMember user, DiscordChannel rules, DiscordChannel roles)
@@ -671,6 +689,7 @@ namespace JosephSeedBot
             builder.AddField("Lookup for a value of a hash", $"Syntax: {Formatter.InlineCode("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!lookup string C6F72FC2")}", false);
             builder.AddField("Find sector ID from position", $"Syntax: {Formatter.InlineCode("!sector <vector 2D position>") + Environment.NewLine}Example: {Formatter.InlineCode("!sector -1300,-800")}", false);
             builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
+            builder.AddField("User's avatar", $"Syntax: {Formatter.InlineCode("!avatar <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!avatar ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs")}", false);
             builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
@@ -812,6 +831,17 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
 
+        [SlashCommand("avatar", "Get user's avatar.")]
+        public async Task AvatarCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            user ??= ctx.Member;
+            DiscordEmbed em = Program.UserAvatar(ctx.Client, user as DiscordMember);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
+        }
+
         [SlashCommand("sector", "Return worldsector ID from position.")]
         public async Task SectorCommand(InteractionContext ctx, [Option("position", "Vector 2D position.")] string position)
         {
@@ -881,15 +911,56 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
 
-        //For user commands
-        [ContextMenu(ApplicationCommandType.UserContextMenu, "User Menu")]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task UserMenu(ContextMenuContext ctx) { }
+        // context menu
 
-        //For message commands
-        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Message Menu")]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task MessageMenu(ContextMenuContext ctx) { }
+        [ContextMenu(ApplicationCommandType.UserContextMenu, "User info")]
+        public async Task UserMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, ctx.TargetMember, false);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
+        }
+
+        [ContextMenu(ApplicationCommandType.UserContextMenu, "User avatar")]
+        public async Task AvatarMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            DiscordEmbed em = Program.UserAvatar(ctx.Client, ctx.TargetMember);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
+        }
+
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Test command")]
+        [RequireAdminRole]
+        public async Task MessageMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test command"));
+        }
+    }
+
+    public class RequireAdminRoleAttribute : ContextMenuCheckBaseAttribute
+    {
+        public RequireAdminRoleAttribute()
+        {
+        }
+
+        public override async Task<bool> ExecuteChecksAsync(ContextMenuContext ctx)
+        {
+            if (ctx.Member is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     public class InfoModule : BaseCommandModule
@@ -1154,13 +1225,23 @@ namespace JosephSeedBot
         }
 
         [Command("user")]
-        [Aliases("userinfo", "whois", "member", "avatar")]
+        [Aliases("userinfo", "whois", "member", "profile")]
         [Description("Get info about an user.")]
         public async Task UserAsync(CommandContext ctx, DiscordMember user)
         {
             await ctx.TriggerTypingAsync();
 
             DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, user, false);
+            await ctx.Channel.SendMessageAsync("", em);
+        }
+
+        [Command("avatar")]
+        [Description("Get user's avatar.")]
+        public async Task AvatarAsync(CommandContext ctx, DiscordMember user)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmbed em = Program.UserAvatar(ctx.Client, user);
             await ctx.Channel.SendMessageAsync("", em);
         }
 
