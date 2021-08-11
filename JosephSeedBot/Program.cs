@@ -37,6 +37,8 @@ namespace JosephSeedBot
         const ulong channelChat = 846424999522467910;
         public const ulong channelRules = 846424999522467912;
         public const ulong channelRoles = 864459166668029962;
+        const ulong channelMessagesEdits = 874748014764376064;
+        const ulong channelTesting = 847036191106269184;
 
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
@@ -70,7 +72,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210806-2100";
+        public const string version = "20210811-0100";
 
         private DiscordClient _client;
 
@@ -151,7 +153,7 @@ namespace JosephSeedBot
                 DiscordIntents.GuildVoiceStates,
 
                 ShardCount = 1,
-                MessageCacheSize = 0,
+                MessageCacheSize = 2048,
                 AlwaysCacheMembers = true,
             });
 
@@ -159,6 +161,8 @@ namespace JosephSeedBot
             _client.ClientErrored += this.Client_ClientError;
 
             _client.MessageCreated += Client_MessageCreated;
+            _client.MessageDeleted += Client_MessageDeleted;
+            _client.MessageUpdated += Client_MessageUpdated;
             _client.GuildMemberAdded += Client_GuildMemberAdded;
             _client.GuildMemberRemoved += Client_GuildMemberRemoved;
             _client.Ready += Client_Ready;
@@ -181,6 +185,49 @@ namespace JosephSeedBot
             await _client.ConnectAsync();
 
             await Task.Delay(Timeout.Infinite);
+        }
+
+        private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
+        {
+            if (e.Message == null) return;
+            if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
+            if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+
+            DiscordEmbedBuilder builder = new();
+
+            builder.WithTitle($"Message {e.Message.Id} updated in channel {e.Message.Channel.Name}");
+            builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+            builder.AddField("Old content", e.MessageBefore.Content);
+            builder.AddField("New content", e.Message.Content);
+            builder.WithColor(DiscordColor.Yellow);
+
+            var channel = await _client.GetChannelAsync(channelMessagesEdits);
+            await channel.SendMessageAsync("", builder.Build());
+        }
+
+        private async Task Client_MessageDeleted(DiscordClient sender, MessageDeleteEventArgs e)
+        {
+            if (e.Message == null) return;
+            if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
+
+            DiscordEmbedBuilder builder = new();
+
+            if (e.Message.Author == null)
+            {
+                builder.WithTitle($"Message {e.Message.Id} was deleted");
+            }
+            else
+            {
+                if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+
+                builder.WithTitle($"Message {e.Message.Id} was deleted from {e.Message.Channel.Name}");
+                builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                builder.AddField("Content", e.Message.Content);
+                builder.WithColor(DiscordColor.Red);
+            }
+
+            var channel = await _client.GetChannelAsync(channelMessagesEdits);
+            await channel.SendMessageAsync("", builder.Build());
         }
 
         private async Task Client_MessageCreated(DiscordClient sender, MessageCreateEventArgs e)
@@ -333,110 +380,130 @@ namespace JosephSeedBot
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
         {
-            string status = "";
+            try
+            {
+                string status = "";
 
-            if (statusCnt == 0) status = "Relaxing...";
-            if (statusCnt == 1) status = "Preaching at Joseph's Compound";
-            if (statusCnt == 2) status = "Preaching at Eden's Convent";
-            if (statusCnt == 3) status = "Visiting Veteran's Center";
-            if (statusCnt == 4) status = "Seeing status of John's Gate";
-            if (statusCnt == 5) status = "Checking Bliss at Faith's Gate";
-            if (statusCnt == 6) status = "Helping at Jacob's Armory";
-            if (statusCnt == 7) status = "Trying to convince Rye";
-            if (statusCnt == 8) status = "Preaching at Joseph's Word";
-            if (statusCnt == 9) status = "Relaxing...";
+                if (statusCnt == 0) status = "Relaxing...";
+                if (statusCnt == 1) status = "Preaching at Joseph's Compound";
+                if (statusCnt == 2) status = "Preaching at Eden's Convent";
+                if (statusCnt == 3) status = "Visiting Veteran's Center";
+                if (statusCnt == 4) status = "Seeing status of John's Gate";
+                if (statusCnt == 5) status = "Checking Bliss at Faith's Gate";
+                if (statusCnt == 6) status = "Helping at Jacob's Armory";
+                if (statusCnt == 7) status = "Trying to convince Rye";
+                if (statusCnt == 8) status = "Preaching at Joseph's Word";
+                if (statusCnt == 9) status = "Relaxing...";
 
-            statusCnt++;
+                statusCnt++;
 
-            if (statusCnt > 9)
-                statusCnt = 0;
+                if (statusCnt > 9)
+                    statusCnt = 0;
 
-            DiscordActivity discordActivity = new();
-            discordActivity.ActivityType = ActivityType.Watching;
-            discordActivity.Name = status;
+                DiscordActivity discordActivity = new();
+                discordActivity.ActivityType = ActivityType.Watching;
+                discordActivity.Name = status;
 
-            await _client.UpdateStatusAsync(discordActivity);
+                await _client.UpdateStatusAsync(discordActivity);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
         private async void StatusCountdown_Tick(object source, ElapsedEventArgs e)
         {
-            //if (countdownMessageID == 0)
-            //    return;
+            try
+            {
+                //if (countdownMessageID == 0)
+                //    return;
 
-            var channel = await _client.GetChannelAsync(channelInfo);
+                var channel = await _client.GetChannelAsync(channelInfo);
 
-            var msg = await channel.GetMessageAsync(countdownMessageID);
+                var msg = await channel.GetMessageAsync(countdownMessageID);
 
-            DateTime dt = new(2021, 10, 7);
-            int daysSt = (dt - DateTime.UtcNow).Days;
+                DateTime dt = new(2021, 10, 7);
+                int daysSt = (dt - DateTime.UtcNow).Days;
 
-            var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
+                var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
 
-            string time = dateSpan.ToFormattedString(false);
+                string time = dateSpan.ToFormattedString(false);
 
-            string onlyDay = daysSt == 1 ? " day" : " days";
+                string onlyDay = daysSt == 1 ? " day" : " days";
 
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
-            await msg.ModifyAsync($"{cultEmoteI} You will meet Antón Castillo on {Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Formatter.Bold(time)}or {Formatter.Bold(daysSt.ToString() + onlyDay)}.");
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
+                await msg.ModifyAsync($"{cultEmoteI} You will meet Antón Castillo on {Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Formatter.Bold(time)}or {Formatter.Bold(daysSt.ToString() + onlyDay)}.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
         private async void StatusServer_Tick(object source, ElapsedEventArgs e)
         {
-            var chMembers = await _client.GetChannelAsync(channelInfoMembers);
-            var chEmojis = await _client.GetChannelAsync(channelInfoEmojis);
-            var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
-            var chModders = await _client.GetChannelAsync(channelInfoModders);
-            var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
-            var chStickers = await _client.GetChannelAsync(channelInfoStickers);
-
-            var guild = chMembers.Guild;
-
-            var members = await guild.GetAllMembersAsync();
-
-            string membersCnt = members.Where(u => !u.IsBot).Count().ToString();
-            string emojisCnt = guild.Emojis.Count.ToString();
-            string heraldsCnt = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
-            string moddersCnt = members.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
-            string stickersCnt = guild.Stickers.Count.ToString();
-            string boostTierCnt = "";
-            if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
-            if (guild.PremiumTier == PremiumTier.Tier_1) boostTierCnt = "1";
-            if (guild.PremiumTier == PremiumTier.Tier_2) boostTierCnt = "2";
-            if (guild.PremiumTier == PremiumTier.Tier_3) boostTierCnt = "3";
-
-            /*string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
-            string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
-            string heralds = $"\uD83D\uDC8E Heralds: {heraldsCnt}";
-            string modders = $"\uD83D\uDD29 Modders: {moddersCnt}";*/
-
-            if (chMembers.Name.Split(':')[1].Trim() != membersCnt)
-                await chMembers.ModifyAsync(prop => prop.Name = $"{chMembers.Name.Split(':')[0]}: {membersCnt}");
-
-            if (chEmojis.Name.Split(':')[1].Trim() != emojisCnt)
-                await chEmojis.ModifyAsync(prop => prop.Name = $"{chEmojis.Name.Split(':')[0]}: {emojisCnt}");
-
-            if (chHeralds.Name.Split(':')[1].Trim() != heraldsCnt)
-                await chHeralds.ModifyAsync(prop => prop.Name = $"{chHeralds.Name.Split(':')[0]}: {heraldsCnt}");
-
-            if (chModders.Name.Split(':')[1].Trim() != moddersCnt)
-                await chModders.ModifyAsync(prop => prop.Name = $"{chModders.Name.Split(':')[0]}: {moddersCnt}");
-
-            if (chBoostTier.Name.Split(':')[1].Trim() != boostTierCnt)
-                await chBoostTier.ModifyAsync(prop => prop.Name = $"{chBoostTier.Name.Split(':')[0]}: {boostTierCnt}");
-
-            if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
-                await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
-
-
-            if (DateTime.UtcNow.Hour == 12 && dailyText)
+            try
             {
-                var chChat = await _client.GetChannelAsync(channelChat);
-                await DailyText(_client, chChat);
-                dailyText = false;
-            }
-            if (DateTime.UtcNow.Hour != 12 && !dailyText)
-                dailyText = true;
+                var chMembers = await _client.GetChannelAsync(channelInfoMembers);
+                var chEmojis = await _client.GetChannelAsync(channelInfoEmojis);
+                var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
+                var chModders = await _client.GetChannelAsync(channelInfoModders);
+                var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
+                var chStickers = await _client.GetChannelAsync(channelInfoStickers);
 
+                var guild = chMembers.Guild;
+
+                var members = await guild.GetAllMembersAsync();
+
+                string membersCnt = members.Where(u => !u.IsBot).Count().ToString();
+                string emojisCnt = guild.Emojis.Count.ToString();
+                string heraldsCnt = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count().ToString();
+                string moddersCnt = members.Where(u => u.Roles.Any(r => r.Id == modderRole)).Count().ToString();
+                string stickersCnt = guild.Stickers.Count.ToString();
+                string boostTierCnt = "";
+                if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
+                if (guild.PremiumTier == PremiumTier.Tier_1) boostTierCnt = "1";
+                if (guild.PremiumTier == PremiumTier.Tier_2) boostTierCnt = "2";
+                if (guild.PremiumTier == PremiumTier.Tier_3) boostTierCnt = "3";
+
+                /*string members = $"\uD83D\uDE0E Peggies: {membersCnt}";
+                string emojis = $"\uD83D\uDCAF Emojis: {emojisCnt}";
+                string heralds = $"\uD83D\uDC8E Heralds: {heraldsCnt}";
+                string modders = $"\uD83D\uDD29 Modders: {moddersCnt}";*/
+
+                if (chMembers.Name.Split(':')[1].Trim() != membersCnt)
+                    await chMembers.ModifyAsync(prop => prop.Name = $"{chMembers.Name.Split(':')[0]}: {membersCnt}");
+
+                if (chEmojis.Name.Split(':')[1].Trim() != emojisCnt)
+                    await chEmojis.ModifyAsync(prop => prop.Name = $"{chEmojis.Name.Split(':')[0]}: {emojisCnt}");
+
+                if (chHeralds.Name.Split(':')[1].Trim() != heraldsCnt)
+                    await chHeralds.ModifyAsync(prop => prop.Name = $"{chHeralds.Name.Split(':')[0]}: {heraldsCnt}");
+
+                if (chModders.Name.Split(':')[1].Trim() != moddersCnt)
+                    await chModders.ModifyAsync(prop => prop.Name = $"{chModders.Name.Split(':')[0]}: {moddersCnt}");
+
+                if (chBoostTier.Name.Split(':')[1].Trim() != boostTierCnt)
+                    await chBoostTier.ModifyAsync(prop => prop.Name = $"{chBoostTier.Name.Split(':')[0]}: {boostTierCnt}");
+
+                if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
+                    await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
+
+
+                if (DateTime.UtcNow.Hour == 12 && dailyText)
+                {
+                    var chChat = await _client.GetChannelAsync(channelChat);
+                    await DailyText(_client, chChat);
+                    dailyText = false;
+                }
+                if (DateTime.UtcNow.Hour != 12 && !dailyText)
+                    dailyText = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
             // booster message
             /*string[] boosterSplit = chHeralds.Name.Split(':');
             if (boosterSplit.Length > 0)
@@ -690,7 +757,7 @@ namespace JosephSeedBot
         }
     }
 
-    public class SlashCommands : SlashCommandModule
+    public class SlashCommands : ApplicationCommandModule
     {
         public enum TypesEnum
         {
@@ -814,6 +881,15 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
 
+        //For user commands
+        [ContextMenu(ApplicationCommandType.UserContextMenu, "User Menu")]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task UserMenu(ContextMenuContext ctx) { }
+
+        //For message commands
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Message Menu")]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task MessageMenu(ContextMenuContext ctx) { }
     }
 
     public class InfoModule : BaseCommandModule
@@ -1004,6 +1080,7 @@ namespace JosephSeedBot
 
             await Program.DailyText(ctx.Client, ctx.Channel);
         }
+
 
 
 
