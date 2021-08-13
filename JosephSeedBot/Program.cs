@@ -192,6 +192,7 @@ namespace JosephSeedBot
             if (e.Message == null) return;
             if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
             if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+            if (e.MessageBefore.Content == e.Message.Content) return;
 
             DiscordEmbedBuilder builder = new();
 
