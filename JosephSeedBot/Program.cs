@@ -67,7 +67,7 @@ namespace JosephSeedBot
         const ulong facKriegerCorpRole = 864584849423990822;
         const ulong nsfwRole = 847024393280290846;
 
-        readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
+        //readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
 
         static int statusCnt = 0;
         bool dailyText = true;
@@ -237,12 +237,12 @@ namespace JosephSeedBot
 
             if (e.Author.Id == _client.CurrentUser.Id || e.Author.IsBot) return;
 
-            string msgL = e.Message.Content.ToLower();
+            /*string msgL = e.Message.Content.ToLower();
             if (piratedKeywords.Any(msgL.Contains))
             {
                 await e.Channel.SendMessageAsync($"\u2620");
                 await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
-            }
+            }*/
 
             int pos = e.Message.GetMentionPrefixLength(_client.CurrentUser);
             if (pos >= 0) // e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)
@@ -1153,16 +1153,35 @@ namespace JosephSeedBot
             await Program.DailyText(ctx.Client, ctx.Channel);
         }
 
+        [Command("purge")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task PurgeAsync(CommandContext ctx)
+        {
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            var messages = await ctx.Channel.GetMessagesAsync();
+
+        }
 
 
 
-        [Command("help")]
-        [Description("Show help.")]
-        public async Task HelpAsync(CommandContext ctx)
+
+        [Command("pirate")]
+        [Description("Show pirate stuff.")]
+        public async Task PirateAsync(CommandContext ctx)
         {
             await ctx.TriggerTypingAsync();
 
-            await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
+            await ctx.Channel.SendMessageAsync($"\u2620");
+            await ctx.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
         }
 
         [Command("runs")]
