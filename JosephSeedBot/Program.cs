@@ -72,7 +72,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210812-0100";
+        public const string version = "20210815-1400";
 
         private DiscordClient _client;
 
@@ -1156,7 +1156,7 @@ namespace JosephSeedBot
         [Command("purge")]
         [Hidden]
         [RequirePermissions(Permissions.Administrator)]
-        public async Task PurgeAsync(CommandContext ctx)
+        public async Task PurgeAsync(CommandContext ctx, int limit = 100, [RemainingText] string reason = "")
         {
             if (ctx.User is DiscordMember callerUser)
             {
@@ -1167,8 +1167,14 @@ namespace JosephSeedBot
                 }
             }
 
-            var messages = await ctx.Channel.GetMessagesAsync();
+            var messages = await ctx.Channel.GetMessagesAsync(limit);
 
+            var filteredMessages = messages.Where(x => (DateTimeOffset.UtcNow - x.Timestamp).TotalDays <= 14);
+            var count = filteredMessages.Count();
+            if (count == 0)
+                await ctx.Channel.SendMessageAsync("Nothing to delete.");
+            else
+                await ctx.Channel.DeleteMessagesAsync(messages, reason == "" ? "Messages deleted using bot." : reason);
         }
 
 
