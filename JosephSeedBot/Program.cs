@@ -72,7 +72,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210815-1400";
+        public const string version = "20210815-2230";
 
         private DiscordClient _client;
 
@@ -223,7 +223,7 @@ namespace JosephSeedBot
 
                 builder.WithTitle($"Message {e.Message.Id} was deleted from {e.Message.Channel.Name}");
                 builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
-                builder.AddField("Content", e.Message.Content);
+                builder.AddField("Content", e.Message.Content ?? "");
                 builder.WithColor(DiscordColor.Red);
             }
 

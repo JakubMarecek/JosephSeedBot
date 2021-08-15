@@ -1,0 +1,16 @@
+# /etc/systemd/system/JosephSeedBot
+# systemctl daemon-reload
+# systemctl start JosephSeedBot.service
+# systemctl enable JosephSeedBot.service
+
+[Unit]
+Description=JosephSeedBot
+
+[Service]
+User=root
+WorkingDirectory=/home/pi/JosephSeedBot
+ExecStart=/home/pi/JosephSeedBot/JosephSeedBot
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
