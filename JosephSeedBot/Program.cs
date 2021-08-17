@@ -72,7 +72,7 @@ namespace JosephSeedBot
         static int statusCnt = 0;
         bool dailyText = true;
 
-        public const string version = "20210815-2230";
+        public const string version = "20210817-1830";
 
         private DiscordClient _client;
 
@@ -646,7 +646,7 @@ namespace JosephSeedBot
 
                 builder.AddField("User ID", user.Id.ToString(), true);
 
-                string roles = "";
+                string roles = "-";
                 foreach (DiscordRole discordRole in user.Roles)
                 {
                     roles += (roles == "" ? "" : ", ") + discordRole.Name;
