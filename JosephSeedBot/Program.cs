@@ -77,9 +77,8 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
         bool dailyText = true;
-        bool nexusMods = true;
 
-        public const string version = "20210818-2300";
+        public const string version = "20210818-2315";
 
         private DiscordClient _client;
 
@@ -384,6 +383,12 @@ namespace JosephSeedBot
             cTimer.Interval = 60000 * 10; //  tick every 10mins
             cTimer.Enabled = true;
             StatusServer_Tick(null, null);
+
+            System.Timers.Timer dTimer = new System.Timers.Timer();
+            dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
+            dTimer.Interval = 60000 * 60 * 2 + 5; //  tick every 2 hours + 5 sec
+            dTimer.Enabled = true;
+            NexusMods_Tick(null, null);
         }
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
@@ -507,25 +512,6 @@ namespace JosephSeedBot
                 }
                 if (DateTime.UtcNow.Hour != 12 && !dailyText)
                     dailyText = true;
-
-
-                if ((DateTime.UtcNow.Hour % 2 == 0) && nexusMods)
-                {
-                    var chNexusMods = await _client.GetChannelAsync(channelNexusMods);
-
-                    await GetNexusModsAsync(chNexusMods, false, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
-                    await GetNexusModsAsync(chNexusMods, true, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
-
-                    await GetNexusModsAsync(chNexusMods, false, "farcry5", "Far Cry 5", new DiscordColor(218, 142, 53));
-                    await GetNexusModsAsync(chNexusMods, true, "farcry5", "Far Cry 5", new DiscordColor(218, 142, 53));
-
-                    await GetNexusModsAsync(chNexusMods, false, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
-                    await GetNexusModsAsync(chNexusMods, true, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
-
-                    nexusMods = false;
-                }
-                if ((DateTime.UtcNow.Hour % 2 != 0) && !nexusMods)
-                    nexusMods = true;
             }
             catch (Exception ex)
             {
@@ -548,6 +534,27 @@ namespace JosephSeedBot
                         await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald, join together and prepare for The Collapse.");
                 }
             }*/
+        }
+
+        private async void NexusMods_Tick(object source, ElapsedEventArgs e)
+        {
+            try
+            {
+                var chNexusMods = await _client.GetChannelAsync(channelNexusMods);
+
+                await GetNexusModsAsync(chNexusMods, false, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
+                await GetNexusModsAsync(chNexusMods, true, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
+
+                await GetNexusModsAsync(chNexusMods, false, "farcry5", "Far Cry 5", new DiscordColor(218, 142, 53));
+                await GetNexusModsAsync(chNexusMods, true, "farcry5", "Far Cry 5", new DiscordColor(218, 142, 53));
+
+                await GetNexusModsAsync(chNexusMods, false, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
+                await GetNexusModsAsync(chNexusMods, true, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
         private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdateEventArgs e)
