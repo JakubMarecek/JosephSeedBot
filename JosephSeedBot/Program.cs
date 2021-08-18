@@ -16,6 +16,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
+using System.Net.Http;
+using Newtonsoft.Json;
 
 namespace JosephSeedBot
 {
@@ -30,6 +32,9 @@ namespace JosephSeedBot
         public const ulong cultEmote = 847021965737852938;
         public const ulong happyFatherEmote = 874946532615544842;
         public const ulong boostEmote = 854413314699034645;
+        const ulong fc4Emote = 849182631350370354;
+        const ulong fc5Emote = 849182642741051433;
+        const ulong fcndEmote = 849182651181039627;
 
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
@@ -39,6 +44,7 @@ namespace JosephSeedBot
         public const ulong channelRoles = 864459166668029962;
         const ulong channelMessagesEdits = 874748014764376064;
         const ulong channelTesting = 847036191106269184;
+        const ulong channelNexusMods = 877606221471965204;
 
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
@@ -71,8 +77,9 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
         bool dailyText = true;
+        bool nexusMods = true;
 
-        public const string version = "20210817-1830";
+        public const string version = "20210818-2300";
 
         private DiscordClient _client;
 
@@ -500,6 +507,25 @@ namespace JosephSeedBot
                 }
                 if (DateTime.UtcNow.Hour != 12 && !dailyText)
                     dailyText = true;
+
+
+                if ((DateTime.UtcNow.Hour % 2 == 0) && nexusMods)
+                {
+                    var chNexusMods = await _client.GetChannelAsync(channelNexusMods);
+
+                    await GetNexusModsAsync(chNexusMods, false, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
+                    await GetNexusModsAsync(chNexusMods, true, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
+
+                    await GetNexusModsAsync(chNexusMods, false, "farcry5", "Far Cry 5", new DiscordColor(218, 142, 53));
+                    await GetNexusModsAsync(chNexusMods, true, "farcry5", "Far Cry 5", new DiscordColor(218, 142, 53));
+
+                    await GetNexusModsAsync(chNexusMods, false, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
+                    await GetNexusModsAsync(chNexusMods, true, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
+
+                    nexusMods = false;
+                }
+                if ((DateTime.UtcNow.Hour % 2 != 0) && !nexusMods)
+                    nexusMods = true;
             }
             catch (Exception ex)
             {
@@ -614,6 +640,58 @@ namespace JosephSeedBot
             // a completed task, so that no additional work
             // is done
             return Task.CompletedTask;
+        }
+
+        private async Task GetNexusModsAsync(DiscordChannel channel, bool updated, string game, string gameName, DiscordColor color)
+        {
+            try
+            {
+                HttpClient client = new HttpClient();
+                client.DefaultRequestHeaders.Add("accept", "application/json");
+                client.DefaultRequestHeaders.Add("apikey", "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1");
+
+                DiscordEmoji gmEmote = null;
+
+                if (game == "farcry4") gmEmote = DiscordEmoji.FromGuildEmote(_client, fc4Emote);
+                if (game == "farcry5") gmEmote = DiscordEmoji.FromGuildEmote(_client, fc5Emote);
+                if (game == "farcrynewdawn") gmEmote = DiscordEmoji.FromGuildEmote(_client, fcndEmote);
+
+                string url = $"https://api.nexusmods.com/v1/games/{game}/mods/latest_added.json";
+
+                if (updated)
+                    url = $"https://api.nexusmods.com/v1/games/{game}/mods/latest_updated.json";
+
+                HttpResponseMessage modListResponse = await client.GetAsync(url);
+                string modList = await modListResponse.Content.ReadAsStringAsync();
+                //string modList = File.ReadAllText("a.json");
+
+                var modListParsed = JsonConvert.DeserializeObject<List<ModInfo>>(modList);
+
+                foreach (ModInfo modItem in modListParsed)
+                {
+                    TimeSpan diff = DateTime.Now - modItem.updated_timestamp.UnixTimeStampToDateTime();
+
+                    if (diff.Days == 0 && diff.Hours <= 1 && modItem.status == "published")
+                    {
+                        DiscordEmbedBuilder builder = new();
+                        builder.WithTitle($"{gmEmote} {modItem.name} {(updated ? "updated!" : "added!")}");
+                        builder.WithDescription(modItem.summary.Replace("<br />", Environment.NewLine) ?? "-");
+                        builder.AddField("New version", modItem.version ?? "-");
+                        builder.AddField("Author", modItem.author ?? "-");
+                        builder.AddField("Uploaded by", modItem.uploaded_by ?? "-");
+                        builder.AddField("Updated", modItem.updated_timestamp.UnixTimeStampToDateTime().ToString() ?? "-");
+                        builder.WithUrl($"https://www.nexusmods.com/{game}/mods/{modItem.mod_id}");
+                        if (modItem.picture_url != null && modItem.picture_url != "") builder.WithThumbnail(modItem.picture_url);
+                        builder.WithColor(color);
+                        builder.WithFooter($"This is mod for {gameName}");
+                        await channel.SendMessageAsync("", builder.Build());
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
 
@@ -1886,5 +1964,39 @@ namespace JosephSeedBot
             process.WaitForExit();
             return result;
         }
+    }
+
+    public static class LongExtension
+    {
+        public static DateTime UnixTimeStampToDateTime(this long unixTimeStamp)
+        {
+            // Unix timestamp is seconds past epoch
+            DateTime dateTime = new DateTime(1970, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc);
+            dateTime = dateTime.AddSeconds(unixTimeStamp).ToLocalTime();
+            return dateTime;
+        }
+    }
+
+    struct ModInfo
+    {
+        public string name { set; get; }
+
+        public string summary { set; get; }
+
+        public string version { set; get; }
+
+        public string status { set; get; }
+
+        public string picture_url { set; get; }
+
+        public string author { set; get; }
+
+        public string uploaded_by { set; get; }
+
+        public int mod_id { set; get; }
+
+        public long created_timestamp { set; get; }
+
+        public long updated_timestamp { set; get; }
     }
 }
