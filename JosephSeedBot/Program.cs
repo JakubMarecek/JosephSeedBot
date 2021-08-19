@@ -18,6 +18,7 @@ using System.Threading.Tasks;
 using System.Timers;
 using System.Net.Http;
 using Newtonsoft.Json;
+using System.Xml.Linq;
 
 namespace JosephSeedBot
 {
@@ -28,13 +29,27 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
+        const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
         public const ulong cultEmote = 847021965737852938;
         public const ulong happyFatherEmote = 874946532615544842;
         public const ulong boostEmote = 854413314699034645;
+        const ulong fc3Emote = 847021965737852938;
         const ulong fc4Emote = 849182631350370354;
         const ulong fc5Emote = 849182642741051433;
         const ulong fcndEmote = 849182651181039627;
+        const ulong HighwaymenEmote = 864442497970995202;
+        const ulong ScavengersEmote = 864434993941053452;
+        const ulong ResistanceEmote = 864450915673964554;
+        const ulong PagansRoyalArmyEmote = 864833364536066129;
+        const ulong GoldenPathEmote = 864443010619670558;
+        const ulong PiratesEmote = 864443453348642836;
+        const ulong PrivateersEmote = 864438016427556874;
+        const ulong RakyatEmote = 864436081746640906;
+        const ulong UFLLEmote = 864425597106913281;
+        const ulong APREmote = 864425544464465920;
+        const ulong KriegerCorpEmote = 864560862579654697;
+        const ulong outof10Emote = 846440950820634694;
 
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
@@ -45,6 +60,7 @@ namespace JosephSeedBot
         const ulong channelMessagesEdits = 874748014764376064;
         const ulong channelTesting = 847036191106269184;
         const ulong channelNexusMods = 877606221471965204;
+        const ulong channelStarboard = 877887634939211776;
 
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
@@ -56,8 +72,10 @@ namespace JosephSeedBot
         const ulong countdownMessageID = 856659350977118252;
         const ulong rolesMessageID = 864459260587278336;
 
+        public const ulong adminRole = 846430046335795210;
         const ulong boostRole = 847148866905964567;
         const ulong modderRole = 846438522202095716;
+        const ulong mutedRole = 846464430850310144;
 
         const ulong facHighwaymenRole = 864478080219086868;
         const ulong facScavengersRole = 864477924367269916;
@@ -77,13 +95,20 @@ namespace JosephSeedBot
 
         static int statusCnt = 0;
         bool dailyText = true;
+        const string nexusModsFile = "a_nexusmods.txt";
+        long nexusModsLastTick = 0;
+        const string starboardFile = "a_starboard.xml";
 
-        public const string version = "20210818-2315";
+        public const string version = "20210819-1030";
 
         private DiscordClient _client;
 
         private CommandsNextExtension _commands;
         private SlashCommandsExtension _slash;
+        System.Timers.Timer aTimer;
+        System.Timers.Timer bTimer;
+        System.Timers.Timer cTimer;
+        System.Timers.Timer dTimer;
 
         static void Main(string[] args)
         {
@@ -142,6 +167,9 @@ namespace JosephSeedBot
 
         private async Task MainAsync()
         {
+            if (File.Exists(m_Path + @"/" + nexusModsFile))
+                nexusModsLastTick = long.Parse(File.ReadAllLines(m_Path + @"/" + nexusModsFile)[0]);
+
             _client = new DiscordClient(new DiscordConfiguration
             {
                 MinimumLogLevel = LogLevel.Information,
@@ -196,6 +224,9 @@ namespace JosephSeedBot
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
         {
             if (e.Message == null) return;
+
+            await CheckMentions(e.Message, e.Guild);
+
             if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
             if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
             if (e.MessageBefore.Content == e.Message.Content) return;
@@ -249,6 +280,8 @@ namespace JosephSeedBot
                 await e.Channel.SendMessageAsync($"\u2620");
                 await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
             }*/
+
+            await CheckMentions(e.Message, e.Guild);
 
             int pos = e.Message.GetMentionPrefixLength(_client.CurrentUser);
             if (pos >= 0) // e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)
@@ -366,27 +399,27 @@ namespace JosephSeedBot
         private void First_Tick(object source, ElapsedEventArgs e)
         {
             //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
-            System.Timers.Timer aTimer = new System.Timers.Timer();
+            aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
             aTimer.Interval = 60000 * 30; // tick every 30mins
             aTimer.Enabled = true;
             Status_Tick(null, null);
 
-            System.Timers.Timer bTimer = new System.Timers.Timer();
+            bTimer = new System.Timers.Timer();
             bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
-            bTimer.Interval = 60000 * 60 * 12; //  tick every 12h
+            bTimer.Interval = 60000 * 60 * 12; // tick every 12h
             bTimer.Enabled = true;
             StatusCountdown_Tick(null, null);
 
-            System.Timers.Timer cTimer = new System.Timers.Timer();
+            cTimer = new System.Timers.Timer();
             cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
-            cTimer.Interval = 60000 * 10; //  tick every 10mins
+            cTimer.Interval = 60000 * 10; // tick every 10mins
             cTimer.Enabled = true;
             StatusServer_Tick(null, null);
 
-            System.Timers.Timer dTimer = new System.Timers.Timer();
+            dTimer = new System.Timers.Timer();
             dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
-            dTimer.Interval = 60000 * 60 * 2 + 5; //  tick every 2 hours + 5 sec
+            dTimer.Interval = 30000; // tick
             dTimer.Enabled = true;
             NexusMods_Tick(null, null);
         }
@@ -395,6 +428,8 @@ namespace JosephSeedBot
         {
             try
             {
+                _client.Logger.LogInformation(BotEventId, "Status timer update.");
+
                 string status = "";
 
                 if (statusCnt == 0) status = "Relaxing...";
@@ -429,6 +464,8 @@ namespace JosephSeedBot
         {
             try
             {
+                _client.Logger.LogInformation(BotEventId, "Status countdown update.");
+
                 //if (countdownMessageID == 0)
                 //    return;
 
@@ -458,6 +495,8 @@ namespace JosephSeedBot
         {
             try
             {
+                _client.Logger.LogInformation(BotEventId, "Status server update.");
+
                 var chMembers = await _client.GetChannelAsync(channelInfoMembers);
                 var chEmojis = await _client.GetChannelAsync(channelInfoEmojis);
                 var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
@@ -540,7 +579,18 @@ namespace JosephSeedBot
         {
             try
             {
+                TimeSpan hrTicks = TimeSpan.FromHours(2);
+                long nowTicks = DateTime.Now.Ticks;
+
+                if (nowTicks - nexusModsLastTick < hrTicks.Ticks)
+                    return;
+
+                _client.Logger.LogInformation(BotEventId, "NexusMods timer update.");
+
                 var chNexusMods = await _client.GetChannelAsync(channelNexusMods);
+
+                await GetNexusModsAsync(chNexusMods, false, "farcry3", "Far Cry 3", new DiscordColor(255, 0, 0));
+                await GetNexusModsAsync(chNexusMods, true, "farcry3", "Far Cry 3", new DiscordColor(255, 0, 0));
 
                 await GetNexusModsAsync(chNexusMods, false, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
                 await GetNexusModsAsync(chNexusMods, true, "farcry4", "Far Cry 4", new DiscordColor(0, 162, 255));
@@ -550,6 +600,9 @@ namespace JosephSeedBot
 
                 await GetNexusModsAsync(chNexusMods, false, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
                 await GetNexusModsAsync(chNexusMods, true, "farcrynewdawn", "Far Cry New Dawn", new DiscordColor(252, 3, 252));
+
+                File.WriteAllText(m_Path + @"/" + nexusModsFile, DateTime.Now.Ticks.ToString());
+                nexusModsLastTick = DateTime.Now.Ticks;
             }
             catch (Exception ex)
             {
@@ -588,19 +641,21 @@ namespace JosephSeedBot
                 var user = e.User as DiscordMember;
 
                 if (e.Emoji.Name == "\uD83D\uDE0F") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == nsfwRole).Single());
-                if (e.Emoji.Name == "Highwaymen") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facHighwaymenRole).Single());
-                if (e.Emoji.Name == "Scavengers") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facScavengersRole).Single());
-                if (e.Emoji.Name == "Cult") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facEdensGateRole).Single());
-                if (e.Emoji.Name == "Resistance") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facResistanceRole).Single());
-                if (e.Emoji.Name == "RoyalArmy") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPagansRoyalArmyRole).Single());
-                if (e.Emoji.Name == "GoldenPath") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facGoldenPathRole).Single());
-                if (e.Emoji.Name == "Pirates") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPiratesRole).Single());
-                if (e.Emoji.Name == "Privateers") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPrivateersRole).Single());
-                if (e.Emoji.Name == "Rakyat") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facRakyatRole).Single());
-                if (e.Emoji.Name == "UFLL") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facUFLLRole).Single());
-                if (e.Emoji.Name == "APR") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
-                if (e.Emoji.Name == "KriegerCorp") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
+                if (e.Emoji.Id == HighwaymenEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facHighwaymenRole).Single());
+                if (e.Emoji.Id == ScavengersEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facScavengersRole).Single());
+                if (e.Emoji.Id == cultEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facEdensGateRole).Single());
+                if (e.Emoji.Id == ResistanceEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facResistanceRole).Single());
+                if (e.Emoji.Id == PagansRoyalArmyEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPagansRoyalArmyRole).Single());
+                if (e.Emoji.Id == GoldenPathEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facGoldenPathRole).Single());
+                if (e.Emoji.Id == PiratesEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPiratesRole).Single());
+                if (e.Emoji.Id == PrivateersEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPrivateersRole).Single());
+                if (e.Emoji.Id == RakyatEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facRakyatRole).Single());
+                if (e.Emoji.Id == UFLLEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facUFLLRole).Single());
+                if (e.Emoji.Id == APREmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
+                if (e.Emoji.Id == KriegerCorpEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
             }
+
+            await Starboard(e.Message);
         }
 
         private async Task Client_MessageReactionRemoved(DiscordClient s, MessageReactionRemoveEventArgs e)
@@ -610,18 +665,18 @@ namespace JosephSeedBot
                 var user = e.User as DiscordMember;
 
                 if (e.Emoji.Name == "\uD83D\uDE0F") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == nsfwRole).Single());
-                if (e.Emoji.Name == "Highwaymen") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facHighwaymenRole).Single());
-                if (e.Emoji.Name == "Scavengers") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facScavengersRole).Single());
-                if (e.Emoji.Name == "Cult") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facEdensGateRole).Single());
-                if (e.Emoji.Name == "Resistance") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facResistanceRole).Single());
-                if (e.Emoji.Name == "RoyalArmy") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPagansRoyalArmyRole).Single());
-                if (e.Emoji.Name == "GoldenPath") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facGoldenPathRole).Single());
-                if (e.Emoji.Name == "Pirates") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPiratesRole).Single());
-                if (e.Emoji.Name == "Privateers") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPrivateersRole).Single());
-                if (e.Emoji.Name == "Rakyat") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facRakyatRole).Single());
-                if (e.Emoji.Name == "UFLL") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facUFLLRole).Single());
-                if (e.Emoji.Name == "APR") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
-                if (e.Emoji.Name == "KriegerCorp") await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
+                if (e.Emoji.Id == HighwaymenEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facHighwaymenRole).Single());
+                if (e.Emoji.Id == ScavengersEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facScavengersRole).Single());
+                if (e.Emoji.Id == cultEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facEdensGateRole).Single());
+                if (e.Emoji.Id == ResistanceEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facResistanceRole).Single());
+                if (e.Emoji.Id == PagansRoyalArmyEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPagansRoyalArmyRole).Single());
+                if (e.Emoji.Id == GoldenPathEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facGoldenPathRole).Single());
+                if (e.Emoji.Id == PiratesEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPiratesRole).Single());
+                if (e.Emoji.Id == PrivateersEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facPrivateersRole).Single());
+                if (e.Emoji.Id == RakyatEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facRakyatRole).Single());
+                if (e.Emoji.Id == UFLLEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facUFLLRole).Single());
+                if (e.Emoji.Id == APREmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
+                if (e.Emoji.Id == KriegerCorpEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
             }
         }
 
@@ -655,10 +710,11 @@ namespace JosephSeedBot
             {
                 HttpClient client = new HttpClient();
                 client.DefaultRequestHeaders.Add("accept", "application/json");
-                client.DefaultRequestHeaders.Add("apikey", "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1");
+                client.DefaultRequestHeaders.Add("apikey", nexusModsApiKey);
 
                 DiscordEmoji gmEmote = null;
 
+                if (game == "farcry3") gmEmote = DiscordEmoji.FromGuildEmote(_client, fc3Emote);
                 if (game == "farcry4") gmEmote = DiscordEmoji.FromGuildEmote(_client, fc4Emote);
                 if (game == "farcry5") gmEmote = DiscordEmoji.FromGuildEmote(_client, fc5Emote);
                 if (game == "farcrynewdawn") gmEmote = DiscordEmoji.FromGuildEmote(_client, fcndEmote);
@@ -681,16 +737,19 @@ namespace JosephSeedBot
                     if (diff.Days == 0 && diff.Hours <= 1 && modItem.status == "published")
                     {
                         DiscordEmbedBuilder builder = new();
-                        builder.WithTitle($"{gmEmote} {modItem.name} {(updated ? "updated!" : "added!")}");
-                        builder.WithDescription(modItem.summary.Replace("<br />", Environment.NewLine) ?? "-");
-                        builder.AddField("New version", modItem.version ?? "-");
-                        builder.AddField("Author", modItem.author ?? "-");
-                        builder.AddField("Uploaded by", modItem.uploaded_by ?? "-");
-                        builder.AddField("Updated", modItem.updated_timestamp.UnixTimeStampToDateTime().ToString() ?? "-");
+                        builder.WithTitle($"{modItem.name} {(updated ? "updated!" : "added!")}");
+                        if (modItem.summary != null && modItem.summary != "") builder.WithDescription(modItem.summary.Replace("<br />", Environment.NewLine) ?? "-");
                         builder.WithUrl($"https://www.nexusmods.com/{game}/mods/{modItem.mod_id}");
+                        builder.WithAuthor(gameName, "", gmEmote.Url);
+                        if (modItem.picture_url != null && modItem.picture_url != "") builder.WithImageUrl(modItem.picture_url);
+                        builder.AddField("New version", modItem.version ?? "-", true);
+                        builder.AddField("Author", modItem.author ?? "-", true);
+                        builder.AddField("Uploaded by", modItem.uploaded_by ?? "-", true);
+                        builder.AddField("Added", modItem.created_timestamp.UnixTimeStampToDateTime().ToString(), true);
+                        builder.AddField("Updated", modItem.updated_timestamp.UnixTimeStampToDateTime().ToString(), true);
                         if (modItem.picture_url != null && modItem.picture_url != "") builder.WithThumbnail(modItem.picture_url);
                         builder.WithColor(color);
-                        builder.WithFooter($"This is mod for {gameName}");
+                        builder.WithFooter($"This mod is for {gameName}");
                         await channel.SendMessageAsync("", builder.Build());
                     }
                 }
@@ -700,6 +759,70 @@ namespace JosephSeedBot
                 Console.WriteLine(ex.ToString());
             }
         }
+
+        private async Task Starboard(DiscordMessage message)
+        {
+            try
+            {
+                int reacts = message.Reactions.Where(r => r.Emoji.Id == outof10Emote).Count();
+                if (reacts >= 1)
+                {
+                    XDocument doc = XDocument.Load(m_Path + @"/" + starboardFile);
+                    XElement xmlMessage = doc.Element("Starboard").Elements("Message").Where(m => m.Attribute("ID").Value == message.Id.ToString()).SingleOrDefault();
+                    if (xmlMessage == null)
+                    {
+                        string attsNames = "";
+                        string firstAttUrl = "";
+                        IReadOnlyList<DiscordAttachment> atts = message.Attachments;
+                        foreach (var att in atts)
+                        {
+                            attsNames = (attsNames != "" ? Environment.NewLine : "") + att.FileName;
+                            if (firstAttUrl == "") firstAttUrl = att.Url;
+                        }
+
+                        DiscordEmbedBuilder builder = new();
+                        builder.WithAuthor($"{message.Author.Username}#{message.Author.Discriminator}", "", message.Author.AvatarUrl);
+                        builder.WithDescription(message.Content ?? "-");
+                        builder.AddField("Original", Formatter.MaskedUrl("Jump to Message", message.JumpLink));
+                        if (attsNames != "") builder.AddField("Attachments", attsNames);
+                        if (firstAttUrl != "") builder.WithImageUrl(firstAttUrl);
+                        builder.WithColor(DiscordColor.Gold);
+
+                        var channel = await _client.GetChannelAsync(channelStarboard);
+                        await channel.SendMessageAsync("", builder.Build());
+
+                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString())));
+                        doc.Save(m_Path + @"/" + starboardFile);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
+
+        private async Task CheckMentions(DiscordMessage message, DiscordGuild guild)
+        {
+            try
+            {
+                int mentionedUsers = message.MentionedUsers.Count;
+                int mentionedRoles = message.MentionedRoles.Count;
+
+                if (mentionedRoles > 5 || mentionedUsers > 5)
+                {
+                    var author = message.Author as DiscordMember;
+                    await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+
+                    await message.RespondAsync("Spamming is not allowed here. You got muted, wait for review from admin.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
+
 
 
         public static DiscordEmbed UserJoinedMsg(BaseDiscordClient client, DiscordMember user, bool welcome)
@@ -777,6 +900,7 @@ namespace JosephSeedBot
             builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
             builder.AddField("User's avatar", $"Syntax: {Formatter.InlineCode("!avatar <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!avatar ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs")}", false);
+            builder.AddField("Server info", $"Syntax: {Formatter.InlineCode("!serverinfo")}", false);
             builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -859,6 +983,55 @@ namespace JosephSeedBot
 
                 await channel.SendMessageAsync(dmb);
             }
+        }
+
+        public static async Task ServerInfo(BaseDiscordClient client, DiscordChannel channel, DiscordGuild guild)
+        {
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
+
+            string boostTierCnt = "";
+            if (guild.PremiumTier == PremiumTier.None) boostTierCnt = "0";
+            if (guild.PremiumTier == PremiumTier.Tier_1) boostTierCnt = "1";
+            if (guild.PremiumTier == PremiumTier.Tier_2) boostTierCnt = "2";
+            if (guild.PremiumTier == PremiumTier.Tier_3) boostTierCnt = "3";
+
+            string verLevel = "";
+            if (guild.VerificationLevel == VerificationLevel.None) verLevel = "None - Anyone can join and chat right away.";
+            if (guild.VerificationLevel == VerificationLevel.Low) verLevel = "Low - Users are required to have a verified email attached to their account in order to be able to chat.";
+            if (guild.VerificationLevel == VerificationLevel.Medium) verLevel = "Medium - Users are required to have a verified email attached to their account, and account age need to be at least 5 minutes in order to be able to chat.";
+            if (guild.VerificationLevel == VerificationLevel.High) verLevel = "High - Users are required to have a verified email attached to their account, account age need to be at least 5 minutes, and they need to be in the server for at least 10 minutes in order to be able to chat.";
+            if (guild.VerificationLevel == VerificationLevel.Highest) verLevel = "Highest - Users are required to have a verified phone number attached to their account.";
+
+            var dateSpan = DateTimeSpan.CompareDates(guild.CreationTimestamp.DateTime, DateTime.Now);
+            string time = dateSpan.ToFormattedString();
+
+            var members = await guild.GetAllMembersAsync();
+
+            int boosters = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count();
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} {guild.Name}");
+            builder.AddField("Description", guild.Description, false);
+            builder.AddField("Verification Level", verLevel, false);
+            builder.AddField("Members", guild.MemberCount.ToString(), true);
+            builder.AddField("Created on", guild.CreationTimestamp.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+            builder.AddField("Server age", time, true);
+            builder.AddField("Roles", guild.Roles.Count.ToString(), true);
+            builder.AddField("Emojis", guild.Emojis.Count.ToString(), true);
+            builder.AddField("Stickers", guild.Stickers.Count.ToString(), true);
+            builder.AddField("Channels", guild.Channels.Count.ToString(), true);
+            builder.AddField("Boosters count", boosters.ToString(), true);
+            builder.AddField("Premium tier", $"{boostTierCnt} ({guild.PremiumSubscriptionCount} boosts)", true);
+            builder.AddField("Rules", guild.RulesChannel.Mention, true);
+            builder.WithFooter($"Guild ID: {guild.Id}");
+            builder.WithThumbnail(guild.IconUrl);
+            builder.WithImageUrl($"attachment://{Path.GetFileName("a_server.jpg")}");
+            builder.WithColor(DiscordColor.Green);
+
+            DiscordMessageBuilder dmb = new();
+            dmb.WithFile("a_server.jpg", File.Open(m_Path + @"/a_server.jpg", FileMode.Open));
+            dmb.AddEmbed(builder.Build());
+            await channel.SendMessageAsync(dmb);
         }
     }
 
@@ -1039,7 +1212,7 @@ namespace JosephSeedBot
         {
             if (ctx.Member is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     return false;
                 }
@@ -1145,7 +1318,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
@@ -1163,7 +1336,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
@@ -1186,7 +1359,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
@@ -1207,7 +1380,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
@@ -1228,7 +1401,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
@@ -1245,7 +1418,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
@@ -1264,6 +1437,16 @@ namespace JosephSeedBot
 
 
 
+
+
+        [Command("ping")]
+        public async Task PingAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Pong!");
+        }
 
         [Command("pirate")]
         [Description("Show pirate stuff.")]
@@ -1284,6 +1467,15 @@ namespace JosephSeedBot
             var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+        }
+
+        [Command("serverinfo")]
+        [Description("Show info about the server.")]
+        public async Task ServerInfoAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program.ServerInfo(ctx.Client, ctx.Channel, ctx.Guild);
         }
 
         [Command("system")]
