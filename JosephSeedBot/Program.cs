@@ -99,7 +99,7 @@ namespace JosephSeedBot
         long nexusModsLastTick = 0;
         const string starboardFile = "a_starboard.xml";
 
-        public const string version = "20210819-1030";
+        public const string version = "20210820-0015";
 
         private DiscordClient _client;
 
@@ -654,8 +654,8 @@ namespace JosephSeedBot
                 if (e.Emoji.Id == APREmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
                 if (e.Emoji.Id == KriegerCorpEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
             }
-
-            await Starboard(e.Message);
+            
+            await Starboard(e.Channel, e.Message.Id);
         }
 
         private async Task Client_MessageReactionRemoved(DiscordClient s, MessageReactionRemoveEventArgs e)
@@ -678,6 +678,8 @@ namespace JosephSeedBot
                 if (e.Emoji.Id == APREmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
                 if (e.Emoji.Id == KriegerCorpEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
             }
+
+            await Starboard(e.Channel, e.Message.Id);
         }
 
         private Task Client_GuildAvailable(DiscordClient sender, GuildCreateEventArgs e)
@@ -760,39 +762,64 @@ namespace JosephSeedBot
             }
         }
 
-        private async Task Starboard(DiscordMessage message)
+        private async Task Starboard(DiscordChannel channelMessage, ulong messageID)
         {
             try
             {
-                int reacts = message.Reactions.Where(r => r.Emoji.Id == outof10Emote).Count();
-                if (reacts >= 1)
+                DiscordMessage message = await channelMessage.GetMessageAsync(messageID);
+                DiscordEmoji em = DiscordEmoji.FromGuildEmote(_client, outof10Emote);
+
+                if (message.Author.Id == _client.CurrentUser.Id || message.Author.IsBot) return;
+
+                var reacts = await message.GetReactionsAsync(em);
+                if (reacts.Count >= 5)
                 {
+                    var channel = await _client.GetChannelAsync(channelStarboard);
+
+                    string attsNames = "";
+                    string firstAttUrl = "";
+                    IReadOnlyList<DiscordAttachment> atts = message.Attachments;
+                    foreach (var att in atts)
+                    {
+                        attsNames = (attsNames != "" ? Environment.NewLine : "") + att.FileName;
+                        if (firstAttUrl == "") firstAttUrl = att.Url;
+                    }
+
+                    DiscordEmbedBuilder builder = new();
+                    builder.WithAuthor($"{message.Author.Username}#{message.Author.Discriminator}", "", message.Author.AvatarUrl);
+                    builder.WithDescription(message.Content ?? "-");
+                    builder.AddField("Original", Formatter.MaskedUrl("Jump to Message", message.JumpLink));
+                    if (attsNames != "") builder.AddField("Attachments", attsNames);
+                    if (firstAttUrl != "") builder.WithImageUrl(firstAttUrl);
+                    builder.WithColor(DiscordColor.Gold);
+                    builder.WithFooter("ID: " + message.Id.ToString());
+
+                    DiscordMessageBuilder dmb = new();
+                    dmb.AddEmbed(builder.Build());
+                    dmb.Content = $"The message got {Formatter.Bold(reacts.Count + "x")} {em} | Posted in {channelMessage.Mention}";
+
                     XDocument doc = XDocument.Load(m_Path + @"/" + starboardFile);
                     XElement xmlMessage = doc.Element("Starboard").Elements("Message").Where(m => m.Attribute("ID").Value == message.Id.ToString()).SingleOrDefault();
                     if (xmlMessage == null)
                     {
-                        string attsNames = "";
-                        string firstAttUrl = "";
-                        IReadOnlyList<DiscordAttachment> atts = message.Attachments;
-                        foreach (var att in atts)
-                        {
-                            attsNames = (attsNames != "" ? Environment.NewLine : "") + att.FileName;
-                            if (firstAttUrl == "") firstAttUrl = att.Url;
-                        }
+                        DiscordMessage starboardMessage = await channel.SendMessageAsync(dmb);
 
-                        DiscordEmbedBuilder builder = new();
-                        builder.WithAuthor($"{message.Author.Username}#{message.Author.Discriminator}", "", message.Author.AvatarUrl);
-                        builder.WithDescription(message.Content ?? "-");
-                        builder.AddField("Original", Formatter.MaskedUrl("Jump to Message", message.JumpLink));
-                        if (attsNames != "") builder.AddField("Attachments", attsNames);
-                        if (firstAttUrl != "") builder.WithImageUrl(firstAttUrl);
-                        builder.WithColor(DiscordColor.Gold);
-
-                        var channel = await _client.GetChannelAsync(channelStarboard);
-                        await channel.SendMessageAsync("", builder.Build());
-
-                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString())));
+                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString()), new XAttribute("StarboardID", starboardMessage.Id.ToString()), new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")));
                         doc.Save(m_Path + @"/" + starboardFile);
+                    }
+                    else
+                    {
+                        try
+                        {
+                            ulong origMessID = ulong.Parse(xmlMessage.Attribute("StarboardID").Value);
+                            var origMess = await channel.GetMessageAsync(origMessID);
+                            await origMess.ModifyAsync(dmb);
+                        }
+                        catch (Exception)
+                        {
+                            xmlMessage.Remove();
+                            doc.Save(m_Path + @"/" + starboardFile);
+                        }
                     }
                 }
             }
