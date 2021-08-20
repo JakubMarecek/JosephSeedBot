@@ -99,7 +99,7 @@ namespace JosephSeedBot
         long nexusModsLastTick = 0;
         const string starboardFile = "a_starboard.xml";
 
-        public const string version = "20210820-1245";
+        public const string version = "20210820-2200";
 
         private DiscordClient _client;
 
@@ -223,49 +223,59 @@ namespace JosephSeedBot
 
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
         {
-            if (e.Message == null) return;
+            _ = Task.Run(async () =>
+            {
+                if (e.Message == null) return;
 
-            await CheckMentions(e.Message, e.Guild);
+                await CheckMentions(e.Message, e.Guild);
 
-            if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
-            if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
-            if (e.MessageBefore.Content == e.Message.Content) return;
+                if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
+                if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+                if (e.MessageBefore.Content == e.Message.Content) return;
 
-            DiscordEmbedBuilder builder = new();
+                DiscordEmbedBuilder builder = new();
 
-            builder.WithTitle($"Message {e.Message.Id} updated in channel {e.Message.Channel.Name}");
-            builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
-            builder.AddField("Old content", e.MessageBefore.Content);
-            builder.AddField("New content", e.Message.Content);
-            builder.WithColor(DiscordColor.Yellow);
+                builder.WithTitle($"Message {e.Message.Id} updated in channel {e.Message.Channel.Name}");
+                builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                builder.AddField("Old content", e.MessageBefore.Content);
+                builder.AddField("New content", e.Message.Content);
+                builder.WithColor(DiscordColor.Yellow);
 
-            var channel = await _client.GetChannelAsync(channelMessagesEdits);
-            await channel.SendMessageAsync("", builder.Build());
+                var channel = await _client.GetChannelAsync(channelMessagesEdits);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
         }
 
         private async Task Client_MessageDeleted(DiscordClient sender, MessageDeleteEventArgs e)
         {
-            if (e.Message == null) return;
-            if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
-
-            DiscordEmbedBuilder builder = new();
-
-            if (e.Message.Author == null)
+            _ = Task.Run(async () =>
             {
-                builder.WithTitle($"Message {e.Message.Id} was deleted");
-            }
-            else
-            {
-                if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+                if (e.Message == null) return;
+                if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
 
-                builder.WithTitle($"Message {e.Message.Id} was deleted from {e.Message.Channel.Name}");
-                builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
-                builder.AddField("Content", e.Message.Content ?? "");
-                builder.WithColor(DiscordColor.Red);
-            }
+                DiscordEmbedBuilder builder = new();
 
-            var channel = await _client.GetChannelAsync(channelMessagesEdits);
-            await channel.SendMessageAsync("", builder.Build());
+                if (e.Message.Author == null)
+                {
+                    builder.WithTitle($"Message {e.Message.Id} was deleted");
+                }
+                else
+                {
+                    if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+
+                    builder.WithTitle($"Message {e.Message.Id} was deleted from {e.Message.Channel.Name}");
+                    builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                    builder.AddField("Content", e.Message.Content ?? "-");
+                    builder.WithColor(DiscordColor.Red);
+                }
+
+                var channel = await _client.GetChannelAsync(channelMessagesEdits);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
         }
 
         private async Task Client_MessageCreated(DiscordClient sender, MessageCreateEventArgs e)
