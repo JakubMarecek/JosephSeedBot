@@ -97,9 +97,9 @@ namespace JosephSeedBot
         bool dailyText = true;
         const string nexusModsFile = "a_nexusmods.txt";
         long nexusModsLastTick = 0;
-        const string starboardFile = "a_starboard.xml";
+        public const string starboardFile = "a_starboard.xml";
 
-        public const string version = "20210820-2200";
+        public const string version = "20210821-1200";
 
         private DiscordClient _client;
 
@@ -822,7 +822,7 @@ namespace JosephSeedBot
                         ) continue;
 
                     var usersReacted = await message.GetReactionsAsync(reaction.Emoji);
-                    if (usersReacted.Count >= 5 && reacts < usersReacted.Count)
+                    if (usersReacted.Count >= 6 && reacts < usersReacted.Count)
                     {
                         em = reaction.Emoji;
                         reacts = usersReacted.Count;
@@ -861,7 +861,7 @@ namespace JosephSeedBot
                     {
                         DiscordMessage starboardMessage = await channel.SendMessageAsync(dmb);
 
-                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString()), new XAttribute("StarboardID", starboardMessage.Id.ToString()), new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")));
+                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString()), new XAttribute("StarboardID", starboardMessage.Id.ToString()), new XAttribute("AuthorID", message.Author.Id), new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")));
                         doc.Save(m_Path + @"/" + starboardFile);
                     }
                     else
@@ -1120,6 +1120,58 @@ namespace JosephSeedBot
             dmb.AddEmbed(builder.Build());
             await channel.SendMessageAsync(dmb);
         }
+
+        public static async Task<DiscordEmbed> ShowStarboardAsync(DiscordGuild guild, DiscordUser user)
+        {
+            XDocument doc = XDocument.Load(m_Path + @"/" + starboardFile);
+            IEnumerable<XElement> xmlMessages = doc.Element("Starboard").Elements("Message");
+            DiscordEmbedBuilder builder = new();
+
+            if (user == null)
+            {
+                Dictionary<string, int> authors = new();
+
+                foreach (XElement xmlMess in xmlMessages)
+                {
+                    string id = xmlMess.Attribute("AuthorID").Value;
+                    if (authors.ContainsKey(id))
+                        authors[id]++;
+                    else
+                        authors.Add(id, 1);
+                }
+
+                var sortedDict = from entry in authors orderby entry.Value descending select entry;
+
+                int num = authors.Count;
+                if (authors.Count > 10)
+                    num = 10;
+
+                builder.WithTitle($"Leaderboard");
+                builder.WithThumbnail("https://i.ibb.co/CQvbvDq/trophy-1f3c6.png");
+                builder.WithColor(DiscordColor.Gold);
+
+                string desc = "";
+                for (int i = 0; i < num; i++)
+                {
+                    DiscordMember member = await guild.GetMemberAsync(ulong.Parse(sortedDict.ElementAt(i).Key));
+                    desc += $"#{i + 1} {Formatter.Bold(Formatter.Underline($"{member.Username}#{member.Discriminator}"))}{Environment.NewLine}User has {Formatter.Bold(sortedDict.ElementAt(i).Value.ToString())} starboarded posts!{Environment.NewLine}{Environment.NewLine}";
+                }
+
+                builder.WithDescription(desc);
+            }
+            else
+            {
+                IEnumerable<XElement> memberElms = xmlMessages.Where(e => e.Attribute("AuthorID").Value == user.Id.ToString());
+                int cnt = memberElms.Count();
+
+                builder.WithTitle($"{user.Username}#{user.Discriminator}");
+                builder.WithThumbnail(user.AvatarUrl);
+                builder.WithColor(DiscordColor.Gold);
+                builder.WithDescription($"User has {Formatter.Bold(cnt.ToString())} starboarded posts!");
+            }
+
+            return builder.Build();
+        }
     }
 
     public class SlashCommands : ApplicationCommandModule
@@ -1184,6 +1236,16 @@ namespace JosephSeedBot
 
             user ??= ctx.Member;
             DiscordEmbed em = Program.UserAvatar(ctx.Client, user as DiscordMember);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
+        }
+
+        [SlashCommand("starboard", "Show leaderboard for starboard. Optional param user show stats for only set user.")]
+        public async Task StarboardCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            DiscordEmbed em = await Program.ShowStarboardAsync(ctx.Guild, user);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
@@ -1275,6 +1337,16 @@ namespace JosephSeedBot
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
             DiscordEmbed em = Program.UserAvatar(ctx.Client, ctx.TargetMember);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
+        }
+
+        [ContextMenu(ApplicationCommandType.UserContextMenu, "Starboard stats")]
+        public async Task StarboardMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            DiscordEmbed em = await Program.ShowStarboardAsync(ctx.Guild, ctx.TargetMember);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
@@ -1554,6 +1626,21 @@ namespace JosephSeedBot
             var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+        }
+
+        [Command("starboard")]
+        public async Task StarboardAsync(CommandContext ctx, DiscordMember user = null)
+        {
+            await ctx.TriggerTypingAsync();
+
+            _ = Task.Run(async () =>
+            {
+                DiscordEmbed embed = await Program.ShowStarboardAsync(ctx.Guild, user);
+
+                await ctx.Channel.SendMessageAsync("", embed);
+            });
+
+            await Task.CompletedTask;
         }
 
         [Command("serverinfo")]
@@ -2052,7 +2139,9 @@ namespace JosephSeedBot
         }
     }
 
-    //=================================================================================================
+    //==================================================================================================================================
+    //==================================================================================================================================
+    //==================================================================================================================================
 
     public static class StringExtensions
     {
