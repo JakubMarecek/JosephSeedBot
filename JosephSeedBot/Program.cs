@@ -25,9 +25,9 @@ namespace JosephSeedBot
     class Program
     {
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
-
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
+        public const string version = "20210821-1415";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -53,7 +53,6 @@ namespace JosephSeedBot
 
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
-        const ulong channelInfo = 849161039349284905;
         const ulong channelChat = 846424999522467910;
         public const ulong channelRules = 846424999522467912;
         public const ulong channelRoles = 864459166668029962;
@@ -69,7 +68,6 @@ namespace JosephSeedBot
         const ulong channelInfoBoostTier = 866572932104847360;
         const ulong channelInfoStickers = 870806743674945556;
 
-        const ulong countdownMessageID = 856659350977118252;
         const ulong rolesMessageID = 864459260587278336;
 
         public const ulong adminRole = 846430046335795210;
@@ -98,17 +96,17 @@ namespace JosephSeedBot
         const string nexusModsFile = "a_nexusmods.txt";
         long nexusModsLastTick = 0;
         public const string starboardFile = "a_starboard.xml";
-
-        public const string version = "20210821-1200";
+        int starboardEmoteLimit = 5;
+        int mentionsCountBlock = 5;
 
         private DiscordClient _client;
-
         private CommandsNextExtension _commands;
         private SlashCommandsExtension _slash;
         System.Timers.Timer aTimer;
         System.Timers.Timer bTimer;
         System.Timers.Timer cTimer;
         System.Timers.Timer dTimer;
+        System.Timers.Timer eTimer;
 
         static void Main(string[] args)
         {
@@ -418,6 +416,12 @@ namespace JosephSeedBot
 
         private void First_Tick(object source, ElapsedEventArgs e)
         {
+            eTimer = new System.Timers.Timer();
+            eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
+            eTimer.Interval = 60000 * 10; // tick every 10mins
+            eTimer.Enabled = true;
+            Settings_Tick(null, null);
+
             //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
             aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
@@ -427,7 +431,7 @@ namespace JosephSeedBot
 
             bTimer = new System.Timers.Timer();
             bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
-            bTimer.Interval = 60000 * 60 * 12; // tick every 12h
+            bTimer.Interval = 60000 * 60 * 6; // tick every 6h
             bTimer.Enabled = true;
             StatusCountdown_Tick(null, null);
 
@@ -439,7 +443,7 @@ namespace JosephSeedBot
 
             dTimer = new System.Timers.Timer();
             dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
-            dTimer.Interval = 30000; // tick
+            dTimer.Interval = 30000; // tick every 30sec
             dTimer.Enabled = true;
             NexusMods_Tick(null, null);
         }
@@ -489,21 +493,38 @@ namespace JosephSeedBot
                 //if (countdownMessageID == 0)
                 //    return;
 
-                var channel = await _client.GetChannelAsync(channelInfo);
+                XDocument doc = XDocument.Load(m_Path + @"/a_countdowns.xml");
+                IEnumerable<XElement> countdowns = doc.Element("Countdowns").Elements("Countdown");
 
-                var msg = await channel.GetMessageAsync(countdownMessageID);
+                foreach (XElement countdown in countdowns)
+                {
+                    var channel = await _client.GetChannelAsync(ulong.Parse(countdown.Attribute("ChannelID").Value));
 
-                DateTime dt = new(2021, 10, 7);
-                int daysSt = (dt - DateTime.UtcNow).Days;
+                    var msg = await channel.GetMessageAsync(ulong.Parse(countdown.Attribute("MessageID").Value));
 
-                var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
+                    DateTime dt = DateTime.Parse(countdown.Attribute("Date").Value);
+                    int daysSt = (dt - DateTime.UtcNow).Days;
 
-                string time = dateSpan.ToFormattedString(false);
+                    DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
 
-                string onlyDay = daysSt == 1 ? " day" : " days";
+                    if (daysSt < 0)
+                    {
+                        await msg.ModifyAsync($"{cultEmoteI} {countdown.Attribute("EndMessage").Value}");
+                    }
+                    else
+                    {
+                        var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
 
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
-                await msg.ModifyAsync($"{cultEmoteI} You will meet Antón Castillo on {Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")))}, that's {Formatter.Bold(time)}or {Formatter.Bold(daysSt.ToString() + onlyDay)}.");
+                        string time = dateSpan.ToFormattedString(false);
+
+                        string onlyDay = daysSt == 1 ? " day" : " days";
+
+                        string message = countdown.Attribute("Message").Value;
+                        message = string.Format(message, Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en"))), Formatter.Bold(time), Formatter.Bold(daysSt.ToString() + onlyDay));
+
+                        await msg.ModifyAsync($"{cultEmoteI} {message}");
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -599,7 +620,7 @@ namespace JosephSeedBot
         {
             try
             {
-                TimeSpan hrTicks = TimeSpan.FromHours(2);
+                TimeSpan hrTicks = TimeSpan.FromHours(1);
                 long nowTicks = DateTime.Now.Ticks;
 
                 if (nowTicks - nexusModsLastTick < hrTicks.Ticks)
@@ -608,6 +629,9 @@ namespace JosephSeedBot
                 _client.Logger.LogInformation(BotEventId, "NexusMods timer update.");
 
                 var chNexusMods = await _client.GetChannelAsync(channelNexusMods);
+
+                await GetNexusModsAsync(chNexusMods, false, "farcry2", "Far Cry 2", new DiscordColor(218, 142, 53));
+                await GetNexusModsAsync(chNexusMods, true, "farcry2", "Far Cry 2", new DiscordColor(218, 142, 53));
 
                 await GetNexusModsAsync(chNexusMods, false, "farcry3", "Far Cry 3", new DiscordColor(255, 0, 0));
                 await GetNexusModsAsync(chNexusMods, true, "farcry3", "Far Cry 3", new DiscordColor(255, 0, 0));
@@ -623,6 +647,23 @@ namespace JosephSeedBot
 
                 File.WriteAllText(m_Path + @"/" + nexusModsFile, DateTime.Now.Ticks.ToString());
                 nexusModsLastTick = DateTime.Now.Ticks;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
+
+        private void Settings_Tick(object source, ElapsedEventArgs e)
+        {
+            try
+            {
+                _client.Logger.LogInformation(BotEventId, "Settings timer update.");
+
+                XDocument doc = XDocument.Load(m_Path + @"/a_settings.xml");
+                XElement root = doc.Element("Settings");
+                starboardEmoteLimit = int.Parse(root.Element("StarboardEmoteLimit").Value);
+                mentionsCountBlock = int.Parse(root.Element("MentionsCountBlock").Value);
             }
             catch (Exception ex)
             {
@@ -772,7 +813,7 @@ namespace JosephSeedBot
                 {
                     TimeSpan diff = DateTime.Now - modItem.updated_timestamp.UnixTimeStampToDateTime();
 
-                    if (diff.Days == 0 && diff.Hours <= 1 && modItem.status == "published")
+                    if (diff.Days == 0 && diff.Hours <= 0 && modItem.status == "published")
                     {
                         DiscordEmbedBuilder builder = new();
                         builder.WithTitle($"{modItem.name} {(updated ? "updated!" : "added!")}");
@@ -822,7 +863,7 @@ namespace JosephSeedBot
                         ) continue;
 
                     var usersReacted = await message.GetReactionsAsync(reaction.Emoji);
-                    if (usersReacted.Count >= 6 && reacts < usersReacted.Count)
+                    if (usersReacted.Count >= starboardEmoteLimit && reacts < usersReacted.Count)
                     {
                         em = reaction.Emoji;
                         reacts = usersReacted.Count;
@@ -838,7 +879,7 @@ namespace JosephSeedBot
                     IReadOnlyList<DiscordAttachment> atts = message.Attachments;
                     foreach (var att in atts)
                     {
-                        attsNames = (attsNames != "" ? Environment.NewLine : "") + att.FileName;
+                        attsNames += (attsNames != "" ? Environment.NewLine : "") + att.FileName;
                         if (firstAttUrl == "") firstAttUrl = att.Url;
                     }
 
@@ -893,7 +934,7 @@ namespace JosephSeedBot
                 int mentionedUsers = message.MentionedUsers.Count;
                 int mentionedRoles = message.MentionedRoles.Count;
 
-                if (mentionedRoles > 5 || mentionedUsers > 5)
+                if (mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock)
                 {
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
