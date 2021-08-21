@@ -60,6 +60,7 @@ namespace JosephSeedBot
         const ulong channelTesting = 847036191106269184;
         const ulong channelNexusMods = 877606221471965204;
         const ulong channelStarboard = 877887634939211776;
+        const ulong channelAnnouncements = 846496347112472576;
 
         const ulong channelInfoMembers = 857144433019453440;
         const ulong channelInfoEmojis = 857144756285866054;
@@ -846,6 +847,7 @@ namespace JosephSeedBot
                 DiscordMessage message = await channelMessage.GetMessageAsync(messageID);
 
                 if (channelMessage.Id == channelRoles) return;
+                if (channelMessage.Id == channelAnnouncements) return;
                 if (message.Author.Id == _client.CurrentUser.Id || message.Author.IsBot) return;
 
                 DiscordEmoji em = null;
