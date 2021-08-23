@@ -27,7 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        public const string version = "20210821-1415";
+        public const string version = "20210823-1000";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -99,6 +99,7 @@ namespace JosephSeedBot
         public const string starboardFile = "a_starboard.xml";
         int starboardEmoteLimit = 5;
         int mentionsCountBlock = 5;
+        List<WarnMessage> warnMessages = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -227,6 +228,7 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
 
                 await CheckMentions(e.Message, e.Guild);
+                await MessageWarn(e.Message);
 
                 if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
                 if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
@@ -290,7 +292,11 @@ namespace JosephSeedBot
                 await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
             }*/
 
-            await CheckMentions(e.Message, e.Guild);
+            _ = Task.Run(async () =>
+            {
+                await CheckMentions(e.Message, e.Guild);
+                await MessageWarn(e.Message);
+            });
 
             int pos = e.Message.GetMentionPrefixLength(_client.CurrentUser);
             if (pos >= 0) // e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)
@@ -406,11 +412,11 @@ namespace JosephSeedBot
         {
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
-            System.Timers.Timer aTimer = new System.Timers.Timer();
+            /*System.Timers.Timer aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(First_Tick);
             aTimer.Interval = 10000;
             aTimer.Enabled = true;
-            aTimer.AutoReset = false;
+            aTimer.AutoReset = false;*/
 
             await Task.CompletedTask;
         }
@@ -665,6 +671,18 @@ namespace JosephSeedBot
                 XElement root = doc.Element("Settings");
                 starboardEmoteLimit = int.Parse(root.Element("StarboardEmoteLimit").Value);
                 mentionsCountBlock = int.Parse(root.Element("MentionsCountBlock").Value);
+
+                XDocument doc2 = XDocument.Load(m_Path + @"/a_warnmessages.xml");
+                IEnumerable<XElement> root2 = doc.Element("WarnMessages").Elements("WarnMessage");
+                foreach (XElement warnMessageXml in root2)
+                {
+                    WarnMessage warnMessage = new();
+                    warnMessage.ChannelID = ulong.Parse(warnMessageXml.Attribute("ChannelID").Value);
+                    warnMessage.Length = int.Parse(warnMessageXml.Attribute("Length").Value);
+                    warnMessage.Message = warnMessageXml.Attribute("Message").Value;
+                    warnMessage.Minutes = int.Parse(warnMessageXml.Attribute("Minutes").Value);
+                    warnMessages.Add(warnMessage);
+                }
             }
             catch (Exception ex)
             {
@@ -855,8 +873,6 @@ namespace JosephSeedBot
                 foreach (DiscordReaction reaction in message.Reactions)
                 {
                     if (
-                        reaction.Emoji.Id != HighwaymenEmote &&
-                        reaction.Emoji.Id != cultEmote &&
                         reaction.Emoji.Id != outof10Emote &&
                         reaction.Emoji.Name != "\uD83D\uDC4D" && //thumbsup
                         reaction.Emoji.Name != "\uD83D\uDCAF" && //100
@@ -904,7 +920,7 @@ namespace JosephSeedBot
                     {
                         DiscordMessage starboardMessage = await channel.SendMessageAsync(dmb);
 
-                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString()), new XAttribute("StarboardID", starboardMessage.Id.ToString()), new XAttribute("AuthorID", message.Author.Id), new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")));
+                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString()), new XAttribute("StarboardID", starboardMessage.Id.ToString()), new XAttribute("AuthorID", message.Author.Id), new XAttribute("Ticks", DateTime.Now.Ticks.ToString()), new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")));
                         doc.Save(m_Path + @"/" + starboardFile);
                     }
                     else
@@ -950,12 +966,40 @@ namespace JosephSeedBot
             }
         }
 
+        private async Task MessageWarn(DiscordMessage message)
+        {
+            try
+            {
+                for (int i = 0; i < warnMessages.Count; i++)
+                {
+                    WarnMessage warnMessage = warnMessages[i];
+
+                    TimeSpan hrTicks = TimeSpan.FromMinutes(warnMessage.Minutes);
+                    long nowTicks = DateTime.Now.Ticks;
+
+                    if (nowTicks - warnMessage.LastTicks < hrTicks.Ticks)
+                        return;
+
+                    if (message.Content.Length > warnMessage.Length && message.Attachments.Count == 0)
+                    {
+                        await message.RespondAsync(warnMessage.Message);
+
+                        warnMessage.LastTicks = DateTime.Now.Ticks;
+                        warnMessages[i] = warnMessage;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
 
 
-        public static DiscordEmbed UserJoinedMsg(BaseDiscordClient client, DiscordMember user, bool welcome)
+        public static DiscordEmbed UserJoinedMsg(DiscordClient client, DiscordMember user, bool welcome)
         {
             if (user.IsBot && welcome) return null;
-
+            
             var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.Now);
             string time = dateSpan.ToFormattedString();
 
@@ -986,10 +1030,11 @@ namespace JosephSeedBot
                 {
                     roles += (roles == "" ? "" : ", ") + discordRole.Name;
                 }
-                builder.AddField("Roles", roles ?? "-", true);
-           
-                if (user.BannerUrl != null && user.BannerUrl != "")
-                    builder.WithImageUrl(user.BannerUrl);
+                builder.AddField("Roles", roles == "" ? "-" : roles, true);
+
+                DiscordUser duser = client.GetUserAsync(user.Id).Result;
+                if (duser.BannerUrl != null && duser.BannerUrl != "")
+                    builder.WithImageUrl(duser.BannerUrl);
             }
 
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -1032,6 +1077,7 @@ namespace JosephSeedBot
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs")}", false);
             builder.AddField("Server info", $"Syntax: {Formatter.InlineCode("!serverinfo")}", false);
             builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version")}", false);
+            builder.AddField("Starboard info", $"Syntax: {Formatter.InlineCode("!starboard")} {Formatter.InlineCode("!starboard <name or ID>")}" + Environment.NewLine + $"Example: {Formatter.InlineCode("!starboard")} {Formatter.InlineCode("!starboard ArmanIII")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Green);
@@ -1658,6 +1704,15 @@ namespace JosephSeedBot
 
             await ctx.Channel.SendMessageAsync($"\u2620");
             await ctx.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
+        }
+
+        [Command("help")]
+        [Description("Show help.")]
+        public async Task HelpAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
         }
 
         [Command("runs")]
@@ -2416,5 +2471,18 @@ namespace JosephSeedBot
         public long created_timestamp { set; get; }
 
         public long updated_timestamp { set; get; }
+    }
+
+    struct WarnMessage
+    {
+        public string Message { set; get; }
+
+        public int Minutes { set; get; }
+
+        public int Length { set; get; }
+
+        public long LastTicks { set; get; }
+
+        public ulong ChannelID { set; get; }
     }
 }
