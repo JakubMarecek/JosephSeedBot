@@ -265,8 +265,8 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
                 if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
 
-                if (e.Message.Author != null && members.ContainsKey(e.Message.Author.Id))
-                    members[e.Message.Author.Id].MessagesCount--;
+                if (e.Message.Author != null)
+                    MemberMessage(false, e.Message.Author.Id, e.Message.Id);
 
                 DiscordEmbedBuilder builder = new();
 
@@ -311,10 +311,7 @@ namespace JosephSeedBot
 
                 if (e.Channel.Id != channelTesting)
                 {
-                    if (members.ContainsKey(e.Author.Id))
-                        members[e.Author.Id].MessagesCount++;
-                    else
-                        members.Add(e.Author.Id, new Member() { MessagesCount = 0 });
+                    MemberMessage(true, e.Author.Id, e.Message.Id);
                 }
 
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
@@ -486,6 +483,8 @@ namespace JosephSeedBot
         {
             if (File.Exists(m_Path + @"/" + membersFile))
             {
+                long week = DateTime.Now.Ticks - TimeSpan.FromDays(7).Ticks;
+
                 XDocument doc3 = XDocument.Load(m_Path + @"/" + membersFile);
                 IEnumerable<XElement> root3 = doc3.Element("Members").Elements("Member");
                 foreach (XElement mem in root3)
@@ -493,7 +492,15 @@ namespace JosephSeedBot
                     Member member = new();
                     member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks").Value);
                     member.Banned = mem.Attribute("Banned").Value == "1" ? true : false;
-                    member.MessagesCount = int.Parse(mem.Attribute("MessagesCount").Value);
+                    member.Messages = new();
+
+                    foreach (XElement message in mem.Elements("Message"))
+                    {
+                        long ticks = long.Parse(message.Attribute("Ticks").Value);
+                        if (ticks > week)
+                            member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
+                    }
+
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
                 }
             }
@@ -806,16 +813,23 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                XDocument doc3 = new XDocument();
-                XElement root3 = new XElement("Members");
+                XDocument doc3 = new();
+                XElement root3 = new("Members");
                 foreach (KeyValuePair<ulong, Member> mem in members)
                 {
-                    root3.Add(new XElement("Member", 
+                    XElement member = new("Member");
+                    member.Add(
                         new XAttribute("ID", mem.Key.ToString()),
-                        new XAttribute("MessagesCount", mem.Value.MessagesCount),
                         new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
                         new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
-                        ));
+                        );
+
+                    foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
+                    {
+                        member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
+                    }
+
+                    root3.Add(member);
                 }
                 doc3.Add(root3);
                 doc3.Save(m_Path + @"/" + membersFile);
@@ -1139,6 +1153,24 @@ namespace JosephSeedBot
             {
                 Console.WriteLine(ex.ToString());
             }
+        }
+
+        private void MemberMessage(bool add, ulong userID, ulong messageID)
+        {
+            if (members.ContainsKey(userID))
+            {
+                if (members[userID].Messages == null)
+                    members[userID].Messages = new();
+            }
+            else
+            {
+                members.Add(userID, new Member() { Messages = new() });
+            }
+
+            if (add)
+                members[userID].Messages.Add(messageID, DateTime.Now.Ticks);
+            else
+                members[userID].Messages.Remove(messageID);
         }
 
 
@@ -2664,10 +2696,10 @@ namespace JosephSeedBot
 
     class Member
     {
-        public int MessagesCount { set; get; }
-
         public long UnbanTicks { set; get; }
 
         public bool Banned { set; get; }
+
+        public Dictionary<ulong, long> Messages { set; get; }
     }
 }
