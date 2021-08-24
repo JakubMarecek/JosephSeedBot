@@ -27,7 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        public const string version = "20210824-1945";
+        public const string version = "20210824-2215";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -483,8 +483,6 @@ namespace JosephSeedBot
         {
             if (File.Exists(m_Path + @"/" + membersFile))
             {
-                long week = DateTime.Now.Ticks - TimeSpan.FromDays(7).Ticks;
-
                 XDocument doc3 = XDocument.Load(m_Path + @"/" + membersFile);
                 IEnumerable<XElement> root3 = doc3.Element("Members").Elements("Member");
                 foreach (XElement mem in root3)
@@ -497,8 +495,7 @@ namespace JosephSeedBot
                     foreach (XElement message in mem.Elements("Message"))
                     {
                         long ticks = long.Parse(message.Attribute("Ticks").Value);
-                        if (ticks > week)
-                            member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
+                        member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
                     }
 
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
@@ -813,6 +810,8 @@ namespace JosephSeedBot
 
                 // *****************************************
 
+                long week = DateTime.Now.Ticks - TimeSpan.FromDays(7).Ticks;
+
                 XDocument doc3 = new();
                 XElement root3 = new("Members");
                 foreach (KeyValuePair<ulong, Member> mem in members)
@@ -826,7 +825,8 @@ namespace JosephSeedBot
 
                     foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
                     {
-                        member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
+                        if (kvp.Value > week)
+                            member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
                     }
 
                     root3.Add(member);
