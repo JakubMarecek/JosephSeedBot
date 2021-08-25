@@ -522,7 +522,7 @@ namespace JosephSeedBot
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
                 }
             }
-
+            return;
             eTimer = new System.Timers.Timer();
             eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
             eTimer.Interval = 60000 * 10; // tick every 10mins
@@ -1242,7 +1242,6 @@ namespace JosephSeedBot
             if (!welcome)
             {
                 dateSpan = DateTimeSpan.CompareDates(user.JoinedAt.DateTime, DateTime.Now);
-                time = dateSpan.ToFormattedString();
 
                 builder.AddField("Member for", time, true);
                 builder.AddField("Joined at", user.JoinedAt.DateTime.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
@@ -1917,7 +1916,7 @@ namespace JosephSeedBot
         [Command("ban")]
         [Hidden]
         [RequirePermissions(Permissions.Administrator)]
-        public async Task BanAsync(CommandContext ctx, DiscordUser user, double days, [RemainingText] string reason = "")
+        public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration, [RemainingText] string reason = "")
         {
             if (ctx.User is DiscordMember callerUser)
             {
@@ -1928,8 +1927,8 @@ namespace JosephSeedBot
                 }
             }
 
-            var a = TimeSpan.ParseExact("4d 10h 30m 40s", @"d\d\ hh\h\ mm\m\ ss\s", CultureInfo.CurrentCulture, TimeSpanStyles.None);
-            long ticks = DateTime.Now.Ticks + TimeSpan.FromDays(days).Ticks;
+            TimeSpan durationTS = duration.StringToTimespan();
+            long ticks = DateTime.Now.Ticks + durationTS.Ticks;
 
             if (Program.members.ContainsKey(user.Id))
             {
@@ -1942,14 +1941,19 @@ namespace JosephSeedBot
 
             await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
 
+            DateTime endDT = new(ticks);
+            var dateSpan = DateTimeSpan.CompareDates(endDT, DateTime.Now);
+            string durationStr = dateSpan.ToFormattedString();
+
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Banned user");
             builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
-            builder.AddField("Duration", $"{Formatter.Bold(days.ToString() + " days")} ({new DateTime(ticks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
             builder.WithColor(DiscordColor.Red);
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
@@ -1985,6 +1989,7 @@ namespace JosephSeedBot
             builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unbanned.");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
             builder.WithColor(DiscordColor.Green);
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
@@ -2006,7 +2011,7 @@ namespace JosephSeedBot
 
             string status = "is not";
             DiscordColor clr = DiscordColor.Green;
-            double days = 0;
+            string duration = "-";
             string tillDate = "";
             string reason = "-";
             string bannedOn = "-";
@@ -2018,8 +2023,8 @@ namespace JosephSeedBot
                     status = "is";
                     clr = DiscordColor.Red;
 
-                    days = new TimeSpan(Program.members[user.Id].UnbanTicks - Program.members[user.Id].BannedTicks).TotalDays;
-                    days = Math.Truncate(days * 100) / 100;
+                    var dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnbanTicks), new(Program.members[user.Id].BannedTicks));
+                    duration = dateSpan.ToFormattedString();
 
                     tillDate = $"({new DateTime(Program.members[user.Id].UnbanTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
                     bannedOn = new DateTime(Program.members[user.Id].BannedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
@@ -2034,10 +2039,11 @@ namespace JosephSeedBot
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Ban status");
             builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} banned.");
-            builder.AddField("Duration", $"{Formatter.Bold(days.ToString() + " days")} {tillDate}");
+            builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
             builder.AddField("Banned on", bannedOn);
             builder.AddField("Reason", reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
             builder.WithColor(clr);
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
@@ -2631,6 +2637,50 @@ namespace JosephSeedBot
 
             return formatted;
         }
+
+        public static TimeSpan StringToTimespan(this string dateTime)
+        {
+            dateTime = dateTime.Replace(" ", "");
+
+            DateTime dt = DateTime.Now;
+
+            string tmp = "";
+
+            for (int i = 0; i < dateTime.Length; i++)
+            {
+                if (dateTime[i] == 'y') { dt = dt.AddYears(int.Parse(tmp)); tmp = ""; }
+                else if(dateTime[i] == 'm') { dt = dt.AddMonths(int.Parse(tmp)); tmp = ""; }
+                else if(dateTime[i] == 'd') { dt = dt.AddDays(int.Parse(tmp)); tmp = ""; }
+                else if (dateTime[i] == 'h') { dt = dt.AddHours(int.Parse(tmp)); tmp = ""; }
+                else if (dateTime[i] == 'm') { dt = dt.AddMinutes(int.Parse(tmp)); tmp = ""; }
+                else if (dateTime[i] == 's') { dt = dt.AddSeconds(int.Parse(tmp)); tmp = ""; }
+                else tmp += dateTime[i];
+            }
+
+            TimeSpan timeSpan = new(dt.Ticks - DateTime.Now.Ticks);
+
+            return timeSpan;
+        }
+
+        /*public static TimeSpan StringToTimespan(this string dateTime)
+        {
+            dateTime = dateTime.Replace(" ", "");
+
+            TimeSpan timeSpan = new(0, 0, 0, 0, 0);
+
+            string tmp = "";
+
+            for (int i = 0; i < dateTime.Length; i++)
+            {
+                if (dateTime[i] == 'd') { timeSpan = timeSpan.Add(new(int.Parse(tmp), 0, 0, 0)); tmp = ""; }
+                else if (dateTime[i] == 'h') { timeSpan = timeSpan.Add(new(0, int.Parse(tmp), 0, 0)); tmp = ""; }
+                else if (dateTime[i] == 'm') { timeSpan = timeSpan.Add(new(0, 0, int.Parse(tmp), 0)); tmp = ""; }
+                else if (dateTime[i] == 's') { timeSpan = timeSpan.Add(new(0, 0, 0, int.Parse(tmp))); tmp = ""; }
+                else tmp += dateTime[i];
+            }
+
+            return timeSpan;
+        }*/
     }
 
     public struct DateTimeSpan
