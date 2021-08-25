@@ -27,7 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        public const string version = "20210824-2215";
+        public const string version = "20210825-1045";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -105,7 +105,7 @@ namespace JosephSeedBot
         public static Dictionary<ulong, Member> members = new();
         const string membersFile = "a_members.xml";
         const string commandsPrefix = "!";
-        readonly Dictionary<string, string> ownCommands = new();
+        readonly Dictionary<string, OwnCommand> ownCommands = new();
         readonly List<ulong> starboardDisabledChannels = new();
 
         private DiscordClient _client;
@@ -387,8 +387,26 @@ namespace JosephSeedBot
                     string cmd = e.Message.Content.Replace(commandsPrefix, "");
                     if (ownCommands.ContainsKey(cmd))
                     {
-                        string msg = ownCommands[cmd];
-                        await e.Channel.SendMessageAsync($"{cultEmoteI} {msg}");
+                        OwnCommand c = ownCommands[cmd];
+                        if (c.Embed)
+                        {
+                            DiscordEmbedBuilder builder = new();
+                            if (c.EmbedTitle != "") builder.WithTitle(c.EmbedTitle);
+                            if (c.EmbedDesc != "") builder.WithDescription(c.EmbedDesc);
+                            if (c.EmbedThumb != "") builder.WithThumbnail(c.EmbedThumb);
+                            if (c.EmbedPic != "") builder.WithImageUrl(c.EmbedPic);
+                            if (c.EmbedFooter != "") builder.WithFooter(c.EmbedFooter);
+                            if (c.EmbedUrl != "") builder.WithUrl(c.EmbedUrl);
+                            if (c.EmbedTimestamp != 0) builder.WithTimestamp(c.EmbedTimestamp);
+                            if (c.EmbedColor != "") builder.Color = new DiscordColor(c.EmbedColor);
+
+                            foreach (KeyValuePair<string, string> fil in c.Fields)
+                                builder.AddField(fil.Key, fil.Value);
+
+                            await e.Channel.SendMessageAsync(c.Val, builder.Build());
+                        }
+                        else
+                            await e.Channel.SendMessageAsync($"{cultEmoteI} {c.Val}");
                     }
 
                     if (cmd == "loadsettings")
@@ -448,6 +466,8 @@ namespace JosephSeedBot
             {
                 if (members.ContainsKey(e.Member.Id))
                     members[e.Member.Id].Banned = false;
+                    members[e.Member.Id].BannedTicks = 0;
+                    members[e.Member.Id].UnbanTicks = 0;
             });
 
             await Task.CompletedTask;
@@ -460,7 +480,7 @@ namespace JosephSeedBot
                 if (members.ContainsKey(e.Member.Id))
                     members[e.Member.Id].Banned = true;
                 else
-                    members.Add(e.Member.Id, new Member() { Banned = true });
+                    members.Add(e.Member.Id, new Member() { Banned = true, BannedTicks = DateTime.Now.Ticks });
             });
 
             await Task.CompletedTask;
@@ -489,6 +509,7 @@ namespace JosephSeedBot
                 {
                     Member member = new();
                     member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks").Value);
+                    member.BannedTicks = long.Parse(mem.Attribute("BannedTicks").Value);
                     member.Banned = mem.Attribute("Banned").Value == "1" ? true : false;
                     member.Messages = new();
 
@@ -820,13 +841,17 @@ namespace JosephSeedBot
                     member.Add(
                         new XAttribute("ID", mem.Key.ToString()),
                         new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
+                        new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
                         new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
                         );
 
-                    foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
+                    if (mem.Value.Messages != null)
                     {
-                        if (kvp.Value > week)
-                            member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
+                        foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
+                        {
+                            if (kvp.Value > week)
+                                member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
+                        }
                     }
 
                     root3.Add(member);
@@ -841,7 +866,31 @@ namespace JosephSeedBot
                 IEnumerable<XElement> root4 = doc4.Element("Commands").Elements("Command");
                 foreach (XElement command in root4)
                 {
-                    ownCommands.Add(command.Attribute("Name").Value, command.Attribute("Value").Value.Replace("|-|", Environment.NewLine));
+                    string name = command.Attribute("Name").Value;
+                    string valStr = command.Attribute("Value").Value.Replace("|-|", Environment.NewLine);
+                    bool embed = command.Attribute("Embed")?.Value == "1";
+                    if (embed)
+                    {
+                        OwnCommand c = new();
+                        c.Embed = true;
+                        c.EmbedTitle = command.Attribute("EmbedTitle").Value;
+                        c.EmbedDesc = command.Attribute("EmbedDesc").Value;
+                        c.EmbedThumb = command.Attribute("EmbedThumb").Value;
+                        c.EmbedPic = command.Attribute("EmbedPic").Value;
+                        c.EmbedFooter = command.Attribute("EmbedFooter").Value;
+                        c.EmbedUrl = command.Attribute("EmbedUrl").Value;
+                        c.EmbedTimestamp = ulong.Parse(command.Attribute("EmbedTimestamp").Value); // - 621355968000000000L) / 1000000000;
+                        c.EmbedColor = command.Attribute("EmbedColor").Value;
+                        c.Val = valStr;
+                        c.Fields = new();
+
+                        foreach (XElement fil in command.Elements("Field"))
+                            c.Fields.Add(new(fil.Attribute("Name").Value, fil.Attribute("Value").Value));
+                        
+                        ownCommands.Add(name, c);
+                    }
+                    else
+                        ownCommands.Add(name, new() { Val = valStr });
                 }
             }
             catch (Exception ex)
@@ -1879,20 +1928,31 @@ namespace JosephSeedBot
                 }
             }
 
+            var a = TimeSpan.ParseExact("4d 10h 30m 40s", @"d\d\ hh\h\ mm\m\ ss\s", CultureInfo.CurrentCulture, TimeSpanStyles.None);
             long ticks = DateTime.Now.Ticks + TimeSpan.FromDays(days).Ticks;
 
             if (Program.members.ContainsKey(user.Id))
             {
                 Program.members[user.Id].Banned = true;
                 Program.members[user.Id].UnbanTicks = ticks;
+                Program.members[user.Id].BannedTicks = DateTime.Now.Ticks;
             }
             else
-                Program.members.Add(user.Id, new Member() { Banned = true, UnbanTicks = ticks });
+                Program.members.Add(user.Id, new Member() { Banned = true, UnbanTicks = ticks, BannedTicks = DateTime.Now.Ticks });
 
             await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned for {Formatter.Bold(days.ToString())} days. Reason: {Formatter.Bold(reason)}");
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Banned user");
+            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
+            builder.AddField("Duration", $"{Formatter.Bold(days.ToString() + " days")} ({new DateTime(ticks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            builder.AddField("Reason", reason == "" ? "-" : reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Red);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
         [Command("unban")]
@@ -1913,12 +1973,74 @@ namespace JosephSeedBot
             {
                 Program.members[user.Id].Banned = false;
                 Program.members[user.Id].UnbanTicks = 0;
+                Program.members[user.Id].BannedTicks = 0;
             }
 
             await ctx.Guild.UnbanMemberAsync(user.Id, reason);
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unbanned. Reason: {Formatter.Bold(reason)}");
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Unbanned user");
+            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unbanned.");
+            builder.AddField("Reason", reason == "" ? "-" : reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Green);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
+
+        [Command("banstat")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task BanStatAsync(CommandContext ctx, DiscordUser user)
+        {
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            string status = "is not";
+            DiscordColor clr = DiscordColor.Green;
+            double days = 0;
+            string tillDate = "";
+            string reason = "-";
+            string bannedOn = "-";
+
+            if (Program.members.ContainsKey(user.Id))
+            {
+                if (Program.members[user.Id].Banned)
+                {
+                    status = "is";
+                    clr = DiscordColor.Red;
+
+                    days = new TimeSpan(Program.members[user.Id].UnbanTicks - Program.members[user.Id].BannedTicks).TotalDays;
+                    days = Math.Truncate(days * 100) / 100;
+
+                    tillDate = $"({new DateTime(Program.members[user.Id].UnbanTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+                    bannedOn = new DateTime(Program.members[user.Id].BannedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
+
+                    DiscordBan discordBan = await ctx.Guild.GetBanAsync(user);
+                    reason = discordBan.Reason;
+                }
+            }
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Ban status");
+            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} banned.");
+            builder.AddField("Duration", $"{Formatter.Bold(days.ToString() + " days")} {tillDate}");
+            builder.AddField("Banned on", bannedOn);
+            builder.AddField("Reason", reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(clr);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
 
@@ -2698,8 +2820,35 @@ namespace JosephSeedBot
     {
         public long UnbanTicks { set; get; }
 
+        public long BannedTicks { set; get; }
+
         public bool Banned { set; get; }
 
         public Dictionary<ulong, long> Messages { set; get; }
+    }
+
+    struct OwnCommand
+    {
+        public bool Embed { set; get; }
+
+        public string EmbedTitle { set; get; }
+
+        public string EmbedDesc { set; get; }
+
+        public string EmbedThumb { set; get; }
+
+        public string EmbedPic { set; get; }
+
+        public string EmbedFooter { set; get; }
+
+        public string EmbedUrl { set; get; }
+
+        public ulong EmbedTimestamp { set; get; }
+
+        public string EmbedColor { set; get; }
+
+        public string Val { set; get; }
+
+        public List<KeyValuePair<string, string>> Fields { set; get; }
     }
 }
