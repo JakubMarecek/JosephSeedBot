@@ -27,7 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        public const string version = "20210825-1045";
+        public const string version = "20210826-1300";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -73,7 +73,7 @@ namespace JosephSeedBot
         public const ulong adminRole = 846430046335795210;
         const ulong boostRole = 847148866905964567;
         const ulong modderRole = 846438522202095716;
-        const ulong mutedRole = 846464430850310144;
+        public const ulong mutedRole = 846464430850310144;
 
         const ulong facHighwaymenRole = 864478080219086868;
         const ulong facScavengersRole = 864477924367269916;
@@ -519,10 +519,20 @@ namespace JosephSeedBot
                         member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
                     }
 
+                    if (mem.Attribute("UnmuteTicks") != null) // po uprave fix aby to nespadlo
+                    {
+                        member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
+                        member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
+                        member.Mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
+                        member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
+                    }
+
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
                 }
             }
-            return;
+
+            //return;
+
             eTimer = new System.Timers.Timer();
             eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
             eTimer.Interval = 60000 * 10; // tick every 10mins
@@ -777,6 +787,19 @@ namespace JosephSeedBot
                     }
                 }
 
+                _client.Logger.LogInformation(BotEventId, "Processing unmutes.");
+                foreach (KeyValuePair<ulong, Member> kvp in members)
+                {
+                    if (kvp.Value.UnmuteTicks > 0 && kvp.Value.UnmuteTicks < DateTime.Now.Ticks)
+                    {
+                        kvp.Value.UnmuteTicks = 0;
+                        kvp.Value.Mutted = false;
+                        var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                        DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
+                        member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+                    }
+                }
+
                 // *****************************************
 
                 _client.Logger.LogInformation(BotEventId, "Settings timer update.");
@@ -805,12 +828,14 @@ namespace JosephSeedBot
                     int length = int.Parse(warnMessageXml.Attribute("Length").Value);
                     string message = warnMessageXml.Attribute("Message").Value;
                     int minutes = int.Parse(warnMessageXml.Attribute("Minutes").Value);
+                    int maxMessages = int.Parse(warnMessageXml.Attribute("MaxMessages").Value);
 
                     if (warnMessages.ContainsKey(chID))
                     {
                         warnMessages[chID].Length = length;
                         warnMessages[chID].Message = message;
                         warnMessages[chID].Minutes = minutes;
+                        warnMessages[chID].MaxMessages = maxMessages;
                     }
                     else
                     {
@@ -819,6 +844,8 @@ namespace JosephSeedBot
                         warnMessage.Length = length;
                         warnMessage.Message = message;
                         warnMessage.Minutes = minutes;
+                        warnMessage.Messages = 0;
+                        warnMessage.MaxMessages = maxMessages;
                         warnMessages.Add(chID, warnMessage);
                     }
 
@@ -842,7 +869,11 @@ namespace JosephSeedBot
                         new XAttribute("ID", mem.Key.ToString()),
                         new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
                         new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
-                        new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
+                        new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString()),
+                        new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
+                        new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
+                        new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
+                        new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
                         );
 
                     if (mem.Value.Messages != null)
@@ -1090,7 +1121,7 @@ namespace JosephSeedBot
                         reaction.Emoji.Name != "\uD83D\uDC4D" && //thumbsup
                         reaction.Emoji.Name != "\uD83D\uDCAF" && //100
                         reaction.Emoji.Name != "\u2B50" && //star
-                        reaction.Emoji.Name != "\u2764" //heart
+                        reaction.Emoji.Name != "❤️" //heart, weird, it can't accept unicode code
                         ) continue;
 
                     var usersReacted = await message.GetReactionsAsync(reaction.Emoji);
@@ -1133,7 +1164,14 @@ namespace JosephSeedBot
                     {
                         DiscordMessage starboardMessage = await channel.SendMessageAsync(dmb);
 
-                        doc.Element("Starboard").Add(new XElement("Message", new XAttribute("ID", message.Id.ToString()), new XAttribute("StarboardID", starboardMessage.Id.ToString()), new XAttribute("AuthorID", message.Author.Id), new XAttribute("Ticks", DateTime.Now.Ticks.ToString()), new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")));
+                        doc.Element("Starboard").Add(new XElement("Message", 
+                            new XAttribute("ID", message.Id.ToString()), 
+                            new XAttribute("StarboardID", starboardMessage.Id.ToString()), 
+                            new XAttribute("AuthorID", message.Author.Id),
+                            new XAttribute("Ticks", DateTime.Now.Ticks.ToString()),
+                            new XAttribute("ReactsCount", reacts.ToString()),
+                            new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")
+                            ));
                         doc.Save(m_Path + @"/" + starboardFile);
                     }
                     else
@@ -1143,6 +1181,9 @@ namespace JosephSeedBot
                             ulong origMessID = ulong.Parse(xmlMessage.Attribute("StarboardID").Value);
                             var origMess = await channel.GetMessageAsync(origMessID);
                             await origMess.ModifyAsync(dmb);
+
+                            xmlMessage.Attribute("ReactsCount").Value = reacts.ToString();
+                            doc.Save(m_Path + @"/" + starboardFile);
                         }
                         catch (Exception)
                         {
@@ -1183,18 +1224,27 @@ namespace JosephSeedBot
         {
             try
             {
-                if (warnMessages.ContainsKey(message.ChannelId))
+                ulong mChID = message.ChannelId;
+
+                if (warnMessages.ContainsKey(mChID))
                 {
-                    TimeSpan hrTicks = TimeSpan.FromMinutes(warnMessages[message.ChannelId].Minutes);
-                    long nowTicks = DateTime.Now.Ticks;
-
-                    if (nowTicks - warnMessages[message.ChannelId].LastTicks < hrTicks.Ticks)
-                        return;
-
-                    if (message.Content.Length > warnMessages[message.ChannelId].Length && message.Attachments.Count == 0)
+                    if (message.Content.Length > warnMessages[mChID].Length && message.Attachments.Count == 0)
                     {
-                        await message.Channel.SendMessageAsync(warnMessages[message.ChannelId].Message);
-                        warnMessages[message.ChannelId].LastTicks = DateTime.Now.Ticks;
+                        TimeSpan hrTicks = TimeSpan.FromMinutes(warnMessages[mChID].Minutes);
+                        long nowTicks = DateTime.Now.Ticks;
+
+                        if (nowTicks - warnMessages[mChID].LastTicks < hrTicks.Ticks && warnMessages[mChID].Messages >= warnMessages[mChID].MaxMessages)
+                            return;
+
+                        if (nowTicks - warnMessages[mChID].LastTicks > hrTicks.Ticks && warnMessages[mChID].Messages >= warnMessages[mChID].MaxMessages)
+                            warnMessages[mChID].Messages = 0;
+
+                        warnMessages[mChID].Messages++;
+
+                        if (warnMessages[mChID].Messages >= warnMessages[mChID].MaxMessages)
+                            await message.Channel.SendMessageAsync(warnMessages[mChID].Message);
+
+                        warnMessages[mChID].LastTicks = DateTime.Now.Ticks;
                     }
                 }
             }
@@ -1213,13 +1263,19 @@ namespace JosephSeedBot
             }
             else
             {
-                members.Add(userID, new Member() { Messages = new() });
+                members.Add(userID, new Member() { Messages = new(), AllMessages = 0 });
             }
 
             if (add)
+            {
                 members[userID].Messages.Add(messageID, DateTime.Now.Ticks);
+                members[userID].AllMessages++;
+            }
             else
+            {
                 members[userID].Messages.Remove(messageID);
+                members[userID].AllMessages--;
+            }
         }
 
 
@@ -1258,6 +1314,13 @@ namespace JosephSeedBot
                     roles += (roles == "" ? "" : ", ") + discordRole.Name;
                 }
                 builder.AddField("Roles", roles == "" ? "-" : roles, true);
+
+                int messages = 0;
+                if (members.ContainsKey(user.Id))
+                    if (members[user.Id].Messages != null)
+                        messages = members[user.Id].Messages.Count;
+
+                builder.AddField("Messages last week", messages.ToString(), true);
 
                 DiscordUser duser = client.GetUserAsync(user.Id).Result;
                 if (duser.BannerUrl != null && duser.BannerUrl != "")
@@ -1468,15 +1531,18 @@ namespace JosephSeedBot
                 builder.WithTitle($"Leaderboard");
                 builder.WithThumbnail("https://i.ibb.co/CQvbvDq/trophy-1f3c6.png");
                 builder.WithColor(DiscordColor.Gold);
+                builder.WithDescription($"There are {Formatter.Bold(xmlMessages.Count().ToString())} starboarded messages.");
 
                 string desc = "";
                 for (int i = 0; i < num; i++)
                 {
                     DiscordMember member = await guild.GetMemberAsync(ulong.Parse(sortedDict.ElementAt(i).Key));
-                    desc += $"#{i + 1} {Formatter.Bold(Formatter.Underline($"{member.Username}#{member.Discriminator}"))}{Environment.NewLine}User has {Formatter.Bold(sortedDict.ElementAt(i).Value.ToString())} starboarded posts!{Environment.NewLine}{Environment.NewLine}";
+                    desc += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} ({Formatter.Bold(sortedDict.ElementAt(i).Value.ToString())} starboarded posts){Environment.NewLine}";
                 }
 
-                builder.WithDescription(desc);
+                builder.AddField("Top members", desc);
+
+                // messages highest reacts count
             }
             else
             {
@@ -2012,6 +2078,7 @@ namespace JosephSeedBot
             string status = "is not";
             DiscordColor clr = DiscordColor.Green;
             string duration = "-";
+            string left = "-";
             string tillDate = "";
             string reason = "-";
             string bannedOn = "-";
@@ -2025,6 +2092,9 @@ namespace JosephSeedBot
 
                     var dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnbanTicks), new(Program.members[user.Id].BannedTicks));
                     duration = dateSpan.ToFormattedString();
+
+                    dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnbanTicks), DateTime.Now);
+                    left = dateSpan.ToFormattedString();
 
                     tillDate = $"({new DateTime(Program.members[user.Id].UnbanTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
                     bannedOn = new DateTime(Program.members[user.Id].BannedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
@@ -2040,7 +2110,149 @@ namespace JosephSeedBot
             builder.WithTitle($"{cultEmoteI} Ban status");
             builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} banned.");
             builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
+            builder.AddField("Left", $"{Formatter.Bold(left)}");
             builder.AddField("Banned on", bannedOn);
+            builder.AddField("Reason", reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(clr);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
+
+        [Command("mute")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task MuteAsync(CommandContext ctx, DiscordMember user, string duration, [RemainingText] string reason = "")
+        {
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            TimeSpan durationTS = duration.StringToTimespan();
+            long ticks = DateTime.Now.Ticks + durationTS.Ticks;
+
+            if (Program.members.ContainsKey(user.Id))
+            {
+                Program.members[user.Id].Mutted = true;
+                Program.members[user.Id].UnmuteTicks = ticks;
+                Program.members[user.Id].MuttedTicks = DateTime.Now.Ticks;
+                Program.members[user.Id].MuttedReason = reason;
+            }
+            else
+                Program.members.Add(user.Id, new Member() { Mutted = true, UnmuteTicks = ticks, MuttedTicks = DateTime.Now.Ticks, MuttedReason = reason });
+
+            await user.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+
+            DateTime endDT = new(ticks);
+            var dateSpan = DateTimeSpan.CompareDates(endDT, DateTime.Now);
+            string durationStr = dateSpan.ToFormattedString();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Mutted user");
+            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
+            builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            builder.AddField("Reason", reason == "" ? "-" : reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(DiscordColor.Yellow);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
+
+        [Command("unmute")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task UnMuteAsync(CommandContext ctx, DiscordMember user, [RemainingText] string reason = "")
+        {
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            if (Program.members.ContainsKey(user.Id))
+            {
+                Program.members[user.Id].Mutted = false;
+                Program.members[user.Id].UnmuteTicks = 0;
+                Program.members[user.Id].MuttedTicks = 0;
+            }
+
+            await user.RevokeRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Unmutted user");
+            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unmutted.");
+            builder.AddField("Reason", reason == "" ? "-" : reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(DiscordColor.Green);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
+
+        [Command("mutestat")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
+        {
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            string status = "is not";
+            DiscordColor clr = DiscordColor.Green;
+            string duration = "-";
+            string left = "-";
+            string tillDate = "";
+            string bannedOn = "-";
+            string reason = "-";
+
+            if (Program.members.ContainsKey(user.Id))
+            {
+                if (Program.members[user.Id].Mutted)
+                {
+                    status = "is";
+                    clr = DiscordColor.Yellow;
+
+                    var dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnmuteTicks), new(Program.members[user.Id].MuttedTicks));
+                    duration = dateSpan.ToFormattedString();
+
+                    dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnmuteTicks), DateTime.Now);
+                    left = dateSpan.ToFormattedString();
+
+                    tillDate = $"({new DateTime(Program.members[user.Id].UnmuteTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+                    bannedOn = new DateTime(Program.members[user.Id].MuttedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
+
+                    reason = Program.members[user.Id].MuttedReason;
+                }
+            }
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Mute status");
+            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} mutted.");
+            builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
+            builder.AddField("Left", $"{Formatter.Bold(left)}");
+            builder.AddField("Mutted on", bannedOn);
             builder.AddField("Reason", reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
@@ -2864,6 +3076,10 @@ namespace JosephSeedBot
         public int Length { set; get; }
 
         public long LastTicks { set; get; }
+
+        public int Messages { set; get; }
+
+        public int MaxMessages { set; get; }
     }
 
     class Member
@@ -2873,6 +3089,16 @@ namespace JosephSeedBot
         public long BannedTicks { set; get; }
 
         public bool Banned { set; get; }
+
+        public long UnmuteTicks { set; get; }
+
+        public long MuttedTicks { set; get; }
+
+        public bool Mutted { set; get; }
+
+        public string MuttedReason { set; get; }
+
+        public int AllMessages { set; get; }
 
         public Dictionary<ulong, long> Messages { set; get; }
     }
