@@ -27,7 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        public const string version = "20210826-1300";
+        public const string version = "20210827-2000";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -107,6 +107,8 @@ namespace JosephSeedBot
         const string commandsPrefix = "!";
         readonly Dictionary<string, OwnCommand> ownCommands = new();
         readonly List<ulong> starboardDisabledChannels = new();
+        public static readonly Dictionary<ulong, Starboard> starboardData = new();
+        bool starboardAllowOwnReacts = true;
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -310,9 +312,7 @@ namespace JosephSeedBot
                 await MessageWarn(e.Message);
 
                 if (e.Channel.Id != channelTesting)
-                {
                     MemberMessage(true, e.Author.Id, e.Message.Id);
-                }
 
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
 
@@ -321,60 +321,15 @@ namespace JosephSeedBot
                 {
                     string message = e.Message.Content[pos..].ToLower().Trim();
 
-                    if (message == "hi" || message.Contains("thank"))
-                    {
-                        Random random = new();
-                        int rnd = random.Next(0, 4);
-                        string output = "";
+                    bool mex = await OwnMessagePost(message, e);
 
-                        if (rnd == 0) output = "Blessings.";
-                        if (rnd == 1) output = "Go in peace.";
-                        if (rnd == 2) output = "Blessings, brother / sister.";
-                        if (rnd == 3) output = "Blessings, my child.";
+                    if (!mex)
+                        if (message == "help")
+                            await Help(_client, _client.CurrentUser, e.Channel);
+                        else
+                            await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
 
-                        await e.Message.RespondAsync($"{cultEmoteI} {output}"); //{e.Author.Mention} 
-                    }
-                    else if (message == "who")
-                    {
-                        DiscordMessageBuilder dmb = new();
-                        dmb.Content = $"{e.Author.Mention} {cultEmoteI} I am your Father and you are my Children. Together, we will march to Eden's Gate.";
-                        dmb.WithFile(File.Open(m_Path + @"/a_joseph_seed.jpg", FileMode.Open));
-                        await e.Channel.SendMessageAsync(dmb);
-                    }
-                    else if (message == "praise the father")
-                    {
-                        DiscordEmoji happyFatherEmoteI = DiscordEmoji.FromGuildEmote(_client, happyFatherEmote);
-                        await e.Channel.SendMessageAsync($"{cultEmoteI} \uD83D\uDE0C {happyFatherEmoteI}");
-                    }
-                    else if (message == "quote")
-                    {
-                        Random random = new();
-                        int rnd = random.Next(0, 12);
-                        string output = "";
-
-                        if (rnd == 0) output = "I told you that God wouldn’t let you take me.";
-                        if (rnd == 1) output = "I did not ask for this. I was chosen.";
-                        if (rnd == 2) output = "I can save you. But you have to have faith.";
-                        if (rnd == 3) output = "The collapse has begun. And we will take what we need. And we will preserve what we have. And we will kill all those who stand in our way.";
-                        if (rnd == 4) output = "Something is coming... You can feel it, can't you?";
-                        if (rnd == 5) output = "No one is coming to save you.";
-                        if (rnd == 6) output = "I don't claim to be a perfect man, but I saw what was coming and I chose to act.";
-                        if (rnd == 7) output = "The lord giveth and the lord...Taketh. Pain. Sacrifice. These are all part of his test.";
-                        if (rnd == 8) output = "And I saw, behold it was a white horse… and hell followed with him.";
-                        if (rnd == 9) output = "We will not let their greed, their immorality, their depravity, hurt us anymore.";
-                        if (rnd == 10) output = "Despite all that you have done, you are not beyond salvation. You're not here by accident or by chance.";
-                        if (rnd == 11) output = "Even those who fight against us seek salvation. You're proof of that.";
-
-                        await e.Channel.SendMessageAsync($"{cultEmoteI} {output}");
-                    }
-                    else if (message == "help")
-                    {
-                        await Help(_client, _client.CurrentUser, e.Channel);
-                    }
-                    else
-                    {
-                        await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention} 
-                    }
+                    return;
                 }
 
                 if (e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)) // another way e.Message.Content.Trim() == _client.CurrentUser.Mention
@@ -385,29 +340,8 @@ namespace JosephSeedBot
                 if (ownCommands.Count > 0 && e.Message.Content.StartsWith(commandsPrefix))
                 {
                     string cmd = e.Message.Content.Replace(commandsPrefix, "");
-                    if (ownCommands.ContainsKey(cmd))
-                    {
-                        OwnCommand c = ownCommands[cmd];
-                        if (c.Embed)
-                        {
-                            DiscordEmbedBuilder builder = new();
-                            if (c.EmbedTitle != "") builder.WithTitle(c.EmbedTitle);
-                            if (c.EmbedDesc != "") builder.WithDescription(c.EmbedDesc);
-                            if (c.EmbedThumb != "") builder.WithThumbnail(c.EmbedThumb);
-                            if (c.EmbedPic != "") builder.WithImageUrl(c.EmbedPic);
-                            if (c.EmbedFooter != "") builder.WithFooter(c.EmbedFooter);
-                            if (c.EmbedUrl != "") builder.WithUrl(c.EmbedUrl);
-                            if (c.EmbedTimestamp != 0) builder.WithTimestamp(c.EmbedTimestamp);
-                            if (c.EmbedColor != "") builder.Color = new DiscordColor(c.EmbedColor);
 
-                            foreach (KeyValuePair<string, string> fil in c.Fields)
-                                builder.AddField(fil.Key, fil.Value);
-
-                            await e.Channel.SendMessageAsync(c.Val, builder.Build());
-                        }
-                        else
-                            await e.Channel.SendMessageAsync($"{cultEmoteI} {c.Val}");
-                    }
+                    await OwnMessagePost(cmd, e);
 
                     if (cmd == "loadsettings")
                     {
@@ -418,6 +352,59 @@ namespace JosephSeedBot
             });
 
             await Task.CompletedTask;
+        }
+
+        private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e)
+        {
+            if (ownCommands.ContainsKey(message))
+            {
+                OwnCommand c = ownCommands[message];
+                DiscordMessageBuilder dmb = new();
+
+                if (c.SelectRandom.Any())
+                {
+                    Random random = new();
+                    int rnd = random.Next(0, c.SelectRandom.Count);
+                    dmb.Content = c.Val + c.SelectRandom[rnd];
+                }
+                else
+                    dmb.Content = c.Val;
+
+                if (c.Embed)
+                {
+                    DiscordEmbedBuilder builder = new();
+                    if (c.EmbedTitle != "") builder.WithTitle(c.EmbedTitle);
+                    if (c.EmbedDesc != "") builder.WithDescription(c.EmbedDesc);
+                    if (c.EmbedThumb != "") builder.WithThumbnail(c.EmbedThumb);
+                    if (c.EmbedPic != "") builder.WithImageUrl(c.EmbedPic);
+                    if (c.EmbedFooter != "") builder.WithFooter(c.EmbedFooter);
+                    if (c.EmbedUrl != "") builder.WithUrl(c.EmbedUrl);
+                    if (c.EmbedTimestamp != 0) builder.WithTimestamp(c.EmbedTimestamp);
+                    if (c.EmbedColor != "") builder.Color = new DiscordColor(c.EmbedColor);
+
+                    foreach (KeyValuePair<string, string> fil in c.Fields)
+                        builder.AddField(fil.Key, fil.Value);
+
+                    dmb.AddEmbed(builder.Build());
+                }
+
+                if (c.Files.Any())
+                {
+                    foreach (string file in c.Files)
+                    {
+                        dmb.WithFile(file, File.Open(m_Path + @"/" + file, FileMode.Open));
+                    }
+                }
+
+                if (c.Respond)
+                    await e.Message.RespondAsync(dmb);
+                else
+                    await e.Channel.SendMessageAsync(dmb);
+
+                return true;
+            }
+
+            return false;
         }
 
         private async Task Client_GuildMemberAdded(DiscordClient s, GuildMemberAddEventArgs e)
@@ -492,7 +479,7 @@ namespace JosephSeedBot
 
             System.Timers.Timer aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(First_Tick);
-            aTimer.Interval = 10000;
+            aTimer.Interval = 1000;
             aTimer.Enabled = true;
             aTimer.AutoReset = false;
 
@@ -519,15 +506,37 @@ namespace JosephSeedBot
                         member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
                     }
 
-                    if (mem.Attribute("UnmuteTicks") != null) // po uprave fix aby to nespadlo
-                    {
-                        member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
-                        member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
-                        member.Mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
-                        member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
-                    }
+                    member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
+                    member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
+                    member.Mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
+                    member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
 
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
+                }
+            }
+
+            if (File.Exists(m_Path + @"/" + starboardFile))
+            {
+                XDocument xmlStarboard = XDocument.Load(m_Path + @"/" + starboardFile);
+                IEnumerable<XElement> xmlMessages = xmlStarboard.Element("Starboard").Elements("Message");
+                foreach (XElement xmlMessage in xmlMessages)
+                {
+                    Starboard st = new();
+                    st.StarboardID = ulong.Parse(xmlMessage.Attribute("StarboardID").Value);
+                    st.AuthorID = ulong.Parse(xmlMessage.Attribute("AuthorID").Value);
+                    st.Ticks = long.Parse(xmlMessage.Attribute("Ticks").Value);
+                    st.ReactsCount = int.Parse(xmlMessage.Attribute("ReactsCount").Value);
+                    st.Author = xmlMessage.Attribute("Author").Value;
+                    st.UsersReacted = new();
+
+                    IEnumerable<XElement> urs = xmlMessage.Elements("ReactedUser");
+                    foreach (XElement ur in urs)
+                        st.UsersReacted.Add(ulong.Parse(ur.Value));
+
+                    if (xmlMessage.Attribute("ChannelID") != null)
+                        st.ChannelID = ulong.Parse(xmlMessage.Attribute("ChannelID").Value);
+
+                    starboardData.Add(ulong.Parse(xmlMessage.Attribute("ID").Value), st);
                 }
             }
 
@@ -535,7 +544,7 @@ namespace JosephSeedBot
 
             eTimer = new System.Timers.Timer();
             eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
-            eTimer.Interval = 60000 * 10; // tick every 10mins
+            eTimer.Interval = 60000 * 5; // tick every 5mins
             eTimer.Enabled = true;
             Settings_Tick(null, null);
 
@@ -816,6 +825,7 @@ namespace JosephSeedBot
                 IEnumerable<XElement> starboardDisabled = root.Element("StarboardDisabled").Elements("Channel");
                 foreach (XElement chnl in starboardDisabled)
                     starboardDisabledChannels.Add(ulong.Parse(chnl.Value));
+                starboardAllowOwnReacts = root.Element("StarboardAllowOwnReacts").Value == "1";
 
                 // *****************************************
 
@@ -897,12 +907,16 @@ namespace JosephSeedBot
                 IEnumerable<XElement> root4 = doc4.Element("Commands").Elements("Command");
                 foreach (XElement command in root4)
                 {
-                    string name = command.Attribute("Name").Value;
-                    string valStr = command.Attribute("Value").Value.Replace("|-|", Environment.NewLine);
+                    OwnCommand c = new();
+                    c.Val = command.Attribute("Value").Value.Replace("|-|", Environment.NewLine);
+                    c.ViaMention = command.Attribute("ViaMention").Value == "1";
+                    c.Respond = command.Attribute("Respond").Value == "1";
+                    c.Files = new();
+                    c.SelectRandom = new();
+
                     bool embed = command.Attribute("Embed")?.Value == "1";
                     if (embed)
                     {
-                        OwnCommand c = new();
                         c.Embed = true;
                         c.EmbedTitle = command.Attribute("EmbedTitle").Value;
                         c.EmbedDesc = command.Attribute("EmbedDesc").Value;
@@ -912,17 +926,45 @@ namespace JosephSeedBot
                         c.EmbedUrl = command.Attribute("EmbedUrl").Value;
                         c.EmbedTimestamp = ulong.Parse(command.Attribute("EmbedTimestamp").Value); // - 621355968000000000L) / 1000000000;
                         c.EmbedColor = command.Attribute("EmbedColor").Value;
-                        c.Val = valStr;
                         c.Fields = new();
 
                         foreach (XElement fil in command.Elements("Field"))
                             c.Fields.Add(new(fil.Attribute("Name").Value, fil.Attribute("Value").Value));
-                        
-                        ownCommands.Add(name, c);
                     }
-                    else
-                        ownCommands.Add(name, new() { Val = valStr });
+
+                    foreach (XElement fil in command.Elements("File"))
+                        c.Files.Add(fil.Value);
+
+                    foreach (XElement rnd in command.Elements("Rnd"))
+                        c.SelectRandom.Add(rnd.Value);
+
+                    ownCommands.Add(command.Attribute("Name").Value, c);
                 }
+
+                // *****************************************
+
+                XDocument xmlStarboard = new();
+                XElement xmlMessages = new("Starboard");
+                foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
+                {
+                    XElement xmlStData = new("Message");
+                    xmlStData.Add(
+                        new XAttribute("ID", stData.Key.ToString()),
+                        new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
+                        new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
+                        new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
+                        new XAttribute("Ticks", stData.Value.Ticks.ToString()),
+                        new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
+                        new XAttribute("Author", stData.Value.Author)
+                        );
+
+                    foreach (ulong userReacted in stData.Value.UsersReacted)
+                        xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
+
+                    xmlMessages.Add(xmlStData);
+                }
+                xmlStarboard.Add(xmlMessages);
+                xmlStarboard.Save(m_Path + @"/" + starboardFile);
             }
             catch (Exception ex)
             {
@@ -1114,6 +1156,7 @@ namespace JosephSeedBot
 
                 DiscordEmoji em = null;
                 int reacts = 0;
+                List<ulong> usersReactedIDs = new();
                 foreach (DiscordReaction reaction in message.Reactions)
                 {
                     if (
@@ -1124,12 +1167,19 @@ namespace JosephSeedBot
                         reaction.Emoji.Name != "❤️" //heart, weird, it can't accept unicode code
                         ) continue;
 
-                    var usersReacted = await message.GetReactionsAsync(reaction.Emoji);
+                    var usersReacted = (await message.GetReactionsAsync(reaction.Emoji)).ToList();
+
+                    if (!starboardAllowOwnReacts)
+                        usersReacted.RemoveAll(a => a.Id == message.Author.Id);
+                    
                     if (usersReacted.Count >= starboardEmoteLimit && reacts < usersReacted.Count)
                     {
                         em = reaction.Emoji;
                         reacts = usersReacted.Count;
                     }
+                    foreach (DiscordUser user in usersReacted)
+                        if (!usersReactedIDs.Contains(user.Id))
+                            usersReactedIDs.Add(user.Id);
                 }
 
                 if (em != null)
@@ -1158,38 +1208,34 @@ namespace JosephSeedBot
                     dmb.AddEmbed(builder.Build());
                     dmb.Content = $"The message got {Formatter.Bold(reacts + "x")} {em} | Posted in {channelMessage.Mention}";
 
-                    XDocument doc = XDocument.Load(m_Path + @"/" + starboardFile);
-                    XElement xmlMessage = doc.Element("Starboard").Elements("Message").Where(m => m.Attribute("ID").Value == message.Id.ToString()).SingleOrDefault();
-                    if (xmlMessage == null)
-                    {
-                        DiscordMessage starboardMessage = await channel.SendMessageAsync(dmb);
-
-                        doc.Element("Starboard").Add(new XElement("Message", 
-                            new XAttribute("ID", message.Id.ToString()), 
-                            new XAttribute("StarboardID", starboardMessage.Id.ToString()), 
-                            new XAttribute("AuthorID", message.Author.Id),
-                            new XAttribute("Ticks", DateTime.Now.Ticks.ToString()),
-                            new XAttribute("ReactsCount", reacts.ToString()),
-                            new XAttribute("Author", $"{message.Author.Username}#{message.Author.Discriminator}")
-                            ));
-                        doc.Save(m_Path + @"/" + starboardFile);
-                    }
-                    else
+                    if (starboardData.ContainsKey(message.Id))
                     {
                         try
                         {
-                            ulong origMessID = ulong.Parse(xmlMessage.Attribute("StarboardID").Value);
-                            var origMess = await channel.GetMessageAsync(origMessID);
+                            var origMess = await channel.GetMessageAsync(starboardData[message.Id].StarboardID);
                             await origMess.ModifyAsync(dmb);
 
-                            xmlMessage.Attribute("ReactsCount").Value = reacts.ToString();
-                            doc.Save(m_Path + @"/" + starboardFile);
+                            starboardData[message.Id].ReactsCount = reacts;
+                            starboardData[message.Id].UsersReacted = usersReactedIDs;
                         }
-                        catch (Exception)
+                        catch(Exception)
                         {
-                            xmlMessage.Remove();
-                            doc.Save(m_Path + @"/" + starboardFile);
+                            starboardData.Remove(message.Id);
                         }
+                    }
+                    else
+                    {
+                        DiscordMessage starboardMessage = await channel.SendMessageAsync(dmb);
+
+                        Starboard st = new();
+                        st.ChannelID = message.ChannelId;
+                        st.StarboardID = starboardMessage.Id;
+                        st.AuthorID = message.Author.Id;
+                        st.Ticks = DateTime.Now.Ticks;
+                        st.ReactsCount = reacts;
+                        st.Author = $"{message.Author.Username}#{message.Author.Discriminator}";
+                        st.UsersReacted = usersReactedIDs;
+                        starboardData.Add(message.Id, st);
                     }
                 }
             }
@@ -1505,48 +1551,86 @@ namespace JosephSeedBot
 
         public static async Task<DiscordEmbed> ShowStarboardAsync(DiscordGuild guild, DiscordUser user)
         {
-            XDocument doc = XDocument.Load(m_Path + @"/" + starboardFile);
-            IEnumerable<XElement> xmlMessages = doc.Element("Starboard").Elements("Message");
             DiscordEmbedBuilder builder = new();
 
             if (user == null)
             {
-                Dictionary<string, int> authors = new();
-
-                foreach (XElement xmlMess in xmlMessages)
-                {
-                    string id = xmlMess.Attribute("AuthorID").Value;
-                    if (authors.ContainsKey(id))
-                        authors[id]++;
-                    else
-                        authors.Add(id, 1);
-                }
-
-                var sortedDict = from entry in authors orderby entry.Value descending select entry;
-
-                int num = authors.Count;
-                if (authors.Count > 10)
-                    num = 10;
-
                 builder.WithTitle($"Leaderboard");
                 builder.WithThumbnail("https://i.ibb.co/CQvbvDq/trophy-1f3c6.png");
                 builder.WithColor(DiscordColor.Gold);
-                builder.WithDescription($"There are {Formatter.Bold(xmlMessages.Count().ToString())} starboarded messages.");
+                builder.WithDescription($"There are {Formatter.Bold(starboardData.Count().ToString())} starboarded messages.");
 
-                string desc = "";
-                for (int i = 0; i < num; i++)
+                Dictionary<ulong, int> authors = new();
+                Dictionary<ulong, int> authorsRecv = new();
+                Dictionary<ulong, int> messages = new();
+                Dictionary<ulong, ulong> channels = new();
+                Dictionary<ulong, int> usersReacted = new();
+
+                foreach (KeyValuePair<ulong, Starboard> sd in starboardData)
                 {
-                    DiscordMember member = await guild.GetMemberAsync(ulong.Parse(sortedDict.ElementAt(i).Key));
-                    desc += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} ({Formatter.Bold(sortedDict.ElementAt(i).Value.ToString())} starboarded posts){Environment.NewLine}";
+                    if (authors.ContainsKey(sd.Value.AuthorID))
+                        authors[sd.Value.AuthorID]++;
+                    else
+                        authors.Add(sd.Value.AuthorID, 1);
+
+                    if (authorsRecv.ContainsKey(sd.Value.AuthorID))
+                        authorsRecv[sd.Value.AuthorID] += sd.Value.ReactsCount;
+                    else
+                        authorsRecv.Add(sd.Value.AuthorID, sd.Value.ReactsCount);
+
+                    messages.Add(sd.Key, sd.Value.ReactsCount);
+                    channels.Add(sd.Key, sd.Value.ChannelID);
+
+                    foreach (ulong userReacted in sd.Value.UsersReacted)
+                        if (usersReacted.ContainsKey(userReacted))
+                            usersReacted[userReacted]++;
+                        else
+                            usersReacted.Add(userReacted, 1);
                 }
 
-                builder.AddField("Top members", desc);
+                var sortedAuthors = from entry in authors orderby entry.Value descending select entry;
+                var sortedMessages = from entry in messages orderby entry.Value descending select entry;
+                var sortedUsersReacted = from entry in usersReacted orderby entry.Value descending select entry;
 
-                // messages highest reacts count
+                int numAuthors = authors.Count;
+                if (authors.Count > 10)
+                    numAuthors = 10;
+
+                int numMessages = messages.Count;
+                if (messages.Count > 3)
+                    numMessages = 3;
+
+                int numUsersReacted = usersReacted.Count;
+                if (usersReacted.Count > 3)
+                    numUsersReacted = 3;
+
+                string descMessages = "";
+                for (int i = 0; i < numMessages; i++)
+                {
+                    string url = $"https://discord.com/channels/{guild.Id}/{channels[sortedMessages.ElementAt(i).Key]}/{sortedMessages.ElementAt(i).Key}";
+                    descMessages += $"{Formatter.Bold($"#{i + 1}")} {Formatter.MaskedUrl(sortedMessages.ElementAt(i).Key.ToString(), new(url))} ({Formatter.Bold(sortedMessages.ElementAt(i).Value.ToString())} reactions){Environment.NewLine}";
+                }
+                builder.AddField("Top messages", descMessages);
+
+                string descAuthors = "";
+                for (int i = 0; i < numAuthors; i++)
+                {
+                    DiscordMember member = await guild.GetMemberAsync(sortedAuthors.ElementAt(i).Key);
+                    descAuthors += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} ({Formatter.Bold(sortedAuthors.ElementAt(i).Value.ToString())} posts, has {Formatter.Bold(authorsRecv[sortedAuthors.ElementAt(i).Key].ToString())} reacts){Environment.NewLine}";
+                }
+                builder.AddField("Top members", descAuthors);
+
+                string descUsersReacted = "";
+                for (int i = 0; i < numUsersReacted; i++)
+                {
+                    DiscordMember member = await guild.GetMemberAsync(sortedUsersReacted.ElementAt(i).Key);
+                    descUsersReacted += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} ({Formatter.Bold(sortedUsersReacted.ElementAt(i).Value.ToString())} reacts given){Environment.NewLine}";
+                }
+                builder.AddField("Top givers", descUsersReacted);
             }
             else
             {
-                IEnumerable<XElement> memberElms = xmlMessages.Where(e => e.Attribute("AuthorID").Value == user.Id.ToString());
+                IEnumerable<Starboard> memberElms = starboardData.Values.Where(s => s.AuthorID == user.Id);
                 int cnt = memberElms.Count();
 
                 builder.WithTitle($"{user.Username}#{user.Discriminator}");
@@ -2015,7 +2099,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Banned user");
-            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
             builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -2052,7 +2136,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Unbanned user");
-            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unbanned.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unbanned.");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
@@ -2108,7 +2192,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Ban status");
-            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} banned.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} banned.");
             builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
             builder.AddField("Left", $"{Formatter.Bold(left)}");
             builder.AddField("Banned on", bannedOn);
@@ -2157,7 +2241,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Mutted user");
-            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
             builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -2194,7 +2278,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Unmutted user");
-            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unmutted.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unmutted.");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
@@ -2249,7 +2333,7 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Mute status");
-            builder.WithDescription($"User {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} mutted.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} mutted.");
             builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
             builder.AddField("Left", $"{Formatter.Bold(left)}");
             builder.AddField("Mutted on", bannedOn);
@@ -3105,6 +3189,10 @@ namespace JosephSeedBot
 
     struct OwnCommand
     {
+        public bool Respond { set; get; }
+
+        public bool ViaMention { set; get; }
+
         public bool Embed { set; get; }
 
         public string EmbedTitle { set; get; }
@@ -3126,5 +3214,26 @@ namespace JosephSeedBot
         public string Val { set; get; }
 
         public List<KeyValuePair<string, string>> Fields { set; get; }
+
+        public List<string> Files { set; get; }
+
+        public List<string> SelectRandom { set; get; }
+    }
+
+    class Starboard
+    {
+        public ulong StarboardID { set; get; }
+
+        public ulong AuthorID { set; get; }
+
+        public ulong ChannelID { set; get; }
+
+        public long Ticks { set; get; }
+
+        public int ReactsCount { set; get; }
+
+        public string Author { set; get; }
+
+        public List<ulong> UsersReacted { set; get; }
     }
 }
