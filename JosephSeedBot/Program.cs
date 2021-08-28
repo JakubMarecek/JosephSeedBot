@@ -27,7 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        public const string version = "20210827-2200";
+        public const string version = "20210828-1330";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -1282,7 +1282,7 @@ namespace JosephSeedBot
                         if (nowTicks - warnMessages[mChID].LastTicks < hrTicks.Ticks && warnMessages[mChID].Messages >= warnMessages[mChID].MaxMessages)
                             return;
 
-                        if (nowTicks - warnMessages[mChID].LastTicks > hrTicks.Ticks && warnMessages[mChID].Messages >= warnMessages[mChID].MaxMessages)
+                        if (nowTicks - warnMessages[mChID].LastTicks > hrTicks.Ticks)
                             warnMessages[mChID].Messages = 0;
 
                         warnMessages[mChID].Messages++;
