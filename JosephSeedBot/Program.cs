@@ -27,6 +27,7 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
+        private const bool runningAsTest = true;
         public const string version = "20210906-1200";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
@@ -34,21 +35,21 @@ namespace JosephSeedBot
         public const ulong cultEmote = 847021965737852938;
         public const ulong happyFatherEmote = 874946532615544842;
         public const ulong boostEmote = 854413314699034645;
-        const ulong fc3Emote = 847021965737852938;
+        const ulong fc3Emote = 847021965737852938; // todo
         const ulong fc4Emote = 849182631350370354;
         const ulong fc5Emote = 849182642741051433;
         const ulong fcndEmote = 849182651181039627;
-        public const ulong HighwaymenEmote = 864442497970995202;
+        /*public const ulong HighwaymenEmote = 864442497970995202;
         public const ulong ScavengersEmote = 864434993941053452;
-        const ulong ResistanceEmote = 864450915673964554;
-        const ulong PagansRoyalArmyEmote = 864833364536066129;
-        const ulong GoldenPathEmote = 864443010619670558;
-        const ulong PiratesEmote = 864443453348642836;
-        const ulong PrivateersEmote = 864438016427556874;
-        const ulong RakyatEmote = 864436081746640906;
-        const ulong UFLLEmote = 864425597106913281;
-        const ulong APREmote = 864425544464465920;
-        const ulong KriegerCorpEmote = 864560862579654697;
+        public const ulong ResistanceEmote = 864450915673964554;
+        public const ulong PagansRoyalArmyEmote = 864833364536066129;
+        public const ulong GoldenPathEmote = 864443010619670558;
+        public const ulong PiratesEmote = 864443453348642836;
+        public const ulong PrivateersEmote = 864438016427556874;
+        public const ulong RakyatEmote = 864436081746640906;
+        public const ulong UFLLEmote = 864425597106913281;
+        public const ulong APREmote = 864425544464465920;
+        public const ulong KriegerCorpEmote = 864560862579654697;*/
         const ulong outof10Emote = 846440950820634694;
 
         public const ulong channelWelcome = 846424999522467914;
@@ -75,7 +76,7 @@ namespace JosephSeedBot
         const ulong modderRole = 846438522202095716;
         public const ulong mutedRole = 846464430850310144;
 
-        const ulong facHighwaymenRole = 864478080219086868;
+        /*const ulong facHighwaymenRole = 864478080219086868;
         const ulong facScavengersRole = 864477924367269916;
         const ulong facEdensGateRole = 864478800329572373;
         const ulong facResistanceRole = 864478710027517972;
@@ -87,7 +88,7 @@ namespace JosephSeedBot
         const ulong facUFLLRole = 864480442975256588;
         const ulong facAPRRole = 864480536843780116;
         const ulong facKriegerCorpRole = 864584849423990822;
-        const ulong nsfwRole = 847024393280290846;
+        const ulong nsfwRole = 847024393280290846;*/
 
         //readonly string[] piratedKeywords = new string[] { "cracked game", "cracked version", "pirated game", "pirated version", "pirated copy", "cracked copy", "crack game", "crack link" };
 
@@ -113,6 +114,7 @@ namespace JosephSeedBot
         public static string starboardSince = "";
         public static string topTalkersSince = "";
         private Dictionary<ulong, int> countdownCnt = new();
+        public static List<FactionRoles> factionRoles = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -207,17 +209,6 @@ namespace JosephSeedBot
             _client.GuildAvailable += Client_GuildAvailable;
             _client.ClientErrored += Client_ClientError;
 
-            _client.MessageCreated += Client_MessageCreated;
-            _client.MessageDeleted += Client_MessageDeleted;
-            _client.MessageUpdated += Client_MessageUpdated;
-            _client.GuildMemberAdded += Client_GuildMemberAdded;
-            _client.GuildMemberRemoved += Client_GuildMemberRemoved;
-            _client.GuildBanAdded += Client_GuildBanAdded;
-            _client.GuildBanRemoved += Client_GuildBanRemoved;
-            _client.Ready += Client_Ready;
-            _client.GuildMemberUpdated += Client_GuildMemberUpdated;
-            _client.MessageReactionAdded += Client_MessageReactionAdded;
-            _client.MessageReactionRemoved += Client_MessageReactionRemoved;
             _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
 
             _commands = _client.UseCommandsNext(new CommandsNextConfiguration
@@ -229,8 +220,27 @@ namespace JosephSeedBot
             _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
             _commands.RegisterCommands<InfoModule>();
 
-            _slash = _client.UseSlashCommands();
-            _slash.RegisterCommands<SlashCommands>();
+            if (runningAsTest)
+            {
+                Settings_Tick(null, null);
+            }
+            if (!runningAsTest)
+            {
+                _client.MessageCreated += Client_MessageCreated;
+                _client.MessageDeleted += Client_MessageDeleted;
+                _client.MessageUpdated += Client_MessageUpdated;
+                _client.GuildMemberAdded += Client_GuildMemberAdded;
+                _client.GuildMemberRemoved += Client_GuildMemberRemoved;
+                _client.GuildBanAdded += Client_GuildBanAdded;
+                _client.GuildBanRemoved += Client_GuildBanRemoved;
+                _client.Ready += Client_Ready;
+                _client.GuildMemberUpdated += Client_GuildMemberUpdated;
+                _client.MessageReactionAdded += Client_MessageReactionAdded;
+                _client.MessageReactionRemoved += Client_MessageReactionRemoved;
+
+                _slash = _client.UseSlashCommands();
+                _slash.RegisterCommands<SlashCommands>();
+            }
 
             await _client.ConnectAsync();
 
@@ -494,7 +504,9 @@ namespace JosephSeedBot
 
         private void First_Tick(object source, ElapsedEventArgs e)
         {
-            return;
+            if (runningAsTest)
+                return;
+
             if (File.Exists(m_Path + @"/" + membersFile))
             {
                 XDocument doc3 = XDocument.Load(m_Path + @"/" + membersFile);
@@ -995,6 +1007,23 @@ namespace JosephSeedBot
                 }
                 xmlStarboard.Add(xmlMessages);
                 xmlStarboard.Save(m_Path + @"/" + starboardFile);
+
+                // *****************************************
+
+                factionRoles.Clear();
+                XDocument docRoles = XDocument.Load(m_Path + @"/a_rolesfactions.xml");
+                IEnumerable<XElement> rootRoles = docRoles.Element("RolesFactions").Elements("RoleFaction");
+                foreach (XElement rootRole in rootRoles)
+                {
+                    FactionRoles fr = new();
+                    fr.InternalName = rootRole.Attribute("InternalName").Value;
+                    fr.Name = rootRole.Attribute("Name").Value;
+                    fr.Description = rootRole.Attribute("Description").Value;
+                    fr.URL = rootRole.Attribute("URL").Value;
+                    fr.Emote = ulong.Parse(rootRole.Attribute("Emote").Value);
+                    fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
+                    factionRoles.Add(fr);
+                }
             }
             catch (Exception ex)
             {
@@ -1033,7 +1062,7 @@ namespace JosephSeedBot
 
         private async Task Client_MessageReactionAdded(DiscordClient s, MessageReactionAddEventArgs e)
         {
-            _ = Task.Run(async () =>
+            /*_ = Task.Run(async () =>
             {
                 if (e.Message.Id == rolesMessageID)
                 {
@@ -1053,7 +1082,7 @@ namespace JosephSeedBot
                     if (e.Emoji.Id == APREmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
                     if (e.Emoji.Id == KriegerCorpEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
                 }
-            });
+            });*/
 
             _ = Task.Run(async () =>
             {
@@ -1065,7 +1094,7 @@ namespace JosephSeedBot
 
         private async Task Client_MessageReactionRemoved(DiscordClient s, MessageReactionRemoveEventArgs e)
         {
-            _ = Task.Run(async () =>
+            /*_ = Task.Run(async () =>
             {
                 if (e.Message.Id == rolesMessageID)
                 {
@@ -1085,7 +1114,7 @@ namespace JosephSeedBot
                     if (e.Emoji.Id == APREmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facAPRRole).Single());
                     if (e.Emoji.Id == KriegerCorpEmote) await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
                 }
-            });
+            });*/
 
             _ = Task.Run(async () =>
             {
@@ -1097,7 +1126,32 @@ namespace JosephSeedBot
 
         private async Task Client_ComponentInteractionCreated(DiscordClient sender, ComponentInteractionCreateEventArgs e)
         {
-            if (e.Id == "dsc")
+            if (e.Id == "btnShowFactions")
+            {
+                string roles = "";
+                foreach (DiscordRole discordRole in ((DiscordMember)e.User).Roles)
+                {
+                    roles += (roles == "" ? "" : ", ") + discordRole.Name;
+                }
+
+                DiscordFollowupMessageBuilder builder = new();
+                builder.AsEphemeral(true);
+                builder.WithContent("These are your currently selected roles: " + roles);
+                await e.Interaction.CreateFollowupMessageAsync(builder);
+            }
+
+            foreach (FactionRoles fr in factionRoles)
+            {
+                if (e.Id == "btnAddFaction" + fr.InternalName)
+                {
+                    var user = e.User as DiscordMember;
+                    await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == fr.RoleID).Single());
+                }
+            }
+
+            await Task.CompletedTask;
+
+            /*if (e.Id == "dsc")
             {
                 await e.Interaction.CreateResponseAsync(InteractionResponseType.DeferredMessageUpdate);
 
@@ -1131,7 +1185,7 @@ namespace JosephSeedBot
                 await ((DiscordMember)e.Interaction.User).SendMessageAsync($"Hi, thank you for trying it!");
             }
 
-            await Task.CompletedTask;
+            await Task.CompletedTask;*/
         }
 
         private Task Client_GuildAvailable(DiscordClient sender, GuildCreateEventArgs e)
@@ -2120,8 +2174,8 @@ namespace JosephSeedBot
             DiscordSelectComponent dsc = new("dsc", "Select what FC you like...", options);
 
             List<DiscordSelectComponentOption> options2 = new();
-            options2.Add(new("Highwaymen", "highwaymen", "Nationwide confederation of marauders", false, new(Program.HighwaymenEmote)));
-            options2.Add(new("Scavengers", "scavengers", "People of Hope County who survived the Collapse", false, new(Program.ScavengersEmote)));
+            options2.Add(new("Highwaymen", "highwaymen", "Nationwide confederation of marauders", false));
+            options2.Add(new("Scavengers", "scavengers", "People of Hope County who survived the Collapse", false));
             DiscordSelectComponent dsc2 = new("dsc2", "Select what role you want...", options2, false, 1, options2.Count);
 
             DiscordButtonComponent btn = new(ButtonStyle.Danger, "btn", "Remove all roles");
@@ -2136,6 +2190,41 @@ namespace JosephSeedBot
             a.AddComponents(btn2);
 
             await ctx.Channel.SendMessageAsync(a);
+        }
+
+        [Command("roles")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task RolesAsync(CommandContext ctx)
+        {
+            string msg = "";
+            msg += $"{Formatter.Bold("Show your favorite faction!")}{Environment.NewLine}";
+            msg += $"Assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}{Environment.NewLine}";
+            msg += $"To add a role, click on the corresponding green button. To remove the role, click on the red button. Grey button is for more info about the faction.{Environment.NewLine}{Environment.NewLine}";
+            msg += $"Sometimes the Joseph bot can be offline, so please wait till it'll be online again.{Environment.NewLine}";
+
+            DiscordMessage topMsg = await ctx.Channel.SendMessageAsync(msg);
+
+            await Task.Delay(1000);
+
+            foreach (FactionRoles fr in Program.factionRoles)
+            {
+                DiscordButtonComponent btnAdd = new(ButtonStyle.Success, $"btnAddFaction{fr.InternalName}", "Add the role");
+                DiscordButtonComponent btnRemove = new(ButtonStyle.Danger, $"btnRemoveFaction{fr.InternalName}", "Remove the role");
+                DiscordLinkButtonComponent btnLink = new(fr.URL, "More info");
+
+                DiscordMessageBuilder dmbf = new();
+                dmbf.Content = $"{Formatter.Bold("- - - - - - - - - - - - - - - - - -")}{Environment.NewLine}{Environment.NewLine}{DiscordEmoji.FromGuildEmote(ctx.Client, fr.Emote)} {Formatter.Bold(fr.Name)}{Environment.NewLine}{fr.Description}";
+                dmbf.AddComponents(btnAdd, btnRemove, btnLink);
+                await ctx.Channel.SendMessageAsync(dmbf);
+
+                await Task.Delay(1000);
+            }
+
+            DiscordMessageBuilder dmb = new();
+            dmb.Content = $"{Formatter.Bold("- - - - - - - - - - - - - - - - - -")}{Environment.NewLine}Go to top: {topMsg.JumpLink }";
+            dmb.AddComponents(new DiscordButtonComponent(ButtonStyle.Success, $"btnShowFactions", "Show my factions"));
+            await ctx.Channel.SendMessageAsync(dmb);
         }
 
         [Command("saychannel")]
@@ -2253,6 +2342,9 @@ namespace JosephSeedBot
                 await ctx.Channel.SendMessageAsync("Nothing to delete.");
             else
                 await ctx.Channel.DeleteMessagesAsync(messages, reason == "" ? "Messages deleted using bot." : reason);
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} {limit} messages deleted!");
         }
 
         [Command("ban")]
@@ -3435,5 +3527,20 @@ namespace JosephSeedBot
         public string Author { set; get; }
 
         public List<ulong> UsersReacted { set; get; }
+    }
+
+    struct FactionRoles
+    {
+        public ulong Emote { set; get; }
+
+        public string Name { set; get; }
+
+        public string Description { set; get; }
+
+        public string URL { set; get; }
+
+        public string InternalName { set; get; }
+
+        public ulong RoleID { set; get; }
     }
 }
