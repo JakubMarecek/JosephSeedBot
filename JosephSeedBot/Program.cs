@@ -27,15 +27,15 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        private const bool runningAsTest = true;
-        public const string version = "20210906-1200";
+        private const bool runningAsTest = false;
+        public const string version = "20210911-0130";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
         public const ulong cultEmote = 847021965737852938;
         public const ulong happyFatherEmote = 874946532615544842;
         public const ulong boostEmote = 854413314699034645;
-        const ulong fc3Emote = 847021965737852938; // todo
+        const ulong fc3Emote = 886003709291663370;
         const ulong fc4Emote = 849182631350370354;
         const ulong fc5Emote = 849182642741051433;
         const ulong fcndEmote = 849182651181039627;
@@ -1029,7 +1029,9 @@ namespace JosephSeedBot
                     fr.Description = rootRole.Attribute("Description").Value;
                     fr.Game = rootRole.Attribute("Game").Value;
                     fr.URL = rootRole.Attribute("URL").Value;
-                    fr.Emote = ulong.Parse(rootRole.Attribute("Emote").Value);
+                    fr.FactionIcon = rootRole.Attribute("FactionIcon").Value;
+                    fr.GameEmoji = ulong.Parse(rootRole.Attribute("GameEmoji").Value);
+                    fr.EmoteStr = rootRole.Attribute("EmoteStr").Value;
                     fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
                     factionRoles.Add(fr);
                 }
@@ -1156,10 +1158,14 @@ namespace JosephSeedBot
             {
                 await e.Interaction.CreateResponseAsync(InteractionResponseType.DeferredMessageUpdate);
 
-                foreach (Roles fr in factionRoles)
+                var user = e.User as DiscordMember;
+
+                foreach (DiscordRole discordRole in user.Roles)
                 {
-                    var user = e.User as DiscordMember;
-                    await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == fr.RoleID).Single());
+                    if (factionRoles.Any(f => f.RoleID == discordRole.Id))
+                    {
+                        await user.RevokeRoleAsync(discordRole);
+                    }
                 }
 
                 //await ((DiscordMember)e.Interaction.User).SendMessageAsync("All your faction roles were removed.");
@@ -2268,25 +2274,39 @@ namespace JosephSeedBot
             {
                 DiscordButtonComponent btnAdd = new(ButtonStyle.Success, $"btnAddFaction{fr.InternalName}", "Add");
                 DiscordButtonComponent btnRemove = new(ButtonStyle.Danger, $"btnRemoveFaction{fr.InternalName}", "Remove");
-                DiscordLinkButtonComponent btnLink = new(fr.URL, "More info");
                 
                 DiscordRole role = ctx.Guild.GetRole(fr.RoleID);
                 DiscordEmoji emoji = null;
-                if (fr.Emote != 0)
-                    emoji = DiscordEmoji.FromGuildEmote(ctx.Client, fr.Emote);
+                if (fr.GameEmoji != 0)
+                    emoji = DiscordEmoji.FromGuildEmote(ctx.Client, fr.GameEmoji);
 
                 DiscordEmbedBuilder builder = new();
                 builder.WithDescription(fr.Description);
-                builder.WithTitle($"{emoji ?? ""} {role.Name}" + (fr.Game != "" ? $" ({fr.Game})" : ""));
-                if (emoji != null) builder.WithThumbnail(emoji.Url);
+                builder.WithTitle($"{emoji ?? ""}{(fr.EmoteStr != "" ? fr.EmoteStr : "")} {role.Name}" + (fr.Game != "" ? $" ({fr.Game})" : ""));
+                if (fr.FactionIcon != "") builder.WithThumbnail($"attachment://{fr.FactionIcon}");
                 builder.WithColor(role.Color);
 
                 DiscordMessageBuilder dmbf = new();
                 dmbf.Content = spacer;
                 dmbf.AddEmbed(builder.Build());
-                dmbf.AddComponents(btnAdd, btnRemove, btnLink);
+                if (fr.URL == "")
+                    dmbf.AddComponents(btnAdd, btnRemove);
+                else
+                {
+                    dmbf.AddComponents(btnAdd, btnRemove, new DiscordLinkButtonComponent(fr.URL, "More info"));
+                }
+
+                Stream str = null;
+                if (fr.FactionIcon != "")
+                {
+                    str = File.Open(Program.m_Path + @"/" + fr.FactionIcon, FileMode.Open);
+                    dmbf.WithFile(fr.FactionIcon, str);
+                }
+
                 await ctx.Channel.SendMessageAsync(dmbf);
-                
+
+                if (str != null) str.Dispose();
+
                 await Task.Delay(1000);
             }
 
@@ -2297,7 +2317,7 @@ namespace JosephSeedBot
 
             await Task.Delay(1000);
 
-            await ctx.Channel.SendMessageAsync($"{spacer}{Environment.NewLine}Go to top: {topMsg.JumpLink }");
+            await ctx.Channel.SendMessageAsync($"{spacer}{Environment.NewLine}Go to top: {topMsg.JumpLink}");
         }
 
         [Command("saychannel")]
@@ -3604,7 +3624,11 @@ namespace JosephSeedBot
 
     struct Roles
     {
-        public ulong Emote { set; get; }
+        public ulong GameEmoji { set; get; }
+
+        public string FactionIcon { set; get; }
+
+        public string EmoteStr { set; get; }
 
         public string Description { set; get; }
 
