@@ -51,6 +51,7 @@ namespace JosephSeedBot
         public const ulong APREmote = 864425544464465920;
         public const ulong KriegerCorpEmote = 864560862579654697;*/
         const ulong outof10Emote = 846440950820634694;
+        public const ulong starEmote = 846442013104406618;
 
         public const ulong channelWelcome = 846424999522467914;
         const ulong channelGoodbye = 854261305736167474;
@@ -69,7 +70,7 @@ namespace JosephSeedBot
         const ulong channelInfoBoostTier = 866572932104847360;
         const ulong channelInfoStickers = 870806743674945556;
 
-        const ulong rolesMessageID = 864459260587278336;
+        //const ulong rolesMessageID = 864459260587278336;
 
         public const ulong adminRole = 846430046335795210;
         const ulong boostRole = 847148866905964567;
@@ -114,7 +115,7 @@ namespace JosephSeedBot
         public static string starboardSince = "";
         public static string topTalkersSince = "";
         private Dictionary<ulong, int> countdownCnt = new();
-        public static List<FactionRoles> factionRoles = new();
+        public static List<Roles> factionRoles = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -124,6 +125,7 @@ namespace JosephSeedBot
         System.Timers.Timer cTimer;
         System.Timers.Timer dTimer;
         System.Timers.Timer eTimer;
+        System.Timers.Timer fTimer;
 
         static void Main(string[] args)
         {
@@ -208,7 +210,6 @@ namespace JosephSeedBot
 
             _client.GuildAvailable += Client_GuildAvailable;
             _client.ClientErrored += Client_ClientError;
-
             _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
 
             _commands = _client.UseCommandsNext(new CommandsNextConfiguration
@@ -590,6 +591,24 @@ namespace JosephSeedBot
             dTimer.Interval = 30000; // tick every 30sec
             dTimer.Enabled = true;
             NexusMods_Tick(null, null);
+
+            fTimer = new System.Timers.Timer();
+            fTimer.Elapsed += new ElapsedEventHandler(DailyText_Tick);
+            fTimer.Interval = 60000 * 10; // tick every 10mins
+            fTimer.Enabled = true;
+            DailyText_Tick(null, null);
+        }
+
+        private async void DailyText_Tick(object source, ElapsedEventArgs e)
+        {
+            if (DateTime.UtcNow.Hour == 12 && dailyText)
+            {
+                var chChat = await _client.GetChannelAsync(dailyTextChannelID);
+                await DailyText(_client, chChat);
+                dailyText = false;
+            }
+            if (DateTime.UtcNow.Hour != 12 && !dailyText)
+                dailyText = true;
         }
 
         private async void Status_Tick(object source, ElapsedEventArgs e)
@@ -745,16 +764,6 @@ namespace JosephSeedBot
 
                 if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
                     await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
-
-
-                if (DateTime.UtcNow.Hour == 12 && dailyText)
-                {
-                    var chChat = await _client.GetChannelAsync(dailyTextChannelID);
-                    await DailyText(_client, chChat);
-                    dailyText = false;
-                }
-                if (DateTime.UtcNow.Hour != 12 && !dailyText)
-                    dailyText = true;
             }
             catch (Exception ex)
             {
@@ -1011,14 +1020,14 @@ namespace JosephSeedBot
                 // *****************************************
 
                 factionRoles.Clear();
-                XDocument docRoles = XDocument.Load(m_Path + @"/a_rolesfactions.xml");
-                IEnumerable<XElement> rootRoles = docRoles.Element("RolesFactions").Elements("RoleFaction");
+                XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
+                IEnumerable<XElement> rootRoles = docRoles.Element("Roles").Elements("Role");
                 foreach (XElement rootRole in rootRoles)
                 {
-                    FactionRoles fr = new();
+                    Roles fr = new();
                     fr.InternalName = rootRole.Attribute("InternalName").Value;
-                    fr.Name = rootRole.Attribute("Name").Value;
                     fr.Description = rootRole.Attribute("Description").Value;
+                    fr.Game = rootRole.Attribute("Game").Value;
                     fr.URL = rootRole.Attribute("URL").Value;
                     fr.Emote = ulong.Parse(rootRole.Attribute("Emote").Value);
                     fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
@@ -1128,24 +1137,68 @@ namespace JosephSeedBot
         {
             if (e.Id == "btnShowFactions")
             {
+                await e.Interaction.CreateResponseAsync(InteractionResponseType.DeferredMessageUpdate);
+
                 string roles = "";
                 foreach (DiscordRole discordRole in ((DiscordMember)e.User).Roles)
                 {
-                    roles += (roles == "" ? "" : ", ") + discordRole.Name;
+                    if (factionRoles.Any(r => r.RoleID == discordRole.Id))
+                        roles += (roles == "" ? "" : ", ") + discordRole.Name;
                 }
 
                 DiscordFollowupMessageBuilder builder = new();
                 builder.AsEphemeral(true);
-                builder.WithContent("These are your currently selected roles: " + roles);
+                builder.WithContent($"These are your currently selected roles: {Formatter.Bold(roles)}");
                 await e.Interaction.CreateFollowupMessageAsync(builder);
             }
 
-            foreach (FactionRoles fr in factionRoles)
+            if (e.Id == "btnRemoveFactions")
+            {
+                await e.Interaction.CreateResponseAsync(InteractionResponseType.DeferredMessageUpdate);
+
+                foreach (Roles fr in factionRoles)
+                {
+                    var user = e.User as DiscordMember;
+                    await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == fr.RoleID).Single());
+                }
+
+                //await ((DiscordMember)e.Interaction.User).SendMessageAsync("All your faction roles were removed.");
+                await e.Interaction.CreateFollowupMessageAsync(new DiscordFollowupMessageBuilder().AsEphemeral(true).WithContent("All your faction roles were removed."));
+            }
+
+            foreach (Roles fr in factionRoles)
             {
                 if (e.Id == "btnAddFaction" + fr.InternalName)
                 {
+                    await e.Interaction.CreateResponseAsync(InteractionResponseType.DeferredMessageUpdate);
+
                     var user = e.User as DiscordMember;
                     await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == fr.RoleID).Single());
+
+                    DiscordRole role = e.Guild.GetRole(fr.RoleID);
+                    string msg;
+                    if (fr.Game == "")
+                        msg = $"The role {Formatter.Bold(role.Name)} was added.";
+                    else
+                        msg = $"The faction role {Formatter.Bold(role.Name)} from {Formatter.Bold(fr.Game)} was added.";
+                    //await ((DiscordMember)e.Interaction.User).SendMessageAsync(msg);
+                    await e.Interaction.CreateFollowupMessageAsync(new DiscordFollowupMessageBuilder().AsEphemeral(true).WithContent(msg));
+                }
+                if (e.Id == "btnRemoveFaction" + fr.InternalName)
+                {
+                    await e.Interaction.CreateResponseAsync(InteractionResponseType.DeferredMessageUpdate);
+
+                    var user = e.User as DiscordMember;
+                    await user.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == fr.RoleID).Single());
+
+                    DiscordRole role = e.Guild.GetRole(fr.RoleID);
+                    string msg;
+                    if (fr.Game == "")
+                        msg = $"The role {Formatter.Bold(role.Name)} was removed.";
+                    else
+                        msg = $"The faction role {Formatter.Bold(role.Name)} from {Formatter.Bold(fr.Game)} was removed.";
+                    //await ((DiscordMember)e.Interaction.User).SendMessageAsync(msg);
+                    await e.Interaction.CreateFollowupMessageAsync(new DiscordFollowupMessageBuilder().AsEphemeral(true).WithContent(msg));
                 }
             }
 
@@ -2197,34 +2250,54 @@ namespace JosephSeedBot
         [RequirePermissions(Permissions.Administrator)]
         public async Task RolesAsync(CommandContext ctx)
         {
+            string spacer = Formatter.Bold("- - - - - - - - - - - - - - - - - -");
+
+            DiscordEmoji emojiStar = DiscordEmoji.FromGuildEmote(ctx.Client, Program.starEmote);
+
             string msg = "";
-            msg += $"{Formatter.Bold("Show your favorite faction!")}{Environment.NewLine}";
+            msg += $"{emojiStar}{Formatter.Bold("Show your favorite faction!")}{emojiStar}{Environment.NewLine}";
             msg += $"Assign a role with a faction from Far Cry games you like and show it to other members.{Environment.NewLine}{Environment.NewLine}";
-            msg += $"To add a role, click on the corresponding green button. To remove the role, click on the red button. Grey button is for more info about the faction.{Environment.NewLine}{Environment.NewLine}";
+            msg += $"To add a role, click on the corresponding green button. To remove the role, click on the red button. Grey button is for show more info about the faction, it'll redirect you to Far Cry Wiki.{Environment.NewLine}{Environment.NewLine}";
             msg += $"Sometimes the Joseph bot can be offline, so please wait till it'll be online again.{Environment.NewLine}";
 
             DiscordMessage topMsg = await ctx.Channel.SendMessageAsync(msg);
 
             await Task.Delay(1000);
 
-            foreach (FactionRoles fr in Program.factionRoles)
+            foreach (Roles fr in Program.factionRoles)
             {
-                DiscordButtonComponent btnAdd = new(ButtonStyle.Success, $"btnAddFaction{fr.InternalName}", "Add the role");
-                DiscordButtonComponent btnRemove = new(ButtonStyle.Danger, $"btnRemoveFaction{fr.InternalName}", "Remove the role");
+                DiscordButtonComponent btnAdd = new(ButtonStyle.Success, $"btnAddFaction{fr.InternalName}", "Add");
+                DiscordButtonComponent btnRemove = new(ButtonStyle.Danger, $"btnRemoveFaction{fr.InternalName}", "Remove");
                 DiscordLinkButtonComponent btnLink = new(fr.URL, "More info");
+                
+                DiscordRole role = ctx.Guild.GetRole(fr.RoleID);
+                DiscordEmoji emoji = null;
+                if (fr.Emote != 0)
+                    emoji = DiscordEmoji.FromGuildEmote(ctx.Client, fr.Emote);
+
+                DiscordEmbedBuilder builder = new();
+                builder.WithDescription(fr.Description);
+                builder.WithTitle($"{emoji ?? ""} {role.Name}" + (fr.Game != "" ? $" ({fr.Game})" : ""));
+                if (emoji != null) builder.WithThumbnail(emoji.Url);
+                builder.WithColor(role.Color);
 
                 DiscordMessageBuilder dmbf = new();
-                dmbf.Content = $"{Formatter.Bold("- - - - - - - - - - - - - - - - - -")}{Environment.NewLine}{Environment.NewLine}{DiscordEmoji.FromGuildEmote(ctx.Client, fr.Emote)} {Formatter.Bold(fr.Name)}{Environment.NewLine}{fr.Description}";
+                dmbf.Content = spacer;
+                dmbf.AddEmbed(builder.Build());
                 dmbf.AddComponents(btnAdd, btnRemove, btnLink);
                 await ctx.Channel.SendMessageAsync(dmbf);
-
+                
                 await Task.Delay(1000);
             }
 
             DiscordMessageBuilder dmb = new();
-            dmb.Content = $"{Formatter.Bold("- - - - - - - - - - - - - - - - - -")}{Environment.NewLine}Go to top: {topMsg.JumpLink }";
-            dmb.AddComponents(new DiscordButtonComponent(ButtonStyle.Success, $"btnShowFactions", "Show my factions"));
+            dmb.Content = $"{spacer}{Environment.NewLine}To see all your selected factions or remove all of them, use these buttons:";
+            dmb.AddComponents(new DiscordButtonComponent(ButtonStyle.Primary, $"btnShowFactions", "Show my factions"), new DiscordButtonComponent(ButtonStyle.Danger, $"btnRemoveFactions", "Remove all my factions"));
             await ctx.Channel.SendMessageAsync(dmb);
+
+            await Task.Delay(1000);
+
+            await ctx.Channel.SendMessageAsync($"{spacer}{Environment.NewLine}Go to top: {topMsg.JumpLink }");
         }
 
         [Command("saychannel")]
@@ -3529,13 +3602,13 @@ namespace JosephSeedBot
         public List<ulong> UsersReacted { set; get; }
     }
 
-    struct FactionRoles
+    struct Roles
     {
         public ulong Emote { set; get; }
 
-        public string Name { set; get; }
-
         public string Description { set; get; }
+
+        public string Game { set; get; }
 
         public string URL { set; get; }
 
