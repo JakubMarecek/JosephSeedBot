@@ -28,7 +28,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20210911-0130";
+        public const string version = "20210913-1500";
         const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
         const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
 
@@ -58,7 +58,6 @@ namespace JosephSeedBot
         const ulong channelChat = 846424999522467910;
         public const ulong channelRules = 846424999522467912;
         public const ulong channelRoles = 864459166668029962;
-        const ulong channelMessagesEdits = 874748014764376064;
         const ulong channelTesting = 847036191106269184;
         const ulong channelNexusMods = 877606221471965204;
         const ulong channelStarboard = 877887634939211776;
@@ -116,6 +115,8 @@ namespace JosephSeedBot
         public static string topTalkersSince = "";
         private Dictionary<ulong, int> countdownCnt = new();
         public static List<Roles> factionRoles = new();
+        private ulong messageEditsChannelID = 0;
+        private List<ulong> messageEditsDisabled = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -257,7 +258,7 @@ namespace JosephSeedBot
                 await CheckMentions(e.Message, e.Guild);
                 await MessageWarn(e.Message);
 
-                if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
+                if (messageEditsDisabled.Contains(e.Channel.Id)) return;
                 if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
                 if (e.MessageBefore.Content == e.Message.Content) return;
 
@@ -269,7 +270,7 @@ namespace JosephSeedBot
                 builder.AddField("New content", e.Message.Content);
                 builder.WithColor(DiscordColor.Yellow);
 
-                var channel = await _client.GetChannelAsync(channelMessagesEdits);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -281,7 +282,7 @@ namespace JosephSeedBot
             _ = Task.Run(async () =>
             {
                 if (e.Message == null) return;
-                if (e.Channel.Id == channelMessagesEdits || e.Channel.Id == channelTesting) return;
+                if (messageEditsDisabled.Contains(e.Channel.Id)) return;
 
                 if (e.Message.Author != null)
                     MemberMessage(false, e.Message.Author.Id, e.Message.Id);
@@ -302,7 +303,7 @@ namespace JosephSeedBot
                     builder.WithColor(DiscordColor.Red);
                 }
 
-                var channel = await _client.GetChannelAsync(channelMessagesEdits);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -337,7 +338,7 @@ namespace JosephSeedBot
                 {
                     string message = e.Message.Content[pos..].ToLower().Trim();
 
-                    bool mex = await OwnMessagePost(message, e);
+                    bool mex = await OwnMessagePost(message, e, true);
 
                     if (!mex)
                         if (message == "help")
@@ -353,28 +354,77 @@ namespace JosephSeedBot
                     await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
                 }
 
-                if (ownCommands.Count > 0 && e.Message.Content.StartsWith(commandsPrefix))
+                if (ownCommands.Count > 0) // && e.Message.Content.StartsWith(commandsPrefix)
                 {
-                    string cmd = e.Message.Content.Replace(commandsPrefix, "");
+                    await OwnMessagePost(e.Message.Content, e, false);
+                }
 
-                    await OwnMessagePost(cmd, e);
-
-                    if (cmd == "loadsettings")
-                    {
-                        Settings_Tick(null, null);
-                        await e.Channel.SendMessageAsync($"{cultEmoteI} Settings loaded!");
-                    }
+                if (e.Message.Content == $"{commandsPrefix}loadsettings")
+                {
+                    Settings_Tick(null, null);
+                    await e.Channel.SendMessageAsync($"{cultEmoteI} Settings loaded!");
                 }
             });
 
             await Task.CompletedTask;
         }
 
-        private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e)
+        private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e, bool mention)
         {
-            if (ownCommands.ContainsKey(message))
+            bool process = false;
+            OwnCommand c = null;
+            string messageClean = message.Replace(commandsPrefix, "");
+
+            foreach (KeyValuePair<string, OwnCommand> oc in ownCommands)
             {
-                OwnCommand c = ownCommands[message];
+                if (oc.Value.ViaMention && message.StartsWith(commandsPrefix))
+                    continue;
+
+                if (oc.Value.ViaMention && !mention)
+                    continue;
+
+                if (!oc.Value.ViaMention && mention)
+                    continue;
+
+                if (!mention && !message.StartsWith(commandsPrefix))
+                    continue;
+
+                if (oc.Key == messageClean && oc.Value.Words.Count == 0)
+                {
+                    process = true;
+                    c = ownCommands[messageClean];
+                    break;
+                }
+
+                if (oc.Value.Words.Any(w => message.Contains(w)))
+                {
+                    process = true;
+                    c = oc.Value;
+                    break;
+                }
+            }
+
+            if (process && c != null)
+            {
+                if (c.Timed)
+                {
+                    TimeSpan minsTicks = TimeSpan.FromMinutes(c.TimedWait);
+                    long nowTicks = DateTime.Now.Ticks;
+
+                    if (nowTicks - c.TimedLastTicks < minsTicks.Ticks && c.TimedHowCurrent >= c.TimedHow)
+                        return false;
+
+                    if (nowTicks - c.TimedLastTicks > minsTicks.Ticks)
+                        c.TimedHowCurrent = 0;
+
+                    c.TimedHowCurrent++;
+
+                    c.TimedLastTicks = DateTime.Now.Ticks;
+
+                    if (c.TimedHowCurrent < c.TimedHow)
+                        return false;
+                }
+
                 DiscordMessageBuilder dmb = new();
 
                 if (c.SelectRandom.Any())
@@ -671,11 +721,9 @@ namespace JosephSeedBot
                     TimeSpan leftTS = dt - DateTime.UtcNow;
                     int left = leftTS.Days;
 
-                    DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
-
                     if (leftTS.TotalHours < 0)
                     {
-                        await msg.ModifyAsync($"{cultEmoteI} {countdown.Attribute("EndMessage").Value}");
+                        await msg.ModifyAsync($"{countdown.Attribute("EndMessage").Value}");
                     }
                     else
                     {
@@ -704,7 +752,7 @@ namespace JosephSeedBot
                         string message = countdown.Attribute("Message").Value;
                         message = string.Format(message, Formatter.Bold(dt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en"))), Formatter.Bold(time), Formatter.Bold(left.ToString() + leftStr));
 
-                        await msg.ModifyAsync($"{cultEmoteI} {message}");
+                        await msg.ModifyAsync($"{message}");
                     }
                 }
             }
@@ -877,6 +925,10 @@ namespace JosephSeedBot
                     nexusModsDisabled.Add(chnl.Value);
                 starboardSince = root.Element("StarboardSince").Value;
                 topTalkersSince = root.Element("TopTalkersSince").Value;
+                messageEditsChannelID = ulong.Parse(root.Element("MessageEditsChannelID").Value);
+                IEnumerable<XElement> messageEditsDisabledX = root.Element("MessageEditsDisabled").Elements("Channel");
+                foreach (XElement chnl in messageEditsDisabledX)
+                    messageEditsDisabled.Add(ulong.Parse(chnl.Value));
 
                 // *****************************************
 
@@ -964,6 +1016,7 @@ namespace JosephSeedBot
                     c.Respond = command.Attribute("Respond").Value == "1";
                     c.Files = new();
                     c.SelectRandom = new();
+                    c.Words = new();
 
                     bool embed = command.Attribute("Embed")?.Value == "1";
                     if (embed)
@@ -982,6 +1035,19 @@ namespace JosephSeedBot
                         foreach (XElement fil in command.Elements("Field"))
                             c.Fields.Add(new(fil.Attribute("Name").Value, fil.Attribute("Value").Value));
                     }
+
+                    bool timed = command.Attribute("Timed")?.Value == "1";
+                    if (timed)
+                    {
+                        c.Timed = true;
+                        c.TimedHow = int.Parse(command.Attribute("TimedHow").Value);
+                        c.TimedWait = int.Parse(command.Attribute("TimedWait").Value);
+                        c.TimedHowCurrent = 0;
+                        c.TimedLastTicks = 0;
+                    }
+
+                    foreach (XElement fil in command.Elements("Word"))
+                        c.Words.Add(fil.Value);
 
                     foreach (XElement fil in command.Elements("File"))
                         c.Files.Add(fil.Value);
@@ -1601,7 +1667,7 @@ namespace JosephSeedBot
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs")}", false);
             builder.AddField("Server info", $"Syntax: {Formatter.InlineCode("!serverinfo")}", false);
             builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version")}", false);
-            builder.AddField("Starboard info", $"Syntax: {Formatter.InlineCode("!starboard")} {Formatter.InlineCode("!starboard <name or ID>")}" + Environment.NewLine + $"Example: {Formatter.InlineCode("!starboard")} {Formatter.InlineCode("!starboard ArmanIII")}", false);
+            builder.AddField("Starboard info", $"Syntax: {Formatter.InlineCode("!starboard")} or {Formatter.InlineCode("!starboard <name or ID>")}" + Environment.NewLine + $"Example: {Formatter.InlineCode("!starboard ArmanIII")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Green);
@@ -3572,7 +3638,7 @@ namespace JosephSeedBot
         public Dictionary<ulong, long> Messages { set; get; }
     }
 
-    struct OwnCommand
+    class OwnCommand
     {
         public bool Respond { set; get; }
 
@@ -3603,6 +3669,18 @@ namespace JosephSeedBot
         public List<string> Files { set; get; }
 
         public List<string> SelectRandom { set; get; }
+
+        public bool Timed { set; get; }
+
+        public int TimedWait { set; get; }
+
+        public int TimedHow { set; get; }
+
+        public int TimedHowCurrent { set; get; }
+
+        public long TimedLastTicks { set; get; }
+
+        public List<string> Words { set; get; }
     }
 
     class Starboard
