@@ -909,26 +909,7 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                XDocument doc = XDocument.Load(m_Path + @"/a_settings.xml");
-                XElement root = doc.Element("Settings");
-                starboardEmoteLimit = int.Parse(root.Element("StarboardEmoteLimit").Value);
-                mentionsCountBlock = int.Parse(root.Element("MentionsCountBlock").Value);
-                dailyTextChannelID = ulong.Parse(root.Element("DailyTextChannelID").Value);
-                dailyTextDate = root.Element("DailyTextDate").Value;
-                dailyTextSpace = int.Parse(root.Element("DailyTextSpace").Value);
-                IEnumerable<XElement> starboardDisabled = root.Element("StarboardDisabled").Elements("Channel");
-                foreach (XElement chnl in starboardDisabled)
-                    starboardDisabledChannels.Add(ulong.Parse(chnl.Value));
-                starboardAllowOwnReacts = root.Element("StarboardAllowOwnReacts").Value == "1";
-                IEnumerable<XElement> nexusModsDisabledX = root.Element("NexusModsDisabled").Elements("Mod");
-                foreach (XElement chnl in nexusModsDisabledX)
-                    nexusModsDisabled.Add(chnl.Value);
-                starboardSince = root.Element("StarboardSince").Value;
-                topTalkersSince = root.Element("TopTalkersSince").Value;
-                messageEditsChannelID = ulong.Parse(root.Element("MessageEditsChannelID").Value);
-                IEnumerable<XElement> messageEditsDisabledX = root.Element("MessageEditsDisabled").Elements("Channel");
-                foreach (XElement chnl in messageEditsDisabledX)
-                    messageEditsDisabled.Add(ulong.Parse(chnl.Value));
+                LoadMainSettings();
 
                 // *****************************************
 
@@ -1106,6 +1087,38 @@ namespace JosephSeedBot
             {
                 Console.WriteLine(ex.ToString());
             }
+        }
+
+        private void LoadMainSettings()
+        {
+            XDocument doc = XDocument.Load(m_Path + @"/a_settings.xml");
+            XElement root = doc.Element("Settings");
+
+            starboardEmoteLimit = int.Parse(root.Element("StarboardEmoteLimit").Value);
+            mentionsCountBlock = int.Parse(root.Element("MentionsCountBlock").Value);
+
+            dailyTextChannelID = ulong.Parse(root.Element("DailyTextChannelID").Value);
+            dailyTextDate = root.Element("DailyTextDate").Value;
+            dailyTextSpace = int.Parse(root.Element("DailyTextSpace").Value);
+
+            IEnumerable<XElement> starboardDisabled = root.Element("StarboardDisabled").Elements("Channel");
+            foreach (XElement chnl in starboardDisabled)
+                starboardDisabledChannels.Add(ulong.Parse(chnl.Value));
+
+            starboardAllowOwnReacts = root.Element("StarboardAllowOwnReacts").Value == "1";
+
+            IEnumerable<XElement> nexusModsDisabledX = root.Element("NexusModsDisabled").Elements("Mod");
+            foreach (XElement chnl in nexusModsDisabledX)
+                nexusModsDisabled.Add(chnl.Value);
+
+            starboardSince = root.Element("StarboardSince").Value;
+            topTalkersSince = root.Element("TopTalkersSince").Value;
+
+            messageEditsChannelID = ulong.Parse(root.Element("MessageEditsChannelID").Value);
+
+            IEnumerable<XElement> messageEditsDisabledX = root.Element("MessageEditsDisabled").Elements("Channel");
+            foreach (XElement chnl in messageEditsDisabledX)
+                messageEditsDisabled.Add(ulong.Parse(chnl.Value));
         }
 
         private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdateEventArgs e)
