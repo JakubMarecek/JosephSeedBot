@@ -28,17 +28,17 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20210913-1500";
-        const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
-        const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
+        public const string version = "20210915-1500";
+        string token = "";
+        string nexusModsApiKey = "";
 
-        public const ulong cultEmote = 847021965737852938;
-        public const ulong happyFatherEmote = 874946532615544842;
-        public const ulong boostEmote = 854413314699034645;
-        const ulong fc3Emote = 886003709291663370;
-        const ulong fc4Emote = 849182631350370354;
-        const ulong fc5Emote = 849182642741051433;
-        const ulong fcndEmote = 849182651181039627;
+        public static ulong cultEmote = 0;
+        ulong happyFatherEmote = 0;
+        public static ulong boostEmote = 0;
+        ulong fc3Emote = 0;
+        ulong fc4Emote = 0;
+        ulong fc5Emote = 0;
+        ulong fcndEmote = 0;
         /*public const ulong HighwaymenEmote = 864442497970995202;
         public const ulong ScavengersEmote = 864434993941053452;
         public const ulong ResistanceEmote = 864450915673964554;
@@ -50,31 +50,29 @@ namespace JosephSeedBot
         public const ulong UFLLEmote = 864425597106913281;
         public const ulong APREmote = 864425544464465920;
         public const ulong KriegerCorpEmote = 864560862579654697;*/
-        const ulong outof10Emote = 846440950820634694;
-        public const ulong starEmote = 846442013104406618;
+        ulong outof10Emote = 0;
+        static public ulong starEmote = 0;
 
-        public const ulong channelWelcome = 846424999522467914;
-        const ulong channelGoodbye = 854261305736167474;
-        const ulong channelChat = 846424999522467910;
-        public const ulong channelRules = 846424999522467912;
-        public const ulong channelRoles = 864459166668029962;
-        const ulong channelTesting = 847036191106269184;
-        const ulong channelNexusMods = 877606221471965204;
-        const ulong channelStarboard = 877887634939211776;
+        public static ulong channelWelcome = 0;
+        ulong channelGoodbye = 0;
+        public static ulong channelRules = 0;
+        public static ulong channelRoles = 0;
+        ulong channelNexusMods = 0;
+        ulong channelStarboard = 0;
 
-        const ulong channelInfoMembers = 857144433019453440;
-        const ulong channelInfoEmojis = 857144756285866054;
-        const ulong channelInfoHeralds = 857525052722118686;
-        const ulong channelInfoModders = 863907519885869098;
-        const ulong channelInfoBoostTier = 866572932104847360;
-        const ulong channelInfoStickers = 870806743674945556;
+        ulong channelInfoMembers = 0;
+        ulong channelInfoEmojis = 0;
+        ulong channelInfoHeralds = 0;
+        ulong channelInfoModders = 0;
+        ulong channelInfoBoostTier = 0;
+        ulong channelInfoStickers = 0;
 
         //const ulong rolesMessageID = 864459260587278336;
 
-        public const ulong adminRole = 846430046335795210;
-        const ulong boostRole = 847148866905964567;
-        const ulong modderRole = 846438522202095716;
-        public const ulong mutedRole = 846464430850310144;
+        public static ulong adminRole = 0;
+        static ulong boostRole = 0;
+        ulong modderRole = 0;
+        public static ulong mutedRole = 0;
 
         /*const ulong facHighwaymenRole = 864478080219086868;
         const ulong facScavengersRole = 864477924367269916;
@@ -117,6 +115,8 @@ namespace JosephSeedBot
         public static List<Roles> factionRoles = new();
         private ulong messageEditsChannelID = 0;
         private List<ulong> messageEditsDisabled = new();
+        private List<ulong> messageCounterDisabled = new();
+        ulong boostChangedChannelID = 0;
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -187,6 +187,8 @@ namespace JosephSeedBot
         {
             if (File.Exists(m_Path + @"/" + nexusModsFile))
                 nexusModsLastTick = long.Parse(File.ReadAllLines(m_Path + @"/" + nexusModsFile)[0]);
+
+            LoadMainSettings();
 
             _client = new DiscordClient(new DiscordConfiguration
             {
@@ -284,7 +286,7 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
                 if (messageEditsDisabled.Contains(e.Channel.Id)) return;
 
-                if (e.Message.Author != null)
+                if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
                     MemberMessage(false, e.Message.Author.Id, e.Message.Id);
 
                 DiscordEmbedBuilder builder = new();
@@ -328,7 +330,7 @@ namespace JosephSeedBot
                 await CheckMentions(e.Message, e.Guild);
                 await MessageWarn(e.Message);
 
-                if (e.Channel.Id != channelTesting)
+                if (!messageCounterDisabled.Contains(e.Channel.Id))
                     MemberMessage(true, e.Author.Id, e.Message.Id);
 
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
@@ -737,7 +739,7 @@ namespace JosephSeedBot
                             countdownCnt.Add(msgID, 0);
 
                         var dateSpan = DateTimeSpan.CompareDates(dt, DateTime.UtcNow);
-                        string time = dateSpan.ToFormattedString(false);
+                        string time = dateSpan.ToFormattedString(false, dateSpan.Months == 0 && dateSpan.Days > 0);
 
                         string leftStr = left == 1 ? " day" : " days";
                         if (dateSpan.Months == 0)
@@ -1119,6 +1121,82 @@ namespace JosephSeedBot
             IEnumerable<XElement> messageEditsDisabledX = root.Element("MessageEditsDisabled").Elements("Channel");
             foreach (XElement chnl in messageEditsDisabledX)
                 messageEditsDisabled.Add(ulong.Parse(chnl.Value));
+
+            IEnumerable<XElement> messageCounterDisabledX = root.Element("MessageCounterDisabled").Elements("Channel");
+            foreach (XElement chnl in messageCounterDisabledX)
+                messageCounterDisabled.Add(ulong.Parse(chnl.Value));
+
+            boostChangedChannelID = ulong.Parse(root.Element("BoostChangedChannelID").Value);
+
+            cultEmote = ulong.Parse(root.Element("CultEmote").Value);
+            happyFatherEmote = ulong.Parse(root.Element("HappyFatherEmote").Value);
+            boostEmote = ulong.Parse(root.Element("BoostEmote").Value);
+            fc3Emote = ulong.Parse(root.Element("FC3Emote").Value);
+            fc4Emote = ulong.Parse(root.Element("FC4Emote").Value);
+            fc5Emote = ulong.Parse(root.Element("FC5Emote").Value);
+            fcndEmote = ulong.Parse(root.Element("FCNDEmote").Value);
+            outof10Emote = ulong.Parse(root.Element("OutOf10Emote").Value);
+            starEmote = ulong.Parse(root.Element("StarEmote").Value);
+
+            channelWelcome = ulong.Parse(root.Element("ChannelWelcome").Value);
+            channelGoodbye = ulong.Parse(root.Element("ChannelGoodbye").Value);
+            channelRules = ulong.Parse(root.Element("ChannelRules").Value);
+            channelRoles = ulong.Parse(root.Element("ChannelRoles").Value);
+            channelNexusMods = ulong.Parse(root.Element("ChannelNexusMods").Value);
+            channelStarboard = ulong.Parse(root.Element("ChannelStarboard").Value);
+
+            channelInfoMembers = ulong.Parse(root.Element("ChannelInfoMembers").Value);
+            channelInfoEmojis = ulong.Parse(root.Element("ChannelInfoEmojis").Value);
+            channelInfoHeralds = ulong.Parse(root.Element("ChannelInfoHeralds").Value);
+            channelInfoModders = ulong.Parse(root.Element("ChannelInfoModders").Value);
+            channelInfoBoostTier = ulong.Parse(root.Element("ChannelInfoBoostTier").Value);
+            channelInfoStickers = ulong.Parse(root.Element("ChannelInfoStickers").Value);
+
+            adminRole = ulong.Parse(root.Element("AdminRole").Value);
+            boostRole = ulong.Parse(root.Element("BoostRole").Value);
+            modderRole = ulong.Parse(root.Element("ModderRole").Value);
+            mutedRole = ulong.Parse(root.Element("MutedRole").Value);
+
+            token = root.Element("Token").Value;
+            nexusModsApiKey = root.Element("NexusModsApiKey").Value;
+
+            /*
+            const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
+            const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
+
+        public const ulong cultEmote = 847021965737852938;
+        public const ulong happyFatherEmote = 874946532615544842;
+        public const ulong boostEmote = 854413314699034645;
+        const ulong fc3Emote = 886003709291663370;
+        const ulong fc4Emote = 849182631350370354;
+        const ulong fc5Emote = 849182642741051433;
+        const ulong fcndEmote = 849182651181039627;
+        const ulong outof10Emote = 846440950820634694;
+        public const ulong starEmote = 846442013104406618;
+
+        public const ulong channelWelcome = 846424999522467914;
+        const ulong channelGoodbye = 854261305736167474;
+        const ulong channelChat = 846424999522467910;
+        public const ulong channelRules = 846424999522467912;
+        public const ulong channelRoles = 864459166668029962;
+        const ulong channelTesting = 847036191106269184;
+        const ulong channelNexusMods = 877606221471965204;
+        const ulong channelStarboard = 877887634939211776;
+
+        const ulong channelInfoMembers = 857144433019453440;
+        const ulong channelInfoEmojis = 857144756285866054;
+        const ulong channelInfoHeralds = 857525052722118686;
+        const ulong channelInfoModders = 863907519885869098;
+        const ulong channelInfoBoostTier = 866572932104847360;
+        const ulong channelInfoStickers = 870806743674945556;
+
+
+        public const ulong adminRole = 846430046335795210;
+        const ulong boostRole = 847148866905964567;
+        const ulong modderRole = 846438522202095716;
+        public const ulong mutedRole = 846464430850310144;
+
+            */
         }
 
         private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdateEventArgs e)
@@ -1130,7 +1208,7 @@ namespace JosephSeedBot
 
                 if (!oldHasRole && newHasRole)
                 {
-                    var channel = await _client.GetChannelAsync(channelChat);
+                    var channel = await _client.GetChannelAsync(boostChangedChannelID);
 
                     DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
                     DiscordEmoji boostEmoteI = DiscordEmoji.FromGuildEmote(s, boostEmote);
@@ -1140,7 +1218,7 @@ namespace JosephSeedBot
 
                 if (oldHasRole && !newHasRole)
                 {
-                    var channel = await _client.GetChannelAsync(channelChat);
+                    var channel = await _client.GetChannelAsync(boostChangedChannelID);
 
                     DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
                     await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {e.Member.Mention}, join together and prepare for The Collapse.");
@@ -3531,7 +3609,7 @@ namespace JosephSeedBot
 
     public static class DateTimeSpanExtension
     {
-        public static string ToFormattedString(this DateTimeSpan dateSpan, bool includeHoursMinutes = true)
+        public static string ToFormattedString(this DateTimeSpan dateSpan, bool includeHoursMinutes = true, bool includeHours = false)
         {
             string time = "";
 
@@ -3542,11 +3620,11 @@ namespace JosephSeedBot
             if (dateSpan.Years == 0 && dateSpan.Months == 0 && dateSpan.Days == 0 && !includeHoursMinutes)
                 time += "0 days ";
 
-            if (dateSpan.Years == 0 && dateSpan.Months == 0 && includeHoursMinutes)
+            if (dateSpan.Years == 0 && dateSpan.Months == 0 && (includeHoursMinutes || includeHours))
             {
                 if (dateSpan.Hours > 0) time += dateSpan.Hours + " hour" + (dateSpan.Hours == 1 ? "" : "s") + " ";
 
-                if (dateSpan.Days == 0)
+                if (dateSpan.Days == 0 && !includeHours)
                 {
                     if (dateSpan.Minutes > 0) time += dateSpan.Minutes + " minute" + (dateSpan.Minutes == 1 ? "" : "s") + " ";
                     if (dateSpan.Seconds > 0) time += dateSpan.Seconds + " second" + (dateSpan.Seconds == 1 ? "" : "s") + " ";
