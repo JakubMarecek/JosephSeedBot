@@ -28,8 +28,8 @@ namespace JosephSeedBot
         public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        private const bool runningAsTest = true;
-        public const string version = "20210915-1500";
+        private const bool runningAsTest = false;
+        public const string version = "20210918-2300";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -116,14 +116,13 @@ namespace JosephSeedBot
         public static string topTalkersSince = "";
         private Dictionary<ulong, int> countdownCnt = new();
         public static List<Roles> factionRoles = new();
-        private ulong messageEditsChannelID = 0;
+        private ulong loggerChannelID = 0;
         private List<ulong> messageEditsDisabled = new();
         private List<ulong> messageCounterDisabled = new();
         ulong boostChangedChannelID = 0;
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
-        private CommandsNextExtension _commandsAdmin;
         private SlashCommandsExtension _slash;
         System.Timers.Timer aTimer;
         System.Timers.Timer bTimer;
@@ -221,21 +220,26 @@ namespace JosephSeedBot
 
             _commands = _client.UseCommandsNext(new CommandsNextConfiguration
             {
-                StringPrefixes = new[] { commandsPrefix },
+                StringPrefixes = new[] { commandsPrefix, commandsAdminPrefix },
                 EnableDms = false,
                 EnableMentionPrefix = false
             });
             _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
             _commands.RegisterCommands<InfoModule>();
+            _commands.RegisterCommands<AdminModule>();
 
-            _commandsAdmin = _client.UseCommandsNext(new CommandsNextConfiguration
-            {
-                StringPrefixes = new[] { commandsAdminPrefix },
-                EnableDms = false,
-                EnableMentionPrefix = false
-            });
-            _commandsAdmin.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
-            _commandsAdmin.RegisterCommands<AdminModule>();
+            _client.ChannelCreated += _client_ChannelCreated;
+            _client.ChannelDeleted += _client_ChannelDeleted;
+            _client.ChannelPinsUpdated += _client_ChannelPinsUpdated;
+            _client.ChannelUpdated += _client_ChannelUpdated;
+            _client.GuildEmojisUpdated += _client_GuildEmojisUpdated;
+            _client.GuildRoleCreated += _client_GuildRoleCreated;
+            _client.GuildRoleDeleted += _client_GuildRoleDeleted;
+            _client.GuildRoleUpdated += _client_GuildRoleUpdated;
+            _client.InviteCreated += _client_InviteCreated;
+            _client.InviteDeleted += _client_InviteDeleted;
+            _client.UserUpdated += _client_UserUpdated;
+            _client.UserSettingsUpdated += _client_UserSettingsUpdated;
 
             if (runningAsTest)
             {
@@ -255,19 +259,6 @@ namespace JosephSeedBot
                 _client.MessageReactionAdded += Client_MessageReactionAdded;
                 _client.MessageReactionRemoved += Client_MessageReactionRemoved;
 
-                _client.ChannelCreated += _client_ChannelCreated;
-                _client.ChannelDeleted += _client_ChannelDeleted;
-                _client.ChannelPinsUpdated += _client_ChannelPinsUpdated;
-                _client.ChannelUpdated += _client_ChannelUpdated;
-                _client.GuildEmojisUpdated += _client_GuildEmojisUpdated;
-                _client.GuildRoleCreated += _client_GuildRoleCreated;
-                _client.GuildRoleDeleted += _client_GuildRoleDeleted;
-                _client.GuildRoleUpdated += _client_GuildRoleUpdated;
-                _client.InviteCreated += _client_InviteCreated;
-                _client.InviteDeleted += _client_InviteDeleted;
-                _client.UserUpdated += _client_UserUpdated;
-                _client.UserSettingsUpdated += _client_UserSettingsUpdated;
-
                 _slash = _client.UseSlashCommands();
                 _slash.RegisterCommands<SlashCommands>();
             }
@@ -281,13 +272,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} User settings changed");
+                builder.WithTitle($"User settings changed");
                 builder.AddField("Name", e.User.Mention + " " + e.User.Username + "#" + e.User.Discriminator, false);
                 builder.WithColor(DiscordColor.Yellow);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -298,10 +287,8 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} User updated");
+                builder.WithTitle($"User updated");
                 builder.AddField("Old username", e.UserBefore.Username, true);
                 builder.AddField("New username", e.UserAfter.Username, true);
                 builder.AddField("Old discriminator", e.UserBefore.Discriminator, true);
@@ -312,7 +299,7 @@ namespace JosephSeedBot
                     builder.AddField("New avatar", e.UserAfter.AvatarUrl, true);
                 }
                 builder.WithColor(DiscordColor.Yellow);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -323,13 +310,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Invite deleted");
+                builder.WithTitle($"Invite deleted");
                 builder.AddField("Code", e.Invite.Code, false);
                 builder.WithColor(DiscordColor.Red);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -340,26 +325,24 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 TimeSpan ts = TimeSpan.FromSeconds(e.Invite.MaxAge);
 
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Invite created");
-                builder.AddField("Approximate Member Count", e.Invite.ApproximateMemberCount.ToString(), true);
-                builder.AddField("Approximate Presence Count", e.Invite.ApproximatePresenceCount.ToString(), true);
-                builder.AddField("Channel", e.Invite.Channel.Name, true);
+                builder.WithTitle($"Invite created");
+                if (e.Invite.ApproximateMemberCount != null) builder.AddField("Approximate Member Count", e.Invite.ApproximateMemberCount.ToString(), true);
+                if (e.Invite.ApproximatePresenceCount != null) builder.AddField("Approximate Presence Count", e.Invite.ApproximatePresenceCount.ToString(), true);
+                if (e.Invite.Channel != null) builder.AddField("Channel", e.Invite.Channel.Name, true);
                 builder.AddField("Code", e.Invite.Code, true);
                 builder.AddField("Created At", e.Invite.CreatedAt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
-                builder.AddField("Expires At", e.Invite.ExpiresAt?.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")) ?? "-", true);
-                builder.AddField("Inviter", e.Invite.Inviter.Mention + " " + e.Invite.Inviter.Username + "#" + e.Invite.Inviter.Discriminator, true);
+                if (e.Invite.ExpiresAt != null) builder.AddField("Expires At", e.Invite.ExpiresAt?.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")) ?? "-", true);
+                if (e.Invite.Inviter != null) builder.AddField("Inviter", e.Invite.Inviter.Mention + " " + e.Invite.Inviter.Username + "#" + e.Invite.Inviter.Discriminator, true);
                 builder.AddField("Is Revoked", e.Invite.IsRevoked.ToString(), true);
                 builder.AddField("Is Temporary", e.Invite.IsTemporary.ToString(), true);
                 builder.AddField("Max Age", ts.ToString(@"hh\:mm\:ss"), true);
                 builder.AddField("Max Uses", e.Invite.MaxUses.ToString(), true);
                 builder.AddField("Uses", e.Invite.Uses.ToString(), true);
                 builder.WithColor(DiscordColor.Green);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -370,14 +353,16 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Role updated");
-                builder.AddField("Old name", e.RoleBefore.Name, false);
-                builder.AddField("New name", e.RoleAfter.Name, false);
+                builder.WithTitle($"Role updated");
+                builder.AddField("Old name", e.RoleBefore.Name, true);
+                builder.AddField("New name", e.RoleAfter.Name, true);
+                builder.AddField("Old position", e.RoleBefore.Position.ToString(), true);
+                builder.AddField("New position", e.RoleAfter.Position.ToString(), true);
+                builder.AddField("Old color", e.RoleBefore.Color.ToString(), true);
+                builder.AddField("New color", e.RoleAfter.Color.ToString(), true);
                 builder.WithColor(DiscordColor.Yellow);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -388,13 +373,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Role deleted");
+                builder.WithTitle($"Role deleted");
                 builder.AddField("Name", e.Role.Name, false);
                 builder.WithColor(DiscordColor.Red);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -405,13 +388,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Role created");
+                builder.WithTitle($"Role created");
                 builder.AddField("Name", e.Role.Name, false);
                 builder.WithColor(DiscordColor.Green);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -422,15 +403,13 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 foreach (KeyValuePair<ulong, DiscordEmoji> de in e.EmojisAfter)
                 {
                     DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                    builder.WithTitle($"{cultEmoteI} Emoji updated");
+                    builder.WithTitle($"Emoji updated");
                     builder.AddField("Name", de.Value.Name, false);
                     builder.WithColor(DiscordColor.Yellow);
-                    var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                    var channel = await _client.GetChannelAsync(loggerChannelID);
                     await channel.SendMessageAsync("", builder.Build());
                 }
             });
@@ -442,14 +421,12 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Channel updated");
+                builder.WithTitle($"Channel updated");
                 builder.AddField("Old name", e.ChannelBefore.Name, false);
                 builder.AddField("New name", e.ChannelAfter.Name, false);
                 builder.WithColor(DiscordColor.Yellow);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -460,13 +437,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Channel pinned messages changed");
+                builder.WithTitle($"Channel pinned messages changed");
                 builder.AddField("Name", e.Channel.Name, false);
                 builder.WithColor(DiscordColor.Green);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -477,13 +452,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Channel deleted");
+                builder.WithTitle($"Channel deleted");
                 builder.AddField("Name", e.Channel.Name, false);
                 builder.WithColor(DiscordColor.Red);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -494,13 +467,11 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
-
                 DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"{cultEmoteI} Channel created");
+                builder.WithTitle($"Channel created");
                 builder.AddField("Name", e.Channel.Name, false);
                 builder.WithColor(DiscordColor.Green);
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -528,7 +499,7 @@ namespace JosephSeedBot
                 builder.AddField("New content", e.Message.Content);
                 builder.WithColor(DiscordColor.Yellow);
 
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -561,7 +532,7 @@ namespace JosephSeedBot
                     builder.WithColor(DiscordColor.Red);
                 }
 
-                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
 
@@ -1389,9 +1360,9 @@ namespace JosephSeedBot
             starboardSince = root.Element("StarboardSince").Value;
             topTalkersSince = root.Element("TopTalkersSince").Value;
 
-            messageEditsChannelID = ulong.Parse(root.Element("MessageEditsChannelID").Value);
+            loggerChannelID = ulong.Parse(root.Element("LoggerChannelID").Value);
 
-            IEnumerable<XElement> messageEditsDisabledX = root.Element("MessageEditsDisabled").Elements("Channel");
+            IEnumerable<XElement> messageEditsDisabledX = root.Element("LoggerDisabled").Elements("Channel");
             foreach (XElement chnl in messageEditsDisabledX)
                 messageEditsDisabled.Add(ulong.Parse(chnl.Value));
 
