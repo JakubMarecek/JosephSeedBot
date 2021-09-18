@@ -255,6 +255,19 @@ namespace JosephSeedBot
                 _client.MessageReactionAdded += Client_MessageReactionAdded;
                 _client.MessageReactionRemoved += Client_MessageReactionRemoved;
 
+                _client.ChannelCreated += _client_ChannelCreated;
+                _client.ChannelDeleted += _client_ChannelDeleted;
+                _client.ChannelPinsUpdated += _client_ChannelPinsUpdated;
+                _client.ChannelUpdated += _client_ChannelUpdated;
+                _client.GuildEmojisUpdated += _client_GuildEmojisUpdated;
+                _client.GuildRoleCreated += _client_GuildRoleCreated;
+                _client.GuildRoleDeleted += _client_GuildRoleDeleted;
+                _client.GuildRoleUpdated += _client_GuildRoleUpdated;
+                _client.InviteCreated += _client_InviteCreated;
+                _client.InviteDeleted += _client_InviteDeleted;
+                _client.UserUpdated += _client_UserUpdated;
+                _client.UserSettingsUpdated += _client_UserSettingsUpdated;
+
                 _slash = _client.UseSlashCommands();
                 _slash.RegisterCommands<SlashCommands>();
             }
@@ -262,6 +275,236 @@ namespace JosephSeedBot
             await _client.ConnectAsync();
 
             await Task.Delay(Timeout.Infinite);
+        }
+
+        private async Task _client_UserSettingsUpdated(DiscordClient sender, UserSettingsUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} User settings changed");
+                builder.AddField("Name", e.User.Mention + " " + e.User.Username + "#" + e.User.Discriminator, false);
+                builder.WithColor(DiscordColor.Yellow);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_UserUpdated(DiscordClient sender, UserUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} User updated");
+                builder.AddField("Old username", e.UserBefore.Username, true);
+                builder.AddField("New username", e.UserAfter.Username, true);
+                builder.AddField("Old discriminator", e.UserBefore.Discriminator, true);
+                builder.AddField("New discriminator", e.UserAfter.Discriminator, true);
+                if (e.UserBefore.AvatarUrl != e.UserAfter.AvatarUrl)
+                {
+                    builder.AddField("Old avatar", e.UserBefore.AvatarUrl, true);
+                    builder.AddField("New avatar", e.UserAfter.AvatarUrl, true);
+                }
+                builder.WithColor(DiscordColor.Yellow);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_InviteDeleted(DiscordClient sender, InviteDeleteEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Invite deleted");
+                builder.AddField("Code", e.Invite.Code, false);
+                builder.WithColor(DiscordColor.Red);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_InviteCreated(DiscordClient sender, InviteCreateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                TimeSpan ts = TimeSpan.FromSeconds(e.Invite.MaxAge);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Invite created");
+                builder.AddField("Approximate Member Count", e.Invite.ApproximateMemberCount.ToString(), true);
+                builder.AddField("Approximate Presence Count", e.Invite.ApproximatePresenceCount.ToString(), true);
+                builder.AddField("Channel", e.Invite.Channel.Name, true);
+                builder.AddField("Code", e.Invite.Code, true);
+                builder.AddField("Created At", e.Invite.CreatedAt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+                builder.AddField("Expires At", e.Invite.ExpiresAt?.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")) ?? "-", true);
+                builder.AddField("Inviter", e.Invite.Inviter.Mention + " " + e.Invite.Inviter.Username + "#" + e.Invite.Inviter.Discriminator, true);
+                builder.AddField("Is Revoked", e.Invite.IsRevoked.ToString(), true);
+                builder.AddField("Is Temporary", e.Invite.IsTemporary.ToString(), true);
+                builder.AddField("Max Age", ts.ToString(@"hh\:mm\:ss"), true);
+                builder.AddField("Max Uses", e.Invite.MaxUses.ToString(), true);
+                builder.AddField("Uses", e.Invite.Uses.ToString(), true);
+                builder.WithColor(DiscordColor.Green);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_GuildRoleUpdated(DiscordClient sender, GuildRoleUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Role updated");
+                builder.AddField("Old name", e.RoleBefore.Name, false);
+                builder.AddField("New name", e.RoleAfter.Name, false);
+                builder.WithColor(DiscordColor.Yellow);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_GuildRoleDeleted(DiscordClient sender, GuildRoleDeleteEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Role deleted");
+                builder.AddField("Name", e.Role.Name, false);
+                builder.WithColor(DiscordColor.Red);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_GuildRoleCreated(DiscordClient sender, GuildRoleCreateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Role created");
+                builder.AddField("Name", e.Role.Name, false);
+                builder.WithColor(DiscordColor.Green);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_GuildEmojisUpdated(DiscordClient sender, GuildEmojisUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                foreach (KeyValuePair<ulong, DiscordEmoji> de in e.EmojisAfter)
+                {
+                    DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                    builder.WithTitle($"{cultEmoteI} Emoji updated");
+                    builder.AddField("Name", de.Value.Name, false);
+                    builder.WithColor(DiscordColor.Yellow);
+                    var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                    await channel.SendMessageAsync("", builder.Build());
+                }
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_ChannelUpdated(DiscordClient sender, ChannelUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Channel updated");
+                builder.AddField("Old name", e.ChannelBefore.Name, false);
+                builder.AddField("New name", e.ChannelAfter.Name, false);
+                builder.WithColor(DiscordColor.Yellow);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_ChannelPinsUpdated(DiscordClient sender, ChannelPinsUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Channel pinned messages changed");
+                builder.AddField("Name", e.Channel.Name, false);
+                builder.WithColor(DiscordColor.Green);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_ChannelDeleted(DiscordClient sender, ChannelDeleteEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Channel deleted");
+                builder.AddField("Name", e.Channel.Name, false);
+                builder.WithColor(DiscordColor.Red);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_ChannelCreated(DiscordClient sender, ChannelCreateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(sender, cultEmote);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"{cultEmoteI} Channel created");
+                builder.AddField("Name", e.Channel.Name, false);
+                builder.WithColor(DiscordColor.Green);
+                var channel = await _client.GetChannelAsync(messageEditsChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
         }
 
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
