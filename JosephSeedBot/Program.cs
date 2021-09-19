@@ -29,7 +29,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20210918-2300";
+        public const string version = "20210919-2315";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -770,6 +770,16 @@ namespace JosephSeedBot
                     members[e.Member.Id].UnbanTicks = 0;
             });
 
+            _ = Task.Run(async () =>
+            {
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"User's ban removed");
+                builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
+                builder.WithColor(DiscordColor.Green);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
             await Task.CompletedTask;
         }
 
@@ -781,6 +791,16 @@ namespace JosephSeedBot
                     members[e.Member.Id].Banned = true;
                 else
                     members.Add(e.Member.Id, new Member() { Banned = true, BannedTicks = DateTime.Now.Ticks });
+            });
+
+            _ = Task.Run(async () =>
+            {
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"User banned");
+                builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
+                builder.WithColor(DiscordColor.Red);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
+                await channel.SendMessageAsync("", builder.Build());
             });
 
             await Task.CompletedTask;
