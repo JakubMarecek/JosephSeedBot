@@ -29,7 +29,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20210919-2315";
+        public const string version = "20210922-2230";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -228,7 +228,7 @@ namespace JosephSeedBot
             _commands.RegisterCommands<InfoModule>();
             _commands.RegisterCommands<AdminModule>();
 
-            _client.ChannelCreated += _client_ChannelCreated;
+            /*_client.ChannelCreated += _client_ChannelCreated;
             _client.ChannelDeleted += _client_ChannelDeleted;
             _client.ChannelPinsUpdated += _client_ChannelPinsUpdated;
             _client.ChannelUpdated += _client_ChannelUpdated;
@@ -236,10 +236,10 @@ namespace JosephSeedBot
             _client.GuildRoleCreated += _client_GuildRoleCreated;
             _client.GuildRoleDeleted += _client_GuildRoleDeleted;
             _client.GuildRoleUpdated += _client_GuildRoleUpdated;
+            _client.UserUpdated += _client_UserUpdated;
+            _client.UserSettingsUpdated += _client_UserSettingsUpdated;*/
             _client.InviteCreated += _client_InviteCreated;
             _client.InviteDeleted += _client_InviteDeleted;
-            _client.UserUpdated += _client_UserUpdated;
-            _client.UserSettingsUpdated += _client_UserSettingsUpdated;
 
             if (runningAsTest)
             {
@@ -268,6 +268,9 @@ namespace JosephSeedBot
             await Task.Delay(Timeout.Infinite);
         }
 
+
+
+        /*
         private async Task _client_UserSettingsUpdated(DiscordClient sender, UserSettingsUpdateEventArgs e)
         {
             _ = Task.Run(async () =>
@@ -299,49 +302,6 @@ namespace JosephSeedBot
                     builder.AddField("New avatar", e.UserAfter.AvatarUrl, true);
                 }
                 builder.WithColor(DiscordColor.Yellow);
-                var channel = await _client.GetChannelAsync(loggerChannelID);
-                await channel.SendMessageAsync("", builder.Build());
-            });
-
-            await Task.CompletedTask;
-        }
-
-        private async Task _client_InviteDeleted(DiscordClient sender, InviteDeleteEventArgs e)
-        {
-            _ = Task.Run(async () =>
-            {
-                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"Invite deleted");
-                builder.AddField("Code", e.Invite.Code, false);
-                builder.WithColor(DiscordColor.Red);
-                var channel = await _client.GetChannelAsync(loggerChannelID);
-                await channel.SendMessageAsync("", builder.Build());
-            });
-
-            await Task.CompletedTask;
-        }
-
-        private async Task _client_InviteCreated(DiscordClient sender, InviteCreateEventArgs e)
-        {
-            _ = Task.Run(async () =>
-            {
-                TimeSpan ts = TimeSpan.FromSeconds(e.Invite.MaxAge);
-
-                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"Invite created");
-                if (e.Invite.ApproximateMemberCount != null) builder.AddField("Approximate Member Count", e.Invite.ApproximateMemberCount.ToString(), true);
-                if (e.Invite.ApproximatePresenceCount != null) builder.AddField("Approximate Presence Count", e.Invite.ApproximatePresenceCount.ToString(), true);
-                if (e.Invite.Channel != null) builder.AddField("Channel", e.Invite.Channel.Name, true);
-                builder.AddField("Code", e.Invite.Code, true);
-                builder.AddField("Created At", e.Invite.CreatedAt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
-                if (e.Invite.ExpiresAt != null) builder.AddField("Expires At", e.Invite.ExpiresAt?.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")) ?? "-", true);
-                if (e.Invite.Inviter != null) builder.AddField("Inviter", e.Invite.Inviter.Mention + " " + e.Invite.Inviter.Username + "#" + e.Invite.Inviter.Discriminator, true);
-                builder.AddField("Is Revoked", e.Invite.IsRevoked.ToString(), true);
-                builder.AddField("Is Temporary", e.Invite.IsTemporary.ToString(), true);
-                builder.AddField("Max Age", ts.ToString(@"hh\:mm\:ss"), true);
-                builder.AddField("Max Uses", e.Invite.MaxUses.ToString(), true);
-                builder.AddField("Uses", e.Invite.Uses.ToString(), true);
-                builder.WithColor(DiscordColor.Green);
                 var channel = await _client.GetChannelAsync(loggerChannelID);
                 await channel.SendMessageAsync("", builder.Build());
             });
@@ -477,6 +437,52 @@ namespace JosephSeedBot
 
             await Task.CompletedTask;
         }
+        */
+
+        private async Task _client_InviteDeleted(DiscordClient sender, InviteDeleteEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"Invite deleted");
+                builder.AddField("Code", e.Invite.Code, false);
+                builder.WithColor(DiscordColor.Red);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+        private async Task _client_InviteCreated(DiscordClient sender, InviteCreateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                TimeSpan ts = TimeSpan.FromSeconds(e.Invite.MaxAge);
+
+                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                builder.WithTitle($"Invite created");
+                if (e.Invite.ApproximateMemberCount != null) builder.AddField("Approximate Member Count", e.Invite.ApproximateMemberCount.ToString(), true);
+                if (e.Invite.ApproximatePresenceCount != null) builder.AddField("Approximate Presence Count", e.Invite.ApproximatePresenceCount.ToString(), true);
+                if (e.Invite.Channel != null) builder.AddField("Channel", e.Invite.Channel.Name, true);
+                builder.AddField("Code", e.Invite.Code, true);
+                builder.AddField("Created At", e.Invite.CreatedAt.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")), true);
+                if (e.Invite.ExpiresAt != null) builder.AddField("Expires At", e.Invite.ExpiresAt?.ToString("dddd, dd MMMM yyyy", new CultureInfo("en")) ?? "-", true);
+                if (e.Invite.Inviter != null) builder.AddField("Inviter", e.Invite.Inviter.Mention + " " + e.Invite.Inviter.Username + "#" + e.Invite.Inviter.Discriminator, true);
+                builder.AddField("Is Revoked", e.Invite.IsRevoked.ToString(), true);
+                builder.AddField("Is Temporary", e.Invite.IsTemporary.ToString(), true);
+                builder.AddField("Max Age", ts.ToString(@"hh\:mm\:ss"), true);
+                builder.AddField("Max Uses", e.Invite.MaxUses.ToString(), true);
+                builder.AddField("Uses", e.Invite.Uses.ToString(), true);
+                builder.WithColor(DiscordColor.Green);
+                var channel = await _client.GetChannelAsync(loggerChannelID);
+                await channel.SendMessageAsync("", builder.Build());
+            });
+
+            await Task.CompletedTask;
+        }
+
+
 
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
         {
@@ -493,8 +499,9 @@ namespace JosephSeedBot
 
                 DiscordEmbedBuilder builder = new();
 
-                builder.WithTitle($"Message {e.Message.Id} updated in channel {e.Message.Channel.Name}");
-                builder.AddField("Author", $"{e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                builder.WithTitle($"Message {e.Message.Id} updated");
+                builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                builder.AddField("Channel", $"{e.Message.Channel.Mention}");
                 builder.AddField("Old content", e.MessageBefore.Content);
                 builder.AddField("New content", e.Message.Content);
                 builder.WithColor(DiscordColor.Yellow);
@@ -526,8 +533,9 @@ namespace JosephSeedBot
                 {
                     if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
 
-                    builder.WithTitle($"Message {e.Message.Id} was deleted from {e.Message.Channel.Name}");
+                    builder.WithTitle($"Message {e.Message.Id} was deleted");
                     builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                    builder.AddField("Channel", $"{e.Message.Channel.Mention}");
                     builder.AddField("Content", e.Message.Content ?? "-");
                     builder.WithColor(DiscordColor.Red);
                 }
