@@ -502,6 +502,7 @@ namespace JosephSeedBot
                 builder.WithTitle($"Message {e.Message.Id} updated");
                 builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
                 builder.AddField("Channel", $"{e.Message.Channel.Mention}");
+                builder.AddField("Original", Formatter.MaskedUrl("Jump to Message", e.Message.JumpLink));
                 builder.AddField("Old content", e.MessageBefore.Content);
                 builder.AddField("New content", e.Message.Content);
                 builder.WithColor(DiscordColor.Yellow);
@@ -3188,7 +3189,17 @@ namespace JosephSeedBot
         {
             await ctx.TriggerTypingAsync();
 
-            string model = "";
+            string proc_info = @"lscpu | egrep 'Model name|Socket|Thread|NUMA|CPU\(s\)|MHz'".Bash();
+
+            string uptime_all = "uptime".Bash();
+            string uptime_duration = "uptime -p".Bash();
+            string uptime_date = "uptime -s".Bash();
+
+            string mem = "free -m".Bash();
+
+            await ctx.Channel.SendMessageAsync($"{Formatter.Bold("Running on Wedos VPS ON")}{Environment.NewLine}{Formatter.BlockCode(proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}")}");
+
+            /*string model = "";
             string proc_name = "";
 
             List<string> fileLines = File.ReadAllLines("/proc/cpuinfo").ToList();
@@ -3221,6 +3232,7 @@ namespace JosephSeedBot
             string mem = "free -m".Bash();
 
             await ctx.Channel.SendMessageAsync($"{Formatter.Bold(model)}{Environment.NewLine}{Formatter.BlockCode(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
+            */
         }
 
         [Command("runs")]
