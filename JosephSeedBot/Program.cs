@@ -29,7 +29,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20210922-2230";
+        public const string version = "20210925-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -2242,16 +2242,38 @@ namespace JosephSeedBot
                 string descAuthors = "";
                 for (int i = 0; i < numAuthors; i++)
                 {
-                    DiscordMember member = await guild.GetMemberAsync(sortedAuthors.ElementAt(i).Key);
-                    descAuthors += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} {member.Username}#{member.Discriminator} ({Formatter.Bold(sortedAuthors.ElementAt(i).Value.ToString())} posts, has {Formatter.Bold(authorsRecv[sortedAuthors.ElementAt(i).Key].ToString())} reacts){Environment.NewLine}";
+                    descAuthors += $"{Formatter.Bold($"#{i + 1}")} ";
+
+                    try
+                    {
+                        DiscordMember member = await guild.GetMemberAsync(sortedAuthors.ElementAt(i).Key);
+                        descAuthors += $"{member.Mention} {member.Username}#{member.Discriminator}";
+                    }
+                    catch (Exception)
+                    {
+                        descAuthors += $"{sortedAuthors.ElementAt(i).Key}";
+                    }
+
+                    descAuthors += $" ({Formatter.Bold(sortedAuthors.ElementAt(i).Value.ToString())} posts, has {Formatter.Bold(authorsRecv[sortedAuthors.ElementAt(i).Key].ToString())} reacts){Environment.NewLine}";
                 }
                 builder.AddField("Top members", descAuthors);
 
                 string descUsersReacted = "";
                 for (int i = 0; i < numUsersReacted; i++)
                 {
-                    DiscordMember member = await guild.GetMemberAsync(sortedUsersReacted.ElementAt(i).Key);
-                    descUsersReacted += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} {member.Username}#{member.Discriminator} ({Formatter.Bold(sortedUsersReacted.ElementAt(i).Value.ToString())} reacts given){Environment.NewLine}";
+                    descUsersReacted += $"{Formatter.Bold($"#{i + 1}")} ";
+
+                    try
+                    {
+                        DiscordMember member = await guild.GetMemberAsync(sortedUsersReacted.ElementAt(i).Key);
+                        descUsersReacted += $"{member.Mention} {member.Username}#{member.Discriminator}";
+                    }
+                    catch (Exception)
+                    {
+                        descAuthors += $"{sortedUsersReacted.ElementAt(i).Key}";
+                    }
+
+                    descUsersReacted += $" ({Formatter.Bold(sortedUsersReacted.ElementAt(i).Value.ToString())} reacts given){Environment.NewLine}";
                 }
                 builder.AddField("Top givers", descUsersReacted);
 
@@ -2322,16 +2344,38 @@ namespace JosephSeedBot
             string descMembersWeek = "";
             for (int i = 0; i < numMembersWeek; i++)
             {
-                DiscordMember member = await guild.GetMemberAsync(sortedMembersWeek.ElementAt(i).Key);
-                descMembersWeek += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} {member.Username}#{member.Discriminator} ({Formatter.Bold(sortedMembersWeek.ElementAt(i).Value.ToString())} messages){Environment.NewLine}";
+                descMembersWeek += $"{Formatter.Bold($"#{i + 1}")} ";
+
+                try
+                {
+                    DiscordMember member = await guild.GetMemberAsync(sortedMembersWeek.ElementAt(i).Key);
+                    descMembersWeek += $"{member.Mention} {member.Username}#{member.Discriminator}";
+                }
+                catch (Exception)
+                {
+                    descMembersWeek += $"{sortedMembersWeek.ElementAt(i).Key}";
+                }
+
+                descMembersWeek += $" ({Formatter.Bold(sortedMembersWeek.ElementAt(i).Value.ToString())} messages){Environment.NewLine}";
             }
             builder.AddField("Top talkers last week", descMembersWeek);
 
             string descMembersAll = "";
             for (int i = 0; i < numMembersAll; i++)
             {
-                DiscordMember member = await guild.GetMemberAsync(sortedMembersAll.ElementAt(i).Key);
-                descMembersAll += $"{Formatter.Bold($"#{i + 1}")} {member.Mention} {member.Username}#{member.Discriminator} ({Formatter.Bold(sortedMembersAll.ElementAt(i).Value.ToString())} messages){Environment.NewLine}";
+                descMembersAll += $"{Formatter.Bold($"#{i + 1}")} ";
+
+                try
+                {
+                    DiscordMember member = await guild.GetMemberAsync(sortedMembersAll.ElementAt(i).Key);
+                    descMembersAll += $"{member.Mention} {member.Username}#{member.Discriminator}";
+                }
+                catch (Exception)
+                {
+                    descMembersWeek += $"{sortedMembersAll.ElementAt(i).Key}";
+                }
+
+                descMembersAll += $" ({Formatter.Bold(sortedMembersAll.ElementAt(i).Value.ToString())} messages){Environment.NewLine}";
             }
             builder.AddField("Top talkers all time", descMembersAll);
 
