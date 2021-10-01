@@ -6,8 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DSharpPlus" Version="4.2.0-nightly-01003" />
-    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.2.0-nightly-01003" />
+    <PackageReference Include="DSharpPlus" Version="4.2.0-nightly-01017" />
+    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.2.0-nightly-01017" />
     <PackageReference Include="IDoEverything.DSharpPlus.SlashCommands" Version="2.0.4" />
   </ItemGroup>
 

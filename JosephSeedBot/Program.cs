@@ -29,7 +29,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20210925-0100";
+        public const string version = "20211001-2130";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -133,22 +133,12 @@ namespace JosephSeedBot
 
         static void Main(string[] args)
         {
-            var ostrm = new FileStream(m_Path + @"/a_log.txt", FileMode.Append, FileAccess.Write);
+            var ostrm = new FileStream(m_Path + $"/a_log.{DateTime.Now:dd-MM-yyyy}.txt", FileMode.Append, FileAccess.Write);
             var writer = new StreamWriter(ostrm);
             writer.AutoFlush = true;
             Console.SetOut(writer);
 
-            while (true)
-            {
-                try
-                {
-                    new Program().MainAsync().GetAwaiter().GetResult();
-                }
-                catch (Exception ex)
-                {
-                    File.AppendAllText(m_Path + @"/a_crash.txt", ex.ToString());
-                }
-            }
+            new Program().MainAsync().GetAwaiter().GetResult();
         }
 
         /*private static Task Log(LogMessage message)
@@ -491,7 +481,7 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
 
                 await CheckMentions(e.Message, e.Guild);
-                await MessageWarn(e.Message);
+                await MessageWarn(e.Message, true);
 
                 if (messageEditsDisabled.Contains(e.Channel.Id)) return;
                 if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
@@ -564,7 +554,7 @@ namespace JosephSeedBot
                 }*/
 
                 await CheckMentions(e.Message, e.Guild);
-                await MessageWarn(e.Message);
+                await MessageWarn(e.Message, false);
 
                 if (!messageCounterDisabled.Contains(e.Channel.Id))
                     MemberMessage(true, e.Author.Id, e.Message.Id);
@@ -1198,6 +1188,9 @@ namespace JosephSeedBot
                     string message = warnMessageXml.Attribute("Message").Value;
                     int minutes = int.Parse(warnMessageXml.Attribute("Minutes").Value);
                     int maxMessages = int.Parse(warnMessageXml.Attribute("MaxMessages").Value);
+                    bool mention = warnMessageXml.Attribute("Mention").Value == "true";
+                    bool reply = warnMessageXml.Attribute("Reply").Value == "true";
+                    bool editMsg = warnMessageXml.Attribute("EditMsg").Value == "true";
 
                     if (warnMessages.ContainsKey(chID))
                     {
@@ -1205,6 +1198,9 @@ namespace JosephSeedBot
                         warnMessages[chID].Message = message;
                         warnMessages[chID].Minutes = minutes;
                         warnMessages[chID].MaxMessages = maxMessages;
+                        warnMessages[chID].Mention = mention;
+                        warnMessages[chID].Reply = reply;
+                        warnMessages[chID].EditMsg = editMsg;
                     }
                     else
                     {
@@ -1215,6 +1211,9 @@ namespace JosephSeedBot
                         warnMessage.Minutes = minutes;
                         warnMessage.Messages = 0;
                         warnMessage.MaxMessages = maxMessages;
+                        warnMessage.Mention = mention;
+                        warnMessage.Reply = reply;
+                        warnMessage.EditMsg = editMsg;
                         warnMessages.Add(chID, warnMessage);
                     }
 
@@ -1882,7 +1881,7 @@ namespace JosephSeedBot
             }
         }
 
-        private async Task MessageWarn(DiscordMessage message)
+        private async Task MessageWarn(DiscordMessage message, bool editMsg)
         {
             try
             {
@@ -1892,7 +1891,10 @@ namespace JosephSeedBot
 
                 if (warnMessages.ContainsKey(mChID))
                 {
-                    if (message.Content.Length > warnMessages[mChID].Length && message.Attachments.Count == 0)
+                    if (warnMessages[mChID].EditMsg && editMsg)
+                        return;
+
+                    if (message.Content.Length > warnMessages[mChID].Length && message.Attachments.Count == 0 && message.Embeds.Count == 0)
                     {
                         TimeSpan hrTicks = TimeSpan.FromMinutes(warnMessages[mChID].Minutes);
                         long nowTicks = DateTime.Now.Ticks;
@@ -1906,7 +1908,14 @@ namespace JosephSeedBot
                         warnMessages[mChID].Messages++;
 
                         if (warnMessages[mChID].Messages >= warnMessages[mChID].MaxMessages)
-                            await message.Channel.SendMessageAsync(warnMessages[mChID].Message);
+                        {
+                            if (warnMessages[mChID].Mention)
+                                await message.Channel.SendMessageAsync($"{message.Author.Mention} {warnMessages[mChID].Message}");
+                            else if (warnMessages[mChID].Reply)
+                                await message.RespondAsync(warnMessages[mChID].Message);
+                            else
+                                await message.Channel.SendMessageAsync(warnMessages[mChID].Message);
+                        }
 
                         warnMessages[mChID].LastTicks = DateTime.Now.Ticks;
                     }
@@ -4072,6 +4081,12 @@ namespace JosephSeedBot
         public int Messages { set; get; }
 
         public int MaxMessages { set; get; }
+
+        public bool Mention { set; get; }
+
+        public bool Reply { set; get; }
+
+        public bool EditMsg { set; get; }
     }
 
     class Member
