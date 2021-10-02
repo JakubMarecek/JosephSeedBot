@@ -4,6 +4,7 @@ using DSharpPlus.CommandsNext.Attributes;
 using DSharpPlus.SlashCommands;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
+using DSharpPlus.VoiceNext;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -29,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211001-2130";
+        public const string version = "20211002-1530";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -120,6 +121,10 @@ namespace JosephSeedBot
         private List<ulong> messageEditsDisabled = new();
         private List<ulong> messageCounterDisabled = new();
         ulong boostChangedChannelID = 0;
+        static private Music musics = new();
+        bool runningMusic = false;
+        private ulong musicChannelID = 0;
+        //Process ffmpeg;
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -203,6 +208,10 @@ namespace JosephSeedBot
                 MessageCacheSize = 2048,
                 AlwaysCacheMembers = true,
             });
+            _client.UseVoiceNext(new VoiceNextConfiguration
+            {
+                PacketQueueSize = 2000
+            });
 
             _client.GuildAvailable += Client_GuildAvailable;
             _client.ClientErrored += Client_ClientError;
@@ -228,15 +237,18 @@ namespace JosephSeedBot
             _client.GuildRoleUpdated += _client_GuildRoleUpdated;
             _client.UserUpdated += _client_UserUpdated;
             _client.UserSettingsUpdated += _client_UserSettingsUpdated;*/
-            _client.InviteCreated += _client_InviteCreated;
-            _client.InviteDeleted += _client_InviteDeleted;
+            _client.VoiceStateUpdated += _client_VoiceStateUpdated;
 
             if (runningAsTest)
             {
                 Settings_Tick(null, null);
+                LoadMusic("john");
             }
             if (!runningAsTest)
             {
+                _client.InviteCreated += _client_InviteCreated;
+                _client.InviteDeleted += _client_InviteDeleted;
+
                 _client.MessageCreated += Client_MessageCreated;
                 _client.MessageDeleted += Client_MessageDeleted;
                 _client.MessageUpdated += Client_MessageUpdated;
@@ -257,6 +269,7 @@ namespace JosephSeedBot
 
             await Task.Delay(Timeout.Infinite);
         }
+
 
 
 
@@ -429,6 +442,120 @@ namespace JosephSeedBot
         }
         */
 
+
+
+
+        private async Task _client_VoiceStateUpdated(DiscordClient sender, VoiceStateUpdateEventArgs e)
+        {
+            _ = Task.Run(async () =>
+            {
+                DiscordChannel channel = e.Channel;
+                if (channel == null) channel = e.Before.Channel;
+
+                if (channel.Id == musicChannelID)
+                {
+                    if (channel.Users.Count > 0 && !runningMusic)
+                    {
+                        runningMusic = true;
+
+                        try
+                        {
+                            await channel.ConnectAsync();
+                        }
+                        catch (Exception)
+                        {
+                        }
+
+                        await Task.Delay(1000);
+
+                        PlayMusic();
+                    }
+                    if (channel.Users.Count == 1 && runningMusic)
+                    {
+                        runningMusic = false;
+
+                        //ffmpeg.Kill();
+
+                        var vnext = _client.GetVoiceNext();
+                        var connection = vnext.GetConnection(e.Guild);
+
+                        connection.Disconnect();
+                    }
+                }
+            });
+
+            await Task.CompletedTask;
+        }
+        /*private void Ffmpeg_Exited(object sender, EventArgs e)
+        {
+            if (runningMusic)
+            {
+                PlayMusic();
+            }
+        }*/
+        private async void PlayMusic()
+        {
+            var channel = await _client.GetChannelAsync(musicChannelID);
+
+            var vnext = _client.GetVoiceNext();
+            var connection = vnext.GetConnection(channel.Guild);
+            var transmit = connection.GetTransmitSink();
+
+            if (musics.Played.Count == musics.Files.Count)
+                musics.Played = new();
+            Random rnd = new();
+            int sel = rnd.Next(0, musics.Files.Count);
+            while (musics.Played.Contains(sel))
+            {
+                sel = rnd.Next(0, musics.Files.Count);
+            }
+            musics.Played.Add(sel);
+            string file = musics.Files[sel];
+            //file = "Far Cry 5 Presents Into the Flames (2018)/09 Oh the Bliss (feat. Jenny Owen Youngs).mp3";
+
+            /*ffmpeg = Process.Start(new ProcessStartInfo
+            {
+                FileName = "ffmpeg",
+                Arguments = $@"-i ""{file}"" -ac 2 -f s16le -ar 48000 pipe:1",
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            });
+            ffmpeg.EnableRaisingEvents = true;
+            ffmpeg.Exited += Ffmpeg_Exited;
+
+            Stream pcm = ffmpeg.StandardOutput.BaseStream;*/
+
+            Stream pcm = File.OpenRead(m_Path + "/" + file);
+
+            await pcm.CopyToAsync(transmit);
+            await pcm.DisposeAsync();
+
+            if (runningMusic)
+            {
+                PlayMusic();
+            }
+        }
+        public static bool LoadMusic(string sel)
+        {
+            XDocument doc2 = XDocument.Load(m_Path + @"/a_musics.xml");
+            XElement type = doc2.Element("Musics").Elements("Type").Where(e => e.Attribute("Name").Value == sel).SingleOrDefault();
+
+            if (type == null)
+                return false;
+
+            IEnumerable<XElement> root2 = type.Elements("Music");
+            musics = new();
+            musics.Played = new();
+            musics.Files = new();
+            foreach (XElement musicXml in root2)
+            {
+                musics.Files.Add(musicXml.Value);
+            }
+
+            return true;
+        }
+
+
         private async Task _client_InviteDeleted(DiscordClient sender, InviteDeleteEventArgs e)
         {
             _ = Task.Run(async () =>
@@ -471,7 +598,6 @@ namespace JosephSeedBot
 
             await Task.CompletedTask;
         }
-
 
 
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
@@ -875,6 +1001,7 @@ namespace JosephSeedBot
             }
 
             //return;
+            LoadMusic("john");
 
             eTimer = new System.Timers.Timer();
             eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
@@ -1399,6 +1526,8 @@ namespace JosephSeedBot
                 messageCounterDisabled.Add(ulong.Parse(chnl.Value));
 
             boostChangedChannelID = ulong.Parse(root.Element("BoostChangedChannelID").Value);
+
+            musicChannelID = ulong.Parse(root.Element("MusicChannelID").Value);
 
             cultEmote = ulong.Parse(root.Element("CultEmote").Value);
             happyFatherEmote = ulong.Parse(root.Element("HappyFatherEmote").Value);
@@ -2735,6 +2864,64 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(a);
         }*/
 
+        /*Process ffmpeg;
+
+        [Command("join")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task JoinCommand(CommandContext ctx, DiscordChannel channel = null)
+        {
+            channel ??= ctx.Member.VoiceState?.Channel;
+            await channel.ConnectAsync();
+        }
+
+        [Command("play")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task PlayCommand(CommandContext ctx, string path)
+        {
+            var vnext = ctx.Client.GetVoiceNext();
+            var connection = vnext.GetConnection(ctx.Guild);
+
+            var transmit = connection.GetTransmitSink();
+
+            var pcm = ConvertAudioToPcm(path);
+            await pcm.CopyToAsync(transmit);
+            await pcm.DisposeAsync();
+        }
+
+        [Command("stop")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task StopCommand(CommandContext ctx)
+        {
+            ffmpeg.Kill();
+        }
+
+        [Command("leave")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task LeaveCommand(CommandContext ctx)
+        {
+            var vnext = ctx.Client.GetVoiceNext();
+            var connection = vnext.GetConnection(ctx.Guild);
+
+            connection.Disconnect();
+        }
+
+        private Stream ConvertAudioToPcm(string filePath)
+        {
+            ffmpeg = Process.Start(new ProcessStartInfo
+            {
+                FileName = "ffmpeg",
+                Arguments = $@"-i ""{filePath}"" -ac 2 -f s16le -ar 48000 pipe:1",
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            });
+
+            return ffmpeg.StandardOutput.BaseStream;
+        }*/
+
         [Command("roles")]
         [Hidden]
         [RequirePermissions(Permissions.Administrator)]
@@ -3236,6 +3423,22 @@ namespace JosephSeedBot
 
     public class InfoModule : BaseCommandModule
     {
+        [Command("radio")]
+        [Description("Loads radio list.")]
+        public async Task SystemAsync(CommandContext ctx, string name)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            bool res = Program.LoadMusic(name);
+
+            if (res)
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Music list changed to {Formatter.Bold(name)}.");
+            else
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} This music list was not found.");
+        }
+
         [Command("system")]
         [Description("Show info about system.")]
         public async Task SystemAsync(CommandContext ctx)
@@ -4189,5 +4392,12 @@ namespace JosephSeedBot
         public string InternalName { set; get; }
 
         public ulong RoleID { set; get; }
+    }
+
+    struct Music
+    {
+        public List<string> Files { set; get; }
+
+        public List<int> Played { set; get; }
     }
 }
