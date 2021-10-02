@@ -454,6 +454,14 @@ namespace JosephSeedBot
 
                 if (channel.Id == musicChannelID)
                 {
+                    bool allMuted = true;
+                    foreach (DiscordUser user in channel.Users)
+                    {
+                        var vstat = (e.User as DiscordMember)?.VoiceState;
+                        if (vstat?.IsSelfDeafened == false)
+                            allMuted = false;
+                    }
+
                     if (channel.Users.Count > 0 && !runningMusic)
                     {
                         runningMusic = true;
@@ -470,7 +478,7 @@ namespace JosephSeedBot
 
                         PlayMusic();
                     }
-                    if (channel.Users.Count == 1 && runningMusic)
+                    if ((channel.Users.Count == 1 || allMuted) && runningMusic)
                     {
                         runningMusic = false;
 
