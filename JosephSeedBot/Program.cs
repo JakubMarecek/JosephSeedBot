@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211002-1530";
+        public const string version = "20211003-0130";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -237,15 +237,18 @@ namespace JosephSeedBot
             _client.GuildRoleUpdated += _client_GuildRoleUpdated;
             _client.UserUpdated += _client_UserUpdated;
             _client.UserSettingsUpdated += _client_UserSettingsUpdated;*/
-            _client.VoiceStateUpdated += _client_VoiceStateUpdated;
 
             if (runningAsTest)
             {
+                _client.MessageCreated += Client_MessageCreated;
+
                 Settings_Tick(null, null);
                 LoadMusic("john");
             }
             if (!runningAsTest)
             {
+                _client.VoiceStateUpdated += _client_VoiceStateUpdated;
+
                 _client.InviteCreated += _client_InviteCreated;
                 _client.InviteDeleted += _client_InviteDeleted;
 
@@ -462,7 +465,7 @@ namespace JosephSeedBot
                             allMuted = false;
                     }
 
-                    if (channel.Users.Count > 0 && !runningMusic)
+                    if (channel.Users.Count > 0 && !runningMusic && !allMuted)
                     {
                         runningMusic = true;
 
@@ -721,11 +724,11 @@ namespace JosephSeedBot
                     await OwnMessagePost(e.Message.Content, e, false);
                 }
 
-                if (e.Message.Content == $"{commandsPrefix}loadsettings")
+                /*if (e.Message.Content == $"{commandsPrefix}loadsettings")
                 {
                     Settings_Tick(null, null);
                     await e.Channel.SendMessageAsync($"{cultEmoteI} Settings loaded!");
-                }
+                }*/
             });
 
             await Task.CompletedTask;
@@ -747,6 +750,13 @@ namespace JosephSeedBot
 
                 if (!oc.Value.ViaMention && mention)
                     continue;
+
+                if (oc.Value.Words.Any(w => message.Contains(w)) && !oc.Value.ViaMention && !mention)
+                {
+                    process = true;
+                    c = oc.Value;
+                    break;
+                }
 
                 if (!mention && !message.StartsWith(commandsPrefix))
                     continue;
@@ -2004,7 +2014,9 @@ namespace JosephSeedBot
                 int mentionedUsers = message.MentionedUsers.Count;
                 int mentionedRoles = message.MentionedRoles.Count;
 
-                if (mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock)
+                bool isEveryone = message.Content.Contains("@everyone");
+
+                if (mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone)
                 {
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
