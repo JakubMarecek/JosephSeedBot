@@ -26,7 +26,7 @@ namespace JosephSeedBot
 {
     class Program
     {
-        public readonly EventId BotEventId = new EventId(42, "Bot-Ex02");
+        public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
@@ -106,8 +106,8 @@ namespace JosephSeedBot
         static ulong dailyTextChannelID = 0;
         public static Dictionary<ulong, Member> members = new();
         const string membersFile = "a_members.xml";
-        const string commandsPrefix = "!";
-        const string commandsAdminPrefix = "a!";
+        public const string commandsPrefix = "!";
+        public const string commandsAdminPrefix = "a!";
         public static readonly Dictionary<string, OwnCommand> ownCommands = new();
         readonly List<ulong> starboardDisabledChannels = new();
         public static readonly ConcurrentDictionary<ulong, Starboard> starboardData = new();
@@ -125,6 +125,8 @@ namespace JosephSeedBot
         bool runningMusic = false;
         private ulong musicChannelID = 0;
         //Process ffmpeg;
+
+        public static int botType = 0;
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -145,41 +147,6 @@ namespace JosephSeedBot
 
             new Program().MainAsync().GetAwaiter().GetResult();
         }
-
-        /*private static Task Log(LogMessage message)
-        {
-            switch (message.Severity)
-            {
-                case LogSeverity.Critical:
-                case LogSeverity.Error:
-                    Console.ForegroundColor = ConsoleColor.Red;
-                    break;
-                case LogSeverity.Warning:
-                    Console.ForegroundColor = ConsoleColor.Yellow;
-                    break;
-                case LogSeverity.Info:
-                    Console.ForegroundColor = ConsoleColor.White;
-                    break;
-                case LogSeverity.Verbose:
-                case LogSeverity.Debug:
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    break;
-            }
-            string data = $"{DateTime.Now,-19} [{message.Severity,8}] {message.Source}: {message.Message} {message.Exception}";
-
-            Console.WriteLine(data);
-            Console.ResetColor();
-
-            File.AppendAllText(m_Path + @"/" + DateTime.Now.ToString("yyyy-MM-dd") + ".log", data + Environment.NewLine);
-
-            // If you get an error saying 'CompletedTask' doesn't exist,
-            // your project is targeting .NET 4.5.2 or lower. You'll need
-            // to adjust your project's target framework to 4.6 or higher
-            // (instructions for this are easily Googled).
-            // If you *need* to run on .NET 4.5 for compat/other reasons,
-            // the alternative is to 'return Task.Delay(0);' instead.
-            return Task.CompletedTask;
-        }*/
 
         private async Task MainAsync()
         {
@@ -208,24 +175,79 @@ namespace JosephSeedBot
                 MessageCacheSize = 2048,
                 AlwaysCacheMembers = true,
             });
-            _client.UseVoiceNext(new VoiceNextConfiguration
-            {
-                PacketQueueSize = 2000
-            });
-
-            _client.GuildAvailable += Client_GuildAvailable;
-            _client.ClientErrored += Client_ClientError;
-            _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
 
             _commands = _client.UseCommandsNext(new CommandsNextConfiguration
             {
-                StringPrefixes = new[] { commandsPrefix, commandsAdminPrefix },
+                StringPrefixes = new[] { "" },
                 EnableDms = false,
                 EnableMentionPrefix = false
             });
             _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
-            _commands.RegisterCommands<InfoModule>();
-            _commands.RegisterCommands<AdminModule>();
+
+            _commands.RegisterCommands<AdminBothModule>();
+
+            if (botType == 0)
+            {
+                BotEventId = new EventId(42, "Bot-Ex01");
+
+                _commands.RegisterCommands<InfoModule>();
+                _commands.RegisterCommands<AdminModule>();
+
+                _client.UseVoiceNext(new VoiceNextConfiguration
+                {
+                    PacketQueueSize = 2000
+                });
+            }
+            if (botType == 1)
+            {
+                BotEventId = new EventId(42, "Bot-Ex02");
+
+                _commands.RegisterCommands<Admin2Module>();
+
+                _client.UseVoiceNext(new VoiceNextConfiguration
+                {
+                    PacketQueueSize = 2000
+                });
+            }
+
+            _client.GuildAvailable += Client_GuildAvailable;
+            _client.ClientErrored += Client_ClientError;
+
+            if (!runningAsTest)
+            {
+                if (botType == 0)
+                {
+                    _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
+                    _client.VoiceStateUpdated += _client_VoiceStateUpdated;
+                    _client.InviteCreated += _client_InviteCreated;
+                    _client.InviteDeleted += _client_InviteDeleted;
+                    _client.GuildMemberAdded += Client_GuildMemberAdded;
+                    _client.GuildMemberRemoved += Client_GuildMemberRemoved;
+                    _client.GuildMemberUpdated += Client_GuildMemberUpdated;
+                    _client.MessageUpdated += Client_MessageUpdated;
+
+                    _slash = _client.UseSlashCommands();
+                    _slash.RegisterCommands<SlashCommands>();
+                }
+                if (botType == 1)
+                {
+                    _client.MessageReactionAdded += Client_MessageReactionAdded;
+                    _client.MessageReactionRemoved += Client_MessageReactionRemoved;
+                }
+
+                _client.MessageCreated += Client_MessageCreated;
+                _client.MessageDeleted += Client_MessageDeleted;
+                _client.GuildBanAdded += Client_GuildBanAdded;
+                _client.GuildBanRemoved += Client_GuildBanRemoved;
+                _client.Ready += Client_Ready;
+            }
+            if (runningAsTest)
+            {
+                _client.MessageCreated += Client_MessageCreated;
+
+                Settings_Tick(null, null);
+                LoadMusic("john");
+            }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
             _client.ChannelDeleted += _client_ChannelDeleted;
@@ -237,36 +259,6 @@ namespace JosephSeedBot
             _client.GuildRoleUpdated += _client_GuildRoleUpdated;
             _client.UserUpdated += _client_UserUpdated;
             _client.UserSettingsUpdated += _client_UserSettingsUpdated;*/
-
-            if (runningAsTest)
-            {
-                _client.MessageCreated += Client_MessageCreated;
-
-                Settings_Tick(null, null);
-                LoadMusic("john");
-            }
-            if (!runningAsTest)
-            {
-                _client.VoiceStateUpdated += _client_VoiceStateUpdated;
-
-                _client.InviteCreated += _client_InviteCreated;
-                _client.InviteDeleted += _client_InviteDeleted;
-
-                _client.MessageCreated += Client_MessageCreated;
-                _client.MessageDeleted += Client_MessageDeleted;
-                _client.MessageUpdated += Client_MessageUpdated;
-                _client.GuildMemberAdded += Client_GuildMemberAdded;
-                _client.GuildMemberRemoved += Client_GuildMemberRemoved;
-                _client.GuildBanAdded += Client_GuildBanAdded;
-                _client.GuildBanRemoved += Client_GuildBanRemoved;
-                _client.Ready += Client_Ready;
-                _client.GuildMemberUpdated += Client_GuildMemberUpdated;
-                _client.MessageReactionAdded += Client_MessageReactionAdded;
-                _client.MessageReactionRemoved += Client_MessageReactionRemoved;
-
-                _slash = _client.UseSlashCommands();
-                _slash.RegisterCommands<SlashCommands>();
-            }
 
             await _client.ConnectAsync();
 
@@ -648,8 +640,12 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
                 if (messageEditsDisabled.Contains(e.Channel.Id)) return;
 
-                if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
-                    MemberMessage(false, e.Message.Author.Id, e.Message.Id);
+                if (botType == 1)
+                {
+                    if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
+                        MemberMessage(false, e.Message.Author.Id, e.Message.Id);
+                    return;
+                }
 
                 DiscordEmbedBuilder builder = new();
 
@@ -690,11 +686,15 @@ namespace JosephSeedBot
                     await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
                 }*/
 
-                await CheckMentions(e.Message, e.Guild);
-                await MessageWarn(e.Message, false);
+                if (botType == 0)
+                {
+                    await CheckMentions(e.Message, e.Guild);
+                    await MessageWarn(e.Message, false);
+                }
 
-                if (!messageCounterDisabled.Contains(e.Channel.Id))
-                    MemberMessage(true, e.Author.Id, e.Message.Id);
+                if (botType == 1) 
+                    if (!messageCounterDisabled.Contains(e.Channel.Id))
+                        MemberMessage(true, e.Author.Id, e.Message.Id);
 
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
 
@@ -706,7 +706,7 @@ namespace JosephSeedBot
                     bool mex = await OwnMessagePost(message, e, true);
 
                     if (!mex)
-                        if (message == "help")
+                        if (message == "help" && botType == 0)
                             await Help(_client, _client.CurrentUser, e.Channel);
                         else
                             await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
@@ -736,6 +736,8 @@ namespace JosephSeedBot
 
         private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e, bool mention)
         {
+            message = message.ToLower();
+
             bool process = false;
             OwnCommand c = null;
             string messageClean = message.Replace(commandsPrefix, "");
@@ -905,46 +907,58 @@ namespace JosephSeedBot
 
         private async Task Client_GuildBanRemoved(DiscordClient sender, GuildBanRemoveEventArgs e)
         {
-            _ = Task.Run(() =>
+            if (botType == 1)
             {
-                if (members.ContainsKey(e.Member.Id))
-                    members[e.Member.Id].Banned = false;
+                _ = Task.Run(() =>
+                {
+                    if (members.ContainsKey(e.Member.Id))
+                        members[e.Member.Id].Banned = false;
                     members[e.Member.Id].BannedTicks = 0;
                     members[e.Member.Id].UnbanTicks = 0;
-            });
+                });
+            }
 
-            _ = Task.Run(async () =>
+            if (botType == 0)
             {
-                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"User's ban removed");
-                builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
-                builder.WithColor(DiscordColor.Green);
-                var channel = await _client.GetChannelAsync(loggerChannelID);
-                await channel.SendMessageAsync("", builder.Build());
-            });
+                _ = Task.Run(async () =>
+                {
+                    DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                    builder.WithTitle($"User's ban removed");
+                    builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
+                    builder.WithColor(DiscordColor.Green);
+                    var channel = await _client.GetChannelAsync(loggerChannelID);
+                    await channel.SendMessageAsync("", builder.Build());
+                });
+            }
 
             await Task.CompletedTask;
         }
 
         private async Task Client_GuildBanAdded(DiscordClient sender, GuildBanAddEventArgs e)
         {
-            _ = Task.Run(() =>
+            if (botType == 1)
             {
-                if (members.ContainsKey(e.Member.Id))
-                    members[e.Member.Id].Banned = true;
-                else
-                    members.Add(e.Member.Id, new Member() { Banned = true, BannedTicks = DateTime.Now.Ticks });
-            });
+                _ = Task.Run(() =>
+                {
+                    if (members.ContainsKey(e.Member.Id))
+                        members[e.Member.Id].Banned = true;
+                    else
+                        members.Add(e.Member.Id, new Member() { Banned = true, BannedTicks = DateTime.Now.Ticks });
+                });
+            }
 
-            _ = Task.Run(async () =>
+            if (botType == 0)
             {
-                DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
-                builder.WithTitle($"User banned");
-                builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
-                builder.WithColor(DiscordColor.Red);
-                var channel = await _client.GetChannelAsync(loggerChannelID);
-                await channel.SendMessageAsync("", builder.Build());
-            });
+                _ = Task.Run(async () =>
+                {
+                    DiscordEmbedBuilder builder = new DiscordEmbedBuilder();
+                    builder.WithTitle($"User banned");
+                    builder.AddField("Name", e.Member.Mention + " " + e.Member.Username + "#" + e.Member.Discriminator, false);
+                    builder.WithColor(DiscordColor.Red);
+                    var channel = await _client.GetChannelAsync(loggerChannelID);
+                    await channel.SendMessageAsync("", builder.Build());
+                });
+            }
 
             await Task.CompletedTask;
         }
@@ -2749,6 +2763,72 @@ namespace JosephSeedBot
         }
     }
 
+    public class AdminBothModule : BaseCommandModule
+    {
+        [Command(Program.commandsAdminPrefix + "say")]
+        [Hidden]
+        public async Task SayAsync(CommandContext ctx, string channelID, [RemainingText] string message)
+        {
+            await ctx.TriggerTypingAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
+            await channel.SendMessageAsync(message);
+        }
+
+        [Command(Program.commandsAdminPrefix + "edit")]
+        [Hidden]
+        public async Task EditAsync(CommandContext ctx, string channelID, string messageID, [RemainingText] string message)
+        {
+            await ctx.TriggerTypingAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            DiscordChannel channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
+            DiscordMessage messagei = await channel.GetMessageAsync(ulong.Parse(messageID));
+            await messagei.ModifyAsync(message);
+        }
+
+        [Command(Program.commandsAdminPrefix + "sayembed")]
+        [Hidden]
+        public async Task SayEmbedAsync(CommandContext ctx, string channelID, string name)
+        {
+            await ctx.TriggerTypingAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            OwnCommand c = Program.ownCommands[name];
+
+            DiscordMessageBuilder dmb = new();
+            dmb = Program.BuildEmbed(dmb, c);
+
+            var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
+            await channel.SendMessageAsync(dmb);
+        }
+    }
+
     public class AdminModule : BaseCommandModule
     {
         /*[Command("say")]
@@ -2942,7 +3022,7 @@ namespace JosephSeedBot
             return ffmpeg.StandardOutput.BaseStream;
         }*/
 
-        [Command("roles")]
+        [Command(Program.commandsAdminPrefix + "roles")]
         [Hidden]
         [RequirePermissions(Permissions.Administrator)]
         public async Task RolesAsync(CommandContext ctx)
@@ -3011,7 +3091,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync($"{spacer}{Environment.NewLine}Go to top: {topMsg.JumpLink}");
         }
 
-        [Command("welcome")]
+        [Command(Program.commandsAdminPrefix + "welcome")]
         [Hidden]
         [RequirePermissions(Permissions.Administrator)]
         public async Task WelcomeAsync(CommandContext ctx, ulong userID)
@@ -3034,7 +3114,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("My Children, new member came to us.", em);
         }
 
-        [Command("welcomedm")]
+        [Command(Program.commandsAdminPrefix + "welcomedm")]
         [Hidden]
         [RequirePermissions(Permissions.Administrator)]
         public async Task WelcomeDMAsync(CommandContext ctx, ulong userID)
@@ -3057,70 +3137,7 @@ namespace JosephSeedBot
             await Program.SendDM(user, channelRules, channelRoles);
         }
 
-        [Command("say")]
-        [Hidden]
-        public async Task SayAsync(CommandContext ctx, string channelID, [RemainingText] string message)
-        {
-            await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
-            await channel.SendMessageAsync(message);
-        }
-
-        [Command("edit")]
-        [Hidden]
-        public async Task EditAsync(CommandContext ctx, string channelID, string messageID, [RemainingText] string message)
-        {
-            await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            DiscordChannel channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
-            DiscordMessage messagei = await channel.GetMessageAsync(ulong.Parse(messageID));
-            await messagei.ModifyAsync(message);
-        }
-
-        [Command("sayembed")]
-        [Hidden]
-        public async Task SayEmbedAsync(CommandContext ctx, string channelID, string name)
-        {
-            await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            OwnCommand c = Program.ownCommands[name];
-
-            DiscordMessageBuilder dmb = new();
-            dmb = Program.BuildEmbed(dmb, c);
-
-            var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
-            await channel.SendMessageAsync(dmb);
-        }
-
-        [Command("boost")]
+        [Command(Program.commandsAdminPrefix + "boost")]
         [Hidden]
         public async Task BoostAsync(CommandContext ctx, string channelID, ulong userID)
         {
@@ -3144,7 +3161,7 @@ namespace JosephSeedBot
             await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green. {user.Mention} become our next herald {boostEmoteI}.");
         }
 
-        [Command("purge")]
+        [Command(Program.commandsAdminPrefix + "purge")]
         [Hidden]
         public async Task PurgeAsync(CommandContext ctx, int limit = 100, [RemainingText] string reason = "")
         {
@@ -3171,8 +3188,11 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} {limit} messages deleted!");
         }
+    }
 
-        [Command("ban")]
+    public class Admin2Module : BaseCommandModule
+    {
+        [Command(Program.commandsAdminPrefix + "ban")]
         [Hidden]
         public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration, [RemainingText] string reason = "")
         {
@@ -3219,7 +3239,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
-        [Command("unban")]
+        [Command(Program.commandsAdminPrefix + "unban")]
         [Hidden]
         public async Task UnBanAsync(CommandContext ctx, DiscordUser user, [RemainingText] string reason = "")
         {
@@ -3256,7 +3276,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
-        [Command("banstat")]
+        [Command(Program.commandsAdminPrefix + "banstat")]
         public async Task BanStatAsync(CommandContext ctx, DiscordUser user)
         {
             await ctx.TriggerTypingAsync();
@@ -3306,7 +3326,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
-        [Command("mute")]
+        [Command(Program.commandsAdminPrefix + "mute")]
         [Hidden]
         public async Task MuteAsync(CommandContext ctx, DiscordMember user, string duration, [RemainingText] string reason = "")
         {
@@ -3354,7 +3374,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
-        [Command("unmute")]
+        [Command(Program.commandsAdminPrefix + "unmute")]
         [Hidden]
         public async Task UnMuteAsync(CommandContext ctx, DiscordMember user, [RemainingText] string reason = "")
         {
@@ -3391,7 +3411,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
-        [Command("mutestat")]
+        [Command(Program.commandsAdminPrefix + "mutestat")]
         public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
         {
             await ctx.TriggerTypingAsync();
@@ -3443,7 +3463,7 @@ namespace JosephSeedBot
 
     public class InfoModule : BaseCommandModule
     {
-        [Command("radio")]
+        [Command(Program.commandsPrefix + "radio")]
         [Description("Loads radio list.")]
         public async Task SystemAsync(CommandContext ctx, string name)
         {
@@ -3459,7 +3479,7 @@ namespace JosephSeedBot
                 await ctx.Channel.SendMessageAsync($"{cultEmoteI} This music list was not found.");
         }
 
-        [Command("system")]
+        [Command(Program.commandsPrefix + "system")]
         [Description("Show info about system.")]
         public async Task SystemAsync(CommandContext ctx)
         {
@@ -3511,7 +3531,7 @@ namespace JosephSeedBot
             */
         }
 
-        [Command("runs")]
+        [Command(Program.commandsPrefix + "runs")]
         [Description("Show how long the bot is running.")]
         public async Task RunsAsync(CommandContext ctx)
         {
@@ -3522,7 +3542,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
         }
 
-        [Command("help")]
+        [Command(Program.commandsPrefix + "help")]
         [Description("Show help.")]
         public async Task HelpAsync(CommandContext ctx)
         {
@@ -3531,7 +3551,7 @@ namespace JosephSeedBot
             await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
         }
 
-        [Command("starboard")]
+        [Command(Program.commandsPrefix + "starboard")]
         public async Task StarboardAsync(CommandContext ctx, DiscordMember user = null)
         {
             await ctx.TriggerTypingAsync();
@@ -3546,7 +3566,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        [Command("toptalkers")]
+        [Command(Program.commandsPrefix + "toptalkers")]
         public async Task TopTalkersAsync(CommandContext ctx, DiscordMember user = null)
         {
             await ctx.TriggerTypingAsync();
@@ -3561,7 +3581,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        [Command("serverinfo")]
+        [Command(Program.commandsPrefix + "serverinfo")]
         [Description("Show info about the server.")]
         public async Task ServerInfoAsync(CommandContext ctx)
         {
@@ -3570,7 +3590,7 @@ namespace JosephSeedBot
             await Program.ServerInfo(ctx.Client, ctx.Channel, ctx.Guild);
         }
 
-        [Command("version")]
+        [Command(Program.commandsPrefix + "version")]
         [Description("Get bot version.")]
         public async Task VersionAsync(CommandContext ctx)
         {
@@ -3578,7 +3598,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
         }
 
-        [Command("user")]
+        [Command(Program.commandsPrefix + "user")]
         [Aliases("userinfo", "whois", "member", "profile")]
         [Description("Get info about an user.")]
         public async Task UserAsync(CommandContext ctx, DiscordMember user)
@@ -3589,7 +3609,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", em);
         }
 
-        [Command("avatar")]
+        [Command(Program.commandsPrefix + "avatar")]
         [Description("Get user's avatar.")]
         public async Task AvatarAsync(CommandContext ctx, DiscordMember user)
         {
@@ -3599,7 +3619,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", em);
         }
 
-        [Command("sector")]
+        [Command(Program.commandsPrefix + "sector")]
         [Description("Return worldsector ID from position.")]
         public async Task SectorAsync(CommandContext ctx, string position)
         {
@@ -3607,7 +3627,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(Converting.Sector(ctx.Client, position));
         }
 
-        [Command("crc")]
+        [Command(Program.commandsPrefix + "crc")]
         [Description("Make CRC from entered string.")]
         public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
         {
@@ -3615,7 +3635,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(Converting.CRC(ctx.Client, message, type));
         }
 
-        [Command("readable")]
+        [Command(Program.commandsPrefix + "readable")]
         [Description("Convert a BinHex value to defined type.")]
         public async Task ReadableAsync(CommandContext ctx, string type, string value)
         {
@@ -3623,7 +3643,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(Converting.Readable(ctx.Client, value, type));
         }
 
-        [Command("binhex")]
+        [Command(Program.commandsPrefix + "binhex")]
         [Description("Convert a defined type to BinHex value.")]
         public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
         {
@@ -3631,7 +3651,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(Converting.BinHex(ctx.Client, value, type));
         }
 
-        [Command("lookup")]
+        [Command(Program.commandsPrefix + "lookup")]
         [Description("Will search in known filelist or in known strings list for entered hash.")]
         public async Task LookupAsync(CommandContext ctx, string type, string hash)
         {
@@ -3643,7 +3663,7 @@ namespace JosephSeedBot
             Converting.Lookup(ctx.Client, message, type, hash);
         }
 
-        [Command("swap")]
+        [Command(Program.commandsPrefix + "swap")]
         [Aliases("reverse")]
         [Description("Swap HEX string endianness.")]
         public async Task SwapAsync(CommandContext ctx, string hex)
