@@ -8,8 +8,8 @@ Description=JosephSeedBot
 
 [Service]
 User=root
-WorkingDirectory=/home/pi/JosephSeedBot
-ExecStart=/home/pi/JosephSeedBot/JosephSeedBot
+WorkingDirectory=/home/JosephSeedBot
+ExecStart=/home/JosephSeedBot/JosephSeedBot
 Restart=always
 
 [Install]

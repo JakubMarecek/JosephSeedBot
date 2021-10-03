@@ -30,12 +30,11 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211003-0130";
+        public const string version = "20211003-2200";
         string token = "";
         string nexusModsApiKey = "";
 
         public static ulong cultEmote = 0;
-        ulong happyFatherEmote = 0;
         public static ulong boostEmote = 0;
         ulong fc3Emote = 0;
         ulong fc4Emote = 0;
@@ -125,6 +124,8 @@ namespace JosephSeedBot
         bool runningMusic = false;
         private ulong musicChannelID = 0;
         //Process ffmpeg;
+        private List<string> statusStrings = new();
+        private int statusUpdate = 0;
 
         public static int botType = 0;
 
@@ -186,7 +187,7 @@ namespace JosephSeedBot
 
             _commands.RegisterCommands<AdminBothModule>();
 
-            if (botType == 0)
+            if (botType == 0 || botType == 1)
             {
                 BotEventId = new EventId(42, "Bot-Ex01");
 
@@ -198,7 +199,7 @@ namespace JosephSeedBot
                     PacketQueueSize = 2000
                 });
             }
-            if (botType == 1)
+            if (botType == 0 || botType == 2)
             {
                 BotEventId = new EventId(42, "Bot-Ex02");
 
@@ -215,7 +216,7 @@ namespace JosephSeedBot
 
             if (!runningAsTest)
             {
-                if (botType == 0)
+                if (botType == 0 || botType == 1)
                 {
                     _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
                     _client.VoiceStateUpdated += _client_VoiceStateUpdated;
@@ -229,7 +230,7 @@ namespace JosephSeedBot
                     _slash = _client.UseSlashCommands();
                     _slash.RegisterCommands<SlashCommands>();
                 }
-                if (botType == 1)
+                if (botType == 0 || botType == 2)
                 {
                     _client.MessageReactionAdded += Client_MessageReactionAdded;
                     _client.MessageReactionRemoved += Client_MessageReactionRemoved;
@@ -640,7 +641,7 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
                 if (messageEditsDisabled.Contains(e.Channel.Id)) return;
 
-                if (botType == 1)
+                if (botType == 0 || botType == 2)
                 {
                     if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
                         MemberMessage(false, e.Message.Author.Id, e.Message.Id);
@@ -686,13 +687,13 @@ namespace JosephSeedBot
                     await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
                 }*/
 
-                if (botType == 0)
+                if (botType == 0 || botType == 1)
                 {
                     await CheckMentions(e.Message, e.Guild);
                     await MessageWarn(e.Message, false);
                 }
 
-                if (botType == 1) 
+                if (botType == 0 || botType == 2) 
                     if (!messageCounterDisabled.Contains(e.Channel.Id))
                         MemberMessage(true, e.Author.Id, e.Message.Id);
 
@@ -706,7 +707,7 @@ namespace JosephSeedBot
                     bool mex = await OwnMessagePost(message, e, true);
 
                     if (!mex)
-                        if (message == "help" && botType == 0)
+                        if (message == "help" && (botType == 0 || botType == 1))
                             await Help(_client, _client.CurrentUser, e.Channel);
                         else
                             await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
@@ -907,7 +908,7 @@ namespace JosephSeedBot
 
         private async Task Client_GuildBanRemoved(DiscordClient sender, GuildBanRemoveEventArgs e)
         {
-            if (botType == 1)
+            if (botType == 0 || botType == 2)
             {
                 _ = Task.Run(() =>
                 {
@@ -918,7 +919,7 @@ namespace JosephSeedBot
                 });
             }
 
-            if (botType == 0)
+            if (botType == 0 || botType == 1)
             {
                 _ = Task.Run(async () =>
                 {
@@ -936,7 +937,7 @@ namespace JosephSeedBot
 
         private async Task Client_GuildBanAdded(DiscordClient sender, GuildBanAddEventArgs e)
         {
-            if (botType == 1)
+            if (botType == 0 || botType == 2)
             {
                 _ = Task.Run(() =>
                 {
@@ -947,7 +948,7 @@ namespace JosephSeedBot
                 });
             }
 
-            if (botType == 0)
+            if (botType == 0 || botType == 1)
             {
                 _ = Task.Run(async () =>
                 {
@@ -1033,7 +1034,6 @@ namespace JosephSeedBot
             }
 
             //return;
-            LoadMusic("john");
 
             eTimer = new System.Timers.Timer();
             eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
@@ -1044,33 +1044,38 @@ namespace JosephSeedBot
             //new Timer(_ => Status_Tick(), null, 0, 1000 * 30);
             aTimer = new System.Timers.Timer();
             aTimer.Elapsed += new ElapsedEventHandler(Status_Tick);
-            aTimer.Interval = 60000 * 30; // tick every 30mins
+            aTimer.Interval = 60000 * statusUpdate; // tick every 30mins
             aTimer.Enabled = true;
             Status_Tick(null, null);
 
-            bTimer = new System.Timers.Timer();
-            bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
-            bTimer.Interval = 60000 * 60 * 1; // tick every 1h
-            bTimer.Enabled = true;
-            StatusCountdown_Tick(null, null);
+            if (botType == 0 || botType == 1)
+            {
+                bTimer = new System.Timers.Timer();
+                bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
+                bTimer.Interval = 60000 * 60 * 1; // tick every 1h
+                bTimer.Enabled = true;
+                StatusCountdown_Tick(null, null);
 
-            cTimer = new System.Timers.Timer();
-            cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
-            cTimer.Interval = 60000 * 10; // tick every 10mins
-            cTimer.Enabled = true;
-            StatusServer_Tick(null, null);
+                cTimer = new System.Timers.Timer();
+                cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
+                cTimer.Interval = 60000 * 10; // tick every 10mins
+                cTimer.Enabled = true;
+                StatusServer_Tick(null, null);
 
-            dTimer = new System.Timers.Timer();
-            dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
-            dTimer.Interval = 30000; // tick every 30sec
-            dTimer.Enabled = true;
-            NexusMods_Tick(null, null);
+                dTimer = new System.Timers.Timer();
+                dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
+                dTimer.Interval = 30000; // tick every 30sec
+                dTimer.Enabled = true;
+                NexusMods_Tick(null, null);
 
-            fTimer = new System.Timers.Timer();
-            fTimer.Elapsed += new ElapsedEventHandler(DailyText_Tick);
-            fTimer.Interval = 60000 * 10; // tick every 10mins
-            fTimer.Enabled = true;
-            DailyText_Tick(null, null);
+                fTimer = new System.Timers.Timer();
+                fTimer.Elapsed += new ElapsedEventHandler(DailyText_Tick);
+                fTimer.Interval = 60000 * 10; // tick every 10mins
+                fTimer.Enabled = true;
+                DailyText_Tick(null, null);
+
+                LoadMusic("john");
+            }
         }
 
         private async void DailyText_Tick(object source, ElapsedEventArgs e)
@@ -1091,22 +1096,11 @@ namespace JosephSeedBot
             {
                 _client.Logger.LogInformation(BotEventId, "Status timer update.");
 
-                string status = "";
-
-                if (statusCnt == 0) status = "Relaxing...";
-                if (statusCnt == 1) status = "Preaching at Joseph's Compound";
-                if (statusCnt == 2) status = "Preaching at Eden's Convent";
-                if (statusCnt == 3) status = "Visiting Veteran's Center";
-                if (statusCnt == 4) status = "Seeing status of John's Gate";
-                if (statusCnt == 5) status = "Checking Bliss at Faith's Gate";
-                if (statusCnt == 6) status = "Helping at Jacob's Armory";
-                if (statusCnt == 7) status = "Trying to convince Rye";
-                if (statusCnt == 8) status = "Preaching at Joseph's Word";
-                if (statusCnt == 9) status = "Relaxing...";
+                string status = statusStrings[statusCnt];
 
                 statusCnt++;
 
-                if (statusCnt > 9)
+                if (statusCnt >= statusStrings.Count)
                     statusCnt = 0;
 
                 DiscordActivity discordActivity = new();
@@ -1515,6 +1509,16 @@ namespace JosephSeedBot
                     fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
                     factionRoles.Add(fr);
                 }
+
+                // *****************************************
+
+                statusStrings.Clear();
+                XDocument docStatusStrings = XDocument.Load(m_Path + @"/a_status.xml");
+                IEnumerable<XElement> rootStatusStrings = docStatusStrings.Element("Statuses").Elements("Status");
+                foreach (XElement rootStatus in rootStatusStrings)
+                {
+                    statusStrings.Add(rootStatus.Value);
+                }
             }
             catch (Exception ex)
             {
@@ -1526,6 +1530,8 @@ namespace JosephSeedBot
         {
             XDocument doc = XDocument.Load(m_Path + @"/a_settings.xml");
             XElement root = doc.Element("Settings");
+
+            botType = int.Parse(root.Element("BotType").Value);
 
             starboardEmoteLimit = int.Parse(root.Element("StarboardEmoteLimit").Value);
             mentionsCountBlock = int.Parse(root.Element("MentionsCountBlock").Value);
@@ -1561,8 +1567,9 @@ namespace JosephSeedBot
 
             musicChannelID = ulong.Parse(root.Element("MusicChannelID").Value);
 
+            statusUpdate = int.Parse(root.Element("StatusUpdate").Value);
+
             cultEmote = ulong.Parse(root.Element("CultEmote").Value);
-            happyFatherEmote = ulong.Parse(root.Element("HappyFatherEmote").Value);
             boostEmote = ulong.Parse(root.Element("BoostEmote").Value);
             fc3Emote = ulong.Parse(root.Element("FC3Emote").Value);
             fc4Emote = ulong.Parse(root.Element("FC4Emote").Value);
