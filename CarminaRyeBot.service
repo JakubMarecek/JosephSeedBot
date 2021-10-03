@@ -1,4 +1,4 @@
-# /etc/systemd/system/CarminaRyeBot
+# /etc/systemd/system/CarminaRyeBot.service
 # systemctl daemon-reload
 # systemctl start CarminaRyeBot.service
 # systemctl enable CarminaRyeBot.service

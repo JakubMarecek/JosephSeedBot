@@ -1,4 +1,4 @@
-# /etc/systemd/system/JosephSeedBot
+# /etc/systemd/system/JosephSeedBot.service
 # systemctl daemon-reload
 # systemctl start JosephSeedBot.service
 # systemctl enable JosephSeedBot.service
