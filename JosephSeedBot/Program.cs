@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211003-2200";
+        public const string version = "20211004-2200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1991,15 +1991,15 @@ namespace JosephSeedBot
                     {
                         try
                         {
-                            var origMess = await channel.GetMessageAsync(starboardData[message.Id].StarboardID);
-                            await origMess.ModifyAsync(dmb);
-
                             starboardData[message.Id].ReactsCount = reacts;
                             starboardData[message.Id].UsersReacted = usersReactedIDs;
+
+                            var origMess = await channel.GetMessageAsync(starboardData[message.Id].StarboardID);
+                            await origMess.ModifyAsync(dmb);
                         }
                         catch(Exception)
                         {
-                            starboardData.Remove(message.Id, out Starboard a);
+                            //starboardData.Remove(message.Id, out Starboard a);
                         }
                     }
                     else
