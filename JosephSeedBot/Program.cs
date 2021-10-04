@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211004-2200";
+        public const string version = "20211004-2300";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -176,6 +176,8 @@ namespace JosephSeedBot
                 AlwaysCacheMembers = true,
             });
 
+            _slash = _client.UseSlashCommands();
+
             _commands = _client.UseCommandsNext(new CommandsNextConfiguration
             {
                 StringPrefixes = new[] { commandsPrefix },
@@ -223,13 +225,14 @@ namespace JosephSeedBot
                     _client.GuildMemberUpdated += Client_GuildMemberUpdated;
                     _client.MessageUpdated += Client_MessageUpdated;
 
-                    _slash = _client.UseSlashCommands();
                     _slash.RegisterCommands<SlashCommands>();
                 }
                 if (botType == 0 || botType == 2)
                 {
                     _client.MessageReactionAdded += Client_MessageReactionAdded;
                     _client.MessageReactionRemoved += Client_MessageReactionRemoved;
+
+                    _slash.RegisterCommands<Slash2Commands>();
                 }
 
                 _client.MessageCreated += Client_MessageCreated;
@@ -240,10 +243,7 @@ namespace JosephSeedBot
             }
             if (runningAsTest)
             {
-                _client.MessageCreated += Client_MessageCreated;
-
-                Settings_Tick(null, null);
-                LoadMusic("john");
+                LoadMainSettings();
             }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
@@ -2204,9 +2204,9 @@ namespace JosephSeedBot
             builder.AddField("Find sector ID from position", $"Syntax: {Formatter.InlineCode("!sector <vector 2D position>") + Environment.NewLine}Example: {Formatter.InlineCode("!sector -1300,-800")}", false);
             builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
             builder.AddField("User's avatar", $"Syntax: {Formatter.InlineCode("!avatar <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!avatar ArmanIII")}", false);
-            builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs")}", false);
+            builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!runs 1")}", false);
             builder.AddField("Server info", $"Syntax: {Formatter.InlineCode("!serverinfo")}", false);
-            builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version")}", false);
+            builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!version 1")}", false);
             builder.AddField("Starboard info", $"Syntax: {Formatter.InlineCode("!starboard")} or {Formatter.InlineCode("!starboard <name or ID>")}" + Environment.NewLine + $"Example: {Formatter.InlineCode("!starboard ArmanIII")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -2726,6 +2726,18 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
 
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Test command")]
+        [RequireAdminRole]
+        public async Task MessageMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test command"));
+        }
+    }
+
+    public class Slash2Commands : ApplicationCommandModule
+    {
         [ContextMenu(ApplicationCommandType.UserContextMenu, "Starboard stats")]
         public async Task StarboardMenu(ContextMenuContext ctx)
         {
@@ -2734,15 +2746,6 @@ namespace JosephSeedBot
             DiscordEmbed em = await Program.ShowStarboardAsync(ctx.Guild, ctx.TargetMember);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
-        }
-
-        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Test command")]
-        [RequireAdminRole]
-        public async Task MessageMenu(ContextMenuContext ctx)
-        {
-            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
-
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test command"));
         }
     }
 
@@ -2770,8 +2773,10 @@ namespace JosephSeedBot
     {
         [Command("a-say")]
         [Hidden]
-        public async Task SayAsync(CommandContext ctx, string channelID, [RemainingText] string message)
+        public async Task SayAsync(CommandContext ctx, int type, string channelID, [RemainingText] string message)
         {
+            if (type != Program.botType) return;
+
             await ctx.TriggerTypingAsync();
 
             if (ctx.User is DiscordMember callerUser)
@@ -2789,8 +2794,10 @@ namespace JosephSeedBot
 
         [Command("a-edit")]
         [Hidden]
-        public async Task EditAsync(CommandContext ctx, string channelID, string messageID, [RemainingText] string message)
+        public async Task EditAsync(CommandContext ctx, int type, string channelID, string messageID, [RemainingText] string message)
         {
+            if (type != Program.botType) return;
+
             await ctx.TriggerTypingAsync();
 
             if (ctx.User is DiscordMember callerUser)
@@ -2809,8 +2816,10 @@ namespace JosephSeedBot
 
         [Command("a-sayembed")]
         [Hidden]
-        public async Task SayEmbedAsync(CommandContext ctx, string channelID, string name)
+        public async Task SayEmbedAsync(CommandContext ctx, int type, string channelID, string name)
         {
+            if (type != Program.botType) return;
+
             await ctx.TriggerTypingAsync();
 
             if (ctx.User is DiscordMember callerUser)
@@ -3142,6 +3151,7 @@ namespace JosephSeedBot
 
         [Command("a-boost")]
         [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
         public async Task BoostAsync(CommandContext ctx, string channelID, ulong userID)
         {
             await ctx.TriggerTypingAsync();
@@ -3478,6 +3488,18 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
         }
+
+        [Command("version")]
+        [Description("Get bot version.")]
+        public async Task VersionAsync(CommandContext ctx, int type)
+        {
+            if (type != Program.botType) return;
+
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
+        }
     }
 
     public class InfoModule : BaseCommandModule
@@ -3566,14 +3588,6 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
 
             await Program.ServerInfo(ctx.Client, ctx.Channel, ctx.Guild);
-        }
-
-        [Command("version")]
-        [Description("Get bot version.")]
-        public async Task VersionAsync(CommandContext ctx)
-        {
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
         }
 
         [Command("user")]
