@@ -1409,12 +1409,18 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                ownCommands.Clear();
                 XDocument doc4 = XDocument.Load(m_Path + @"/a_commands.xml");
                 IEnumerable<XElement> root4 = doc4.Element("Commands").Elements("Command");
+                List<string> actualCommands = new();
                 foreach (XElement command in root4)
                 {
+                    string commandName = command.Attribute("Name").Value;
+
                     OwnCommand c = new();
+
+                    if (ownCommands.ContainsKey(commandName))
+                        c = ownCommands[commandName];
+
                     c.Val = command.Attribute("Value").Value.Replace("|-|", Environment.NewLine);
                     c.ViaMention = command.Attribute("ViaMention").Value == "1";
                     c.Respond = command.Attribute("Respond").Value == "1";
@@ -1423,6 +1429,7 @@ namespace JosephSeedBot
                     c.Words = new();
 
                     bool embed = command.Attribute("Embed")?.Value == "1";
+                    c.Embed = false;
                     if (embed)
                     {
                         c.Embed = true;
@@ -1441,13 +1448,18 @@ namespace JosephSeedBot
                     }
 
                     bool timed = command.Attribute("Timed")?.Value == "1";
+                    c.Timed = false;
                     if (timed)
                     {
                         c.Timed = true;
                         c.TimedHow = int.Parse(command.Attribute("TimedHow").Value);
                         c.TimedWait = int.Parse(command.Attribute("TimedWait").Value);
-                        c.TimedHowCurrent = 0;
-                        c.TimedLastTicks = 0;
+
+                        if (!ownCommands.ContainsKey(commandName))
+                        {
+                            c.TimedHowCurrent = 0;
+                            c.TimedLastTicks = 0;
+                        }
                     }
 
                     foreach (XElement fil in command.Elements("Word"))
@@ -1459,8 +1471,17 @@ namespace JosephSeedBot
                     foreach (XElement rnd in command.Elements("Rnd"))
                         c.SelectRandom.Add(rnd.Value);
 
-                    ownCommands.Add(command.Attribute("Name").Value, c);
+                    if (ownCommands.ContainsKey(commandName))
+                        ownCommands[commandName] = c;
+                    else
+                        ownCommands.Add(commandName, c);
+
+                    actualCommands.Add(commandName);
                 }
+
+                var keysToRemove2 = ownCommands.Keys.Except(actualCommands).ToList();
+                foreach (var key in keysToRemove2)
+                    ownCommands.Remove(key);
 
                 // *****************************************
 
