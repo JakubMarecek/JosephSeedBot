@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211004-2300";
+        public const string version = "20211007-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -176,8 +176,6 @@ namespace JosephSeedBot
                 AlwaysCacheMembers = true,
             });
 
-            _slash = _client.UseSlashCommands();
-
             _commands = _client.UseCommandsNext(new CommandsNextConfiguration
             {
                 StringPrefixes = new[] { commandsPrefix },
@@ -225,14 +223,15 @@ namespace JosephSeedBot
                     _client.GuildMemberUpdated += Client_GuildMemberUpdated;
                     _client.MessageUpdated += Client_MessageUpdated;
 
-                    _slash.RegisterCommands<SlashCommands>();
+                    //_slash = _client.UseSlashCommands();
+                    //_slash.RegisterCommands<SlashCommands>();
                 }
                 if (botType == 0 || botType == 2)
                 {
                     _client.MessageReactionAdded += Client_MessageReactionAdded;
                     _client.MessageReactionRemoved += Client_MessageReactionRemoved;
 
-                    _slash.RegisterCommands<Slash2Commands>();
+                    //_slash.RegisterCommands<Slash2Commands>();
                 }
 
                 _client.MessageCreated += Client_MessageCreated;
@@ -2223,6 +2222,7 @@ namespace JosephSeedBot
             builder.AddField("Swap BinHex string endianness", $"Syntax: {Formatter.InlineCode("!swap <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!swap 14050000")}", false);
             builder.AddField("Lookup for a value of a hash", $"Syntax: {Formatter.InlineCode("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!lookup string C6F72FC2")}", false);
             builder.AddField("Find sector ID from position", $"Syntax: {Formatter.InlineCode("!sector <vector 2D position>") + Environment.NewLine}Example: {Formatter.InlineCode("!sector -1300,-800")}", false);
+            builder.AddField("Make text lowercase", $"Syntax: {Formatter.InlineCode("!lower <text>") + Environment.NewLine}Example: {Formatter.InlineCode("!lower ABCdef")}", false);
             builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
             builder.AddField("User's avatar", $"Syntax: {Formatter.InlineCode("!avatar <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!avatar ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!runs 1")}", false);
@@ -2721,6 +2721,16 @@ namespace JosephSeedBot
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
             string ret = Converting.Swap(ctx.Client, hex);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("lower", "Make string lowercase.")]
+        public async Task LowerCommand(InteractionContext ctx, [Option("hex", "Hex string to be swapped.")] string str)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = Converting.Lower(ctx.Client, str);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -3684,6 +3694,14 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(Converting.Swap(ctx.Client, hex));
         }
+
+        [Command("lower")]
+        [Description("Make string lowercase.")]
+        public async Task LowerAsync(CommandContext ctx, string str)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(Converting.Lower(ctx.Client, str));
+        }
     }
 
     public class Info2Module : BaseCommandModule
@@ -4066,6 +4084,19 @@ namespace JosephSeedBot
 
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
                 return $"{cultEmoteI} Reversed HEX string is {Formatter.InlineCode(output)}";
+            }
+            catch (Exception)
+            {
+                return $"\u2757 Bad usage.";
+            }
+        }
+
+        public static string Lower(DiscordClient client, string str)
+        {
+            try
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} {Formatter.InlineCode(str.ToLower())}";
             }
             catch (Exception)
             {
