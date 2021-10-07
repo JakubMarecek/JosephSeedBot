@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211007-0100";
+        public const string version = "20211007-2230";
         string token = "";
         string nexusModsApiKey = "";
 
