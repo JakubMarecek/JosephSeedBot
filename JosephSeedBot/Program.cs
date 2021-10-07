@@ -183,6 +183,7 @@ namespace JosephSeedBot
                 EnableMentionPrefix = false
             });
             _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
+            _commands.CommandErrored += _commands_CommandErrored;
 
             _commands.RegisterCommands<InfoBothModule>();
             _commands.RegisterCommands<AdminBothModule>();
@@ -212,6 +213,10 @@ namespace JosephSeedBot
 
             if (!runningAsTest)
             {
+                _slash = _client.UseSlashCommands();
+                _slash.SlashCommandErrored += _slash_SlashCommandErrored;
+                _slash.ContextMenuErrored += _slash_ContextMenuErrored;
+
                 if (botType == 0 || botType == 1)
                 {
                     _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
@@ -223,15 +228,14 @@ namespace JosephSeedBot
                     _client.GuildMemberUpdated += Client_GuildMemberUpdated;
                     _client.MessageUpdated += Client_MessageUpdated;
 
-                    //_slash = _client.UseSlashCommands();
-                    //_slash.RegisterCommands<SlashCommands>();
+                    _slash.RegisterCommands<SlashCommands>();
                 }
                 if (botType == 0 || botType == 2)
                 {
                     _client.MessageReactionAdded += Client_MessageReactionAdded;
                     _client.MessageReactionRemoved += Client_MessageReactionRemoved;
 
-                    //_slash.RegisterCommands<Slash2Commands>();
+                    _slash.RegisterCommands<Slash2Commands>();
                 }
 
                 _client.MessageCreated += Client_MessageCreated;
@@ -599,6 +603,26 @@ namespace JosephSeedBot
         }
 
 
+
+
+        private Task _commands_CommandErrored(CommandsNextExtension sender, CommandErrorEventArgs e)
+        {
+            sender.Client.Logger.LogError(BotEventId, e.Exception, "Exception occured");
+            return Task.CompletedTask;
+        }
+
+        private Task _slash_ContextMenuErrored(SlashCommandsExtension sender, DSharpPlus.SlashCommands.EventArgs.ContextMenuErrorEventArgs e)
+        {
+            sender.Client.Logger.LogError(BotEventId, e.Exception, "Exception occured");
+            return Task.CompletedTask;
+        }
+
+        private Task _slash_SlashCommandErrored(SlashCommandsExtension sender, DSharpPlus.SlashCommands.EventArgs.SlashCommandErrorEventArgs e)
+        {
+            sender.Client.Logger.LogError(BotEventId, e.Exception, "Exception occured");
+            return Task.CompletedTask;
+        }
+
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
         {
             _ = Task.Run(async () =>
@@ -961,6 +985,8 @@ namespace JosephSeedBot
 
         private async Task Client_Ready(DiscordClient sender, ReadyEventArgs e)
         {
+            await _slash.RefreshCommands();
+
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
             System.Timers.Timer aTimer = new System.Timers.Timer();
@@ -2580,6 +2606,374 @@ namespace JosephSeedBot
         }
     }
 
+    public class SupportCommandsClass
+    {
+        public static string ConvertingSector(DiscordClient client, string position)
+        {
+            string[] readedSplit = position.Split(',');
+
+            if (readedSplit.Length != 2)
+            {
+                return $"\u2757 Bad usage.";
+            }
+
+            double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
+            double sourceY = double.Parse(readedSplit[1], CultureInfo.InvariantCulture);
+
+            if (sourceX < -5120.0)
+            {
+                return $"\u2757 X position is out of bounds of terrain. It must be higher than -5120.";
+            }
+            if (sourceY < -5120.0)
+            {
+                return $"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.";
+            }
+            if (sourceX > 5119.9)
+            {
+                return $"\u2757 X position is out of bounds of terrain. It must be lower than 5120.";
+            }
+            if (sourceY > 5119.9)
+            {
+                return $"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.";
+            }
+
+            double tmpX = sourceX + 5120.0;
+            double tmpY = sourceY + 5120.0;
+
+            tmpX /= 64.0;
+            tmpY /= 64.0;
+
+            int sectX = (int)Math.Floor(tmpX);
+            int sectY = (int)Math.Floor(tmpY);
+
+            int mainSectChar = (int)Math.Floor(sectY / 16.0);
+            int mainSectNum = (int)Math.Floor(sectX / 16.0);
+
+            int sectID = (sectY * 160) + sectX;
+
+            char[] sectChar = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+            return $"{cultEmoteI} Position {Formatter.Bold(position)} is located in sector {Formatter.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Formatter.Bold(sectID.ToString())} and its coordinates {Formatter.Bold($"X{sectX}Y{sectY}")}.";
+
+        }
+
+        public static string ConvertingCRC(DiscordClient client, string message, int type)
+        {
+            string outputDEC;
+            string outputHEX;
+            string outputBinHEX;
+
+            message = message.Replace("`", "");
+
+            if (type == 32)
+            {
+                outputDEC = CRC32.Hash(message).ToString();
+                byte[] bytes = BitConverter.GetBytes(CRC32.Hash(message));
+                outputHEX = bytes.Reverse().ToArray().ByteArrayToHexViaLookup32();
+                outputBinHEX = bytes.ByteArrayToHexViaLookup32();
+            }
+            else if (type == 64)
+            {
+                outputDEC = CRC64.Hash(message).ToString();
+                byte[] bytes = BitConverter.GetBytes(CRC64.Hash(message));
+                outputHEX = bytes.Reverse().ToArray().ByteArrayToHexViaLookup32();
+                outputBinHEX = bytes.ByteArrayToHexViaLookup32();
+            }
+            else
+            {
+                return $"\u2757 Bad usage.";
+            }
+
+            string warn = "";
+            //if (message != message.ToLower())
+            //    warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+            return $"{cultEmoteI} CRC{type} value of {Formatter.InlineCode(message)} is in DEC {Formatter.Bold(outputDEC)}, in HEX {Formatter.Bold(outputHEX)} and in BinHex {Formatter.Bold(outputBinHEX)}{warn}";
+        }
+
+        public static string ConvertingReadable(DiscordClient client, string value, string type)
+        {
+            try
+            {
+                string output = "";
+
+                value = value.Replace("`", "");
+
+                byte[] bts = value.StringToByteArray();
+
+                if (type == "UInt16") output = BitConverter.ToUInt16(bts, 0).ToString();
+                else if (type == "Int16") output = BitConverter.ToInt16(bts, 0).ToString();
+                else if (type == "UInt32") output = BitConverter.ToUInt32(bts, 0).ToString();
+                else if (type == "Int32") output = BitConverter.ToInt32(bts, 0).ToString();
+                else if (type == "UInt64") output = BitConverter.ToUInt64(bts, 0).ToString();
+                else if (type == "Int64") output = BitConverter.ToInt64(bts, 0).ToString();
+
+                else if (type == "Float32") output = BitConverter.ToSingle(bts, 0).ToString();
+                else if (type == "Float64") output = BitConverter.ToDouble(bts, 0).ToString();
+
+                else if (type == "Vector2")
+                {
+                    float X = BitConverter.ToSingle(bts, 0);
+                    float Y = BitConverter.ToSingle(bts, 4);
+
+                    output = X + "," + Y;
+                }
+                else if (type == "Vector3")
+                {
+                    float X = BitConverter.ToSingle(bts, 0);
+                    float Y = BitConverter.ToSingle(bts, 4);
+                    float Z = BitConverter.ToSingle(bts, 8);
+
+                    output = X + "," + Y + "," + Z;
+                }
+                else if (type == "Vector4")
+                {
+                    float X = BitConverter.ToSingle(bts, 0);
+                    float Y = BitConverter.ToSingle(bts, 4);
+                    float Z = BitConverter.ToSingle(bts, 8);
+                    float W = BitConverter.ToSingle(bts, 12);
+
+                    output = X + "," + Y + "," + Z + "," + W;
+                }
+
+                else if (type == "String") output = Encoding.UTF8.GetString(bts, 0, bts.Length);
+
+                else if (type == "Enum") output = BitConverter.ToInt32(bts, 0).ToString();
+
+                else if (type == "Hash32") output = BitConverter.ToUInt32(bts, 0).ToString();
+                else if (type == "Hash64") output = BitConverter.ToUInt64(bts, 0).ToString();
+
+                else if (type == "Id32") output = BitConverter.ToUInt32(bts, 0).ToString();
+                else if (type == "Id64") output = BitConverter.ToUInt64(bts, 0).ToString();
+
+                else throw new Exception();
+
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} Converted value of BinHex {Formatter.InlineCode(value)} is {Formatter.Bold(output)}";
+            }
+            catch (Exception)
+            {
+                return $"\u2757 Bad usage.";
+            }
+        }
+
+        public static string ConvertingBinHex(DiscordClient client, string value, string type)
+        {
+            try
+            {
+                string output = "";
+
+                value = value.Replace("`", "");
+
+                if (type == "UInt16") output = BitConverter.GetBytes(ushort.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Int16") output = BitConverter.GetBytes(short.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "UInt32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Int32") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "UInt64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Int64") output = BitConverter.GetBytes(long.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Float32") output = BitConverter.GetBytes(float.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Float64") output = BitConverter.GetBytes(double.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Vector2")
+                {
+                    var parts = value.Split(',');
+                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
+                }
+                else if (type == "Vector3")
+                {
+                    var parts = value.Split(',');
+                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[2])).ByteArrayToHexViaLookup32();
+                }
+                else if (type == "Vector4")
+                {
+                    var parts = value.Split(',');
+                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[2])).ByteArrayToHexViaLookup32();
+                    output += BitConverter.GetBytes(float.Parse(parts[3])).ByteArrayToHexViaLookup32();
+                }
+
+                else if (type == "String")
+                {
+                    var data = Encoding.UTF8.GetBytes(value);
+                    Array.Resize(ref data, data.Length + 1);
+                    output = data.ByteArrayToHexViaLookup32();
+                }
+
+                else if (type == "Enum") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Hash32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Hash64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "Id32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "Id64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
+
+                else if (type == "ComputeHash32") output = BitConverter.GetBytes(CRC32.Hash(value)).ByteArrayToHexViaLookup32();
+                else if (type == "ComputeHash64") output = BitConverter.GetBytes(CRC64.Hash(value)).ByteArrayToHexViaLookup32();
+
+                else throw new Exception();
+
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} Converted value of {Formatter.InlineCode(value)} is in BinHex {Formatter.Bold(output)}";
+            }
+            catch (Exception)
+            {
+                return $"\u2757 Bad usage.";
+            }
+        }
+
+        public static string ConvertingLookup(DiscordClient client, DiscordMessage message, string type, string hash)
+        {
+            string ret = "";
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+
+            Task cont = new(() =>
+            {
+                try
+                {
+                    string hashType = "";
+                    string output = "";
+
+                    if (type == "string" || type == "file5")
+                    {
+                        uint hashDec = 0, hashDecRev = 0;
+                        bool isDec = uint.TryParse(hash, out hashDec);
+
+                        if (!isDec)
+                        {
+                            byte[] hashByte = hash.StringToByteArray();
+                            byte[] hashByteRev = hashByte.Reverse().ToArray();
+                            hashDec = BitConverter.ToUInt32(hashByte, 0);
+                            hashDecRev = BitConverter.ToUInt32(hashByteRev, 0);
+                        }
+
+                        string line;
+                        StreamReader file = new(Program.m_Path + @"/" + (type == "string" ? "FCBConverterStrings" : "FCBConverterFileNames_5") + ".list");
+                        while ((line = file.ReadLine()) != null && output == "")
+                        {
+                            uint a = CRC32.Hash(line);
+
+                            if (a == hashDec && !isDec)
+                            {
+                                hashType = "BinHex CRC32";
+                                output = line;
+                            }
+                            else if (a == hashDec && isDec)
+                            {
+                                hashType = "DEC CRC32";
+                                output = line;
+                            }
+                            else if (a == hashDecRev)
+                            {
+                                hashType = "HEX CRC32";
+                                output = line;
+                            }
+                        }
+                        file.Close();
+                    }
+
+                    if (type == "file")
+                    {
+                        ulong hashDec = 0, hashDecRev = 0;
+                        bool isDec = ulong.TryParse(hash, out hashDec);
+
+                        if (!isDec)
+                        {
+                            byte[] hashByte = hash.StringToByteArray();
+                            byte[] hashByteRev = hashByte.Reverse().ToArray();
+                            hashDec = BitConverter.ToUInt64(hashByte, 0);
+                            hashDecRev = BitConverter.ToUInt64(hashByteRev, 0);
+                        }
+
+                        string line;
+                        StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames.list");
+                        while ((line = file.ReadLine()) != null && output == "")
+                        {
+                            ulong a = CRC64.Hash(line);
+
+                            if (a == hashDec && !isDec)
+                            {
+                                hashType = "BinHex CRC64";
+                                output = line;
+                            }
+                            else if (a == hashDec && isDec)
+                            {
+                                hashType = "DEC CRC64";
+                                output = line;
+                            }
+                            else if (a == hashDecRev)
+                            {
+                                hashType = "HEX CRC64";
+                                output = line;
+                            }
+                        }
+                        file.Close();
+                    }
+
+                    if (output == "")
+                        ret = $"{cultEmoteI} For {hashType} {Formatter.InlineCode(hash)} there isn't any known string or filename.";
+                    else
+                        ret = $"{cultEmoteI} {Formatter.InlineCode(hash)} is {hashType} for {Formatter.InlineCode(output)}";
+                }
+                catch (Exception)
+                {
+                    ret = $"\u2757 Bad usage.";
+                }
+
+                if (message != null) message.ModifyAsync(ret);
+            });
+
+            cont.Start();
+
+            if (message == null)
+            {
+                cont.Wait();
+                return ret;
+            }
+
+            return "";
+        }
+
+        public static string ConvertingSwap(DiscordClient client, string hex)
+        {
+            try
+            {
+                byte[] bytes = hex.StringToByteArray();
+
+                bytes = bytes.Reverse().ToArray();
+
+                string output = bytes.ByteArrayToHexViaLookup32();
+
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} Reversed HEX string is {Formatter.InlineCode(output)}";
+            }
+            catch (Exception)
+            {
+                return $"\u2757 Bad usage.";
+            }
+        }
+
+        public static string ConvertingLower(DiscordClient client, string str)
+        {
+            try
+            {
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+                return $"{cultEmoteI} {Formatter.InlineCode(str.ToLower())}";
+            }
+            catch (Exception)
+            {
+                return $"\u2757 Bad usage.";
+            }
+        }
+    }
+
     public class SlashCommands : ApplicationCommandModule
     {
         public enum TypesEnum
@@ -2661,7 +3055,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.Sector(ctx.Client, position);
+            string ret = SupportCommandsClass.ConvertingSector(ctx.Client, position);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -2675,7 +3069,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.CRC(ctx.Client, value, (int)type);
+            string ret = SupportCommandsClass.ConvertingCRC(ctx.Client, value, (int)type);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -2685,7 +3079,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.Readable(ctx.Client, value, type.GetName());
+            string ret = SupportCommandsClass.ConvertingReadable(ctx.Client, value, type.GetName());
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -2695,7 +3089,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.BinHex(ctx.Client, value, type.GetName());
+            string ret = SupportCommandsClass.ConvertingBinHex(ctx.Client, value, type.GetName());
            
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -2710,7 +3104,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.Lookup(ctx.Client, null, type, hash);
+            string ret = SupportCommandsClass.ConvertingLookup(ctx.Client, null, type, hash);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -2720,7 +3114,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.Swap(ctx.Client, hex);
+            string ret = SupportCommandsClass.ConvertingSwap(ctx.Client, hex);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -2730,7 +3124,7 @@ namespace JosephSeedBot
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
-            string ret = Converting.Lower(ctx.Client, str);
+            string ret = SupportCommandsClass.ConvertingLower(ctx.Client, str);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -3354,6 +3748,8 @@ namespace JosephSeedBot
                 }
             }
 
+            if (reason == null || reason == "") reason = "-";
+
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
             DiscordEmbedBuilder builder = new();
@@ -3487,6 +3883,8 @@ namespace JosephSeedBot
                     reason = Program.members[user.Id].MuttedReason;
                 }
             }
+
+            if (reason == null || reason == "") reason = "-";
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
@@ -3647,7 +4045,7 @@ namespace JosephSeedBot
         public async Task SectorAsync(CommandContext ctx, string position)
         {
             await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(Converting.Sector(ctx.Client, position));
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSector(ctx.Client, position));
         }
 
         [Command("crc")]
@@ -3655,7 +4053,7 @@ namespace JosephSeedBot
         public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
         {
             await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(Converting.CRC(ctx.Client, message, type));
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingCRC(ctx.Client, message, type));
         }
 
         [Command("readable")]
@@ -3663,7 +4061,7 @@ namespace JosephSeedBot
         public async Task ReadableAsync(CommandContext ctx, string type, string value)
         {
             await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(Converting.Readable(ctx.Client, value, type));
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingReadable(ctx.Client, value, type));
         }
 
         [Command("binhex")]
@@ -3671,7 +4069,7 @@ namespace JosephSeedBot
         public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
         {
             await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(Converting.BinHex(ctx.Client, value, type));
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingBinHex(ctx.Client, value, type));
         }
 
         [Command("lookup")]
@@ -3683,7 +4081,7 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             var message = await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Formatter.Italic("Searching...")}");
 
-            Converting.Lookup(ctx.Client, message, type, hash);
+            SupportCommandsClass.ConvertingLookup(ctx.Client, message, type, hash);
         }
 
         [Command("swap")]
@@ -3692,7 +4090,7 @@ namespace JosephSeedBot
         public async Task SwapAsync(CommandContext ctx, string hex)
         {
             await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(Converting.Swap(ctx.Client, hex));
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSwap(ctx.Client, hex));
         }
 
         [Command("lower")]
@@ -3700,7 +4098,7 @@ namespace JosephSeedBot
         public async Task LowerAsync(CommandContext ctx, string str)
         {
             await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(Converting.Lower(ctx.Client, str));
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
         }
     }
 
@@ -3734,374 +4132,6 @@ namespace JosephSeedBot
             });
 
             await Task.CompletedTask;
-        }
-    }
-
-    public class Converting
-    {
-        public static string Sector(DiscordClient client, string position)
-        {
-            string[] readedSplit = position.Split(',');
-
-            if (readedSplit.Length != 2)
-            {
-                return $"\u2757 Bad usage.";
-            }
-
-            double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
-            double sourceY = double.Parse(readedSplit[1], CultureInfo.InvariantCulture);
-
-            if (sourceX < -5120.0)
-            {
-                return $"\u2757 X position is out of bounds of terrain. It must be higher than -5120.";
-            }
-            if (sourceY < -5120.0)
-            {
-                return $"\u2757 Y position is out of bounds of terrain. It must be higher than -5120.";
-            }
-            if (sourceX > 5119.9)
-            {
-                return $"\u2757 X position is out of bounds of terrain. It must be lower than 5120.";
-            }
-            if (sourceY > 5119.9)
-            {
-                return $"\u2757 Y position is out of bounds of terrain. It must be lower than 5120.";
-            }
-
-            double tmpX = sourceX + 5120.0;
-            double tmpY = sourceY + 5120.0;
-
-            tmpX /= 64.0;
-            tmpY /= 64.0;
-
-            int sectX = (int)Math.Floor(tmpX);
-            int sectY = (int)Math.Floor(tmpY);
-
-            int mainSectChar = (int)Math.Floor(sectY / 16.0);
-            int mainSectNum = (int)Math.Floor(sectX / 16.0);
-
-            int sectID = (sectY * 160) + sectX;
-
-            char[] sectChar = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-            return $"{cultEmoteI} Position {Formatter.Bold(position)} is located in sector {Formatter.Bold(sectChar[mainSectChar] + mainSectNum.ToString())}, world sector ID {Formatter.Bold(sectID.ToString())} and its coordinates {Formatter.Bold($"X{sectX}Y{sectY}")}.";
-
-        }
-
-        public static string CRC(DiscordClient client, string message, int type)
-        {
-            string outputDEC;
-            string outputHEX;
-            string outputBinHEX;
-
-            message = message.Replace("`", "");
-
-            if (type == 32)
-            {
-                outputDEC = CRC32.Hash(message).ToString();
-                byte[] bytes = BitConverter.GetBytes(CRC32.Hash(message));
-                outputHEX = bytes.Reverse().ToArray().ByteArrayToHexViaLookup32();
-                outputBinHEX = bytes.ByteArrayToHexViaLookup32();
-            }
-            else if (type == 64)
-            {
-                outputDEC = CRC64.Hash(message).ToString();
-                byte[] bytes = BitConverter.GetBytes(CRC64.Hash(message));
-                outputHEX = bytes.Reverse().ToArray().ByteArrayToHexViaLookup32();
-                outputBinHEX = bytes.ByteArrayToHexViaLookup32();
-            }
-            else
-            {
-                return $"\u2757 Bad usage.";
-            }
-
-            string warn = "";
-            //if (message != message.ToLower())
-            //    warn = $"{Environment.NewLine}{Format.Italics("NOTE: Filepath must be lowercase otherwise it will not work.")}";
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-            return $"{cultEmoteI} CRC{type} value of {Formatter.InlineCode(message)} is in DEC {Formatter.Bold(outputDEC)}, in HEX {Formatter.Bold(outputHEX)} and in BinHex {Formatter.Bold(outputBinHEX)}{warn}";
-        }
-
-        public static string Readable(DiscordClient client, string value, string type)
-        {
-            try
-            {
-                string output = "";
-
-                value = value.Replace("`", "");
-
-                byte[] bts = value.StringToByteArray();
-
-                if (type == "UInt16") output = BitConverter.ToUInt16(bts, 0).ToString();
-                else if (type == "Int16") output = BitConverter.ToInt16(bts, 0).ToString();
-                else if (type == "UInt32") output = BitConverter.ToUInt32(bts, 0).ToString();
-                else if (type == "Int32") output = BitConverter.ToInt32(bts, 0).ToString();
-                else if (type == "UInt64") output = BitConverter.ToUInt64(bts, 0).ToString();
-                else if (type == "Int64") output = BitConverter.ToInt64(bts, 0).ToString();
-
-                else if (type == "Float32") output = BitConverter.ToSingle(bts, 0).ToString();
-                else if (type == "Float64") output = BitConverter.ToDouble(bts, 0).ToString();
-
-                else if (type == "Vector2")
-                {
-                    float X = BitConverter.ToSingle(bts, 0);
-                    float Y = BitConverter.ToSingle(bts, 4);
-
-                    output = X + "," + Y;
-                }
-                else if (type == "Vector3")
-                {
-                    float X = BitConverter.ToSingle(bts, 0);
-                    float Y = BitConverter.ToSingle(bts, 4);
-                    float Z = BitConverter.ToSingle(bts, 8);
-
-                    output = X + "," + Y + "," + Z;
-                }
-                else if (type == "Vector4")
-                {
-                    float X = BitConverter.ToSingle(bts, 0);
-                    float Y = BitConverter.ToSingle(bts, 4);
-                    float Z = BitConverter.ToSingle(bts, 8);
-                    float W = BitConverter.ToSingle(bts, 12);
-
-                    output = X + "," + Y + "," + Z + "," + W;
-                }
-
-                else if (type == "String") output = Encoding.UTF8.GetString(bts, 0, bts.Length);
-
-                else if (type == "Enum") output = BitConverter.ToInt32(bts, 0).ToString();
-
-                else if (type == "Hash32") output = BitConverter.ToUInt32(bts, 0).ToString();
-                else if (type == "Hash64") output = BitConverter.ToUInt64(bts, 0).ToString();
-
-                else if (type == "Id32") output = BitConverter.ToUInt32(bts, 0).ToString();
-                else if (type == "Id64") output = BitConverter.ToUInt64(bts, 0).ToString();
-
-                else throw new Exception();
-
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-                return  $"{cultEmoteI} Converted value of BinHex {Formatter.InlineCode(value)} is {Formatter.Bold(output)}";
-            }
-            catch (Exception)
-            {
-                return $"\u2757 Bad usage.";
-            }
-        }
-
-        public static string BinHex(DiscordClient client, string value, string type)
-        {
-            try
-            {
-                string output = "";
-
-                value = value.Replace("`", "");
-
-                if (type == "UInt16") output = BitConverter.GetBytes(ushort.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "Int16") output = BitConverter.GetBytes(short.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "UInt32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "Int32") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "UInt64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "Int64") output = BitConverter.GetBytes(long.Parse(value)).ByteArrayToHexViaLookup32();
-
-                else if (type == "Float32") output = BitConverter.GetBytes(float.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "Float64") output = BitConverter.GetBytes(double.Parse(value)).ByteArrayToHexViaLookup32();
-
-                else if (type == "Vector2")
-                {
-                    var parts = value.Split(',');
-                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
-                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
-                }
-                else if (type == "Vector3")
-                {
-                    var parts = value.Split(',');
-                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
-                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
-                    output += BitConverter.GetBytes(float.Parse(parts[2])).ByteArrayToHexViaLookup32();
-                }
-                else if (type == "Vector4")
-                {
-                    var parts = value.Split(',');
-                    output = BitConverter.GetBytes(float.Parse(parts[0])).ByteArrayToHexViaLookup32();
-                    output += BitConverter.GetBytes(float.Parse(parts[1])).ByteArrayToHexViaLookup32();
-                    output += BitConverter.GetBytes(float.Parse(parts[2])).ByteArrayToHexViaLookup32();
-                    output += BitConverter.GetBytes(float.Parse(parts[3])).ByteArrayToHexViaLookup32();
-                }
-
-                else if (type == "String")
-                {
-                    var data = Encoding.UTF8.GetBytes(value);
-                    Array.Resize(ref data, data.Length + 1);
-                    output = data.ByteArrayToHexViaLookup32();
-                }
-
-                else if (type == "Enum") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
-
-                else if (type == "Hash32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "Hash64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
-
-                else if (type == "Id32") output = BitConverter.GetBytes(uint.Parse(value)).ByteArrayToHexViaLookup32();
-                else if (type == "Id64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
-
-                else if (type == "ComputeHash32") output = BitConverter.GetBytes(CRC32.Hash(value)).ByteArrayToHexViaLookup32();
-                else if (type == "ComputeHash64") output = BitConverter.GetBytes(CRC64.Hash(value)).ByteArrayToHexViaLookup32();
-
-                else throw new Exception();
-
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-                return $"{cultEmoteI} Converted value of {Formatter.InlineCode(value)} is in BinHex {Formatter.Bold(output)}";
-            }
-            catch (Exception)
-            {
-                return $"\u2757 Bad usage.";
-            }
-        }
-
-        public static string Lookup(DiscordClient client, DiscordMessage message, string type, string hash)
-        {
-            string ret = "";
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-
-            Task cont = new(() =>
-            {
-                try
-                {
-                    string hashType = "";
-                    string output = "";
-
-                    if (type == "string" || type == "file5")
-                    {
-                        uint hashDec = 0, hashDecRev = 0;
-                        bool isDec = uint.TryParse(hash, out hashDec);
-
-                        if (!isDec)
-                        {
-                            byte[] hashByte = hash.StringToByteArray();
-                            byte[] hashByteRev = hashByte.Reverse().ToArray();
-                            hashDec = BitConverter.ToUInt32(hashByte, 0);
-                            hashDecRev = BitConverter.ToUInt32(hashByteRev, 0);
-                        }
-
-                        string line;
-                        StreamReader file = new(Program.m_Path + @"/" + (type == "string" ? "FCBConverterStrings" : "FCBConverterFileNames_5") + ".list");
-                        while ((line = file.ReadLine()) != null && output == "")
-                        {
-                            uint a = CRC32.Hash(line);
-
-                            if (a == hashDec && !isDec)
-                            {
-                                hashType = "BinHex CRC32";
-                                output = line;
-                            }
-                            else if (a == hashDec && isDec)
-                            {
-                                hashType = "DEC CRC32";
-                                output = line;
-                            }
-                            else if (a == hashDecRev)
-                            {
-                                hashType = "HEX CRC32";
-                                output = line;
-                            }
-                        }
-                        file.Close();
-                    }
-
-                    if (type == "file")
-                    {
-                        ulong hashDec = 0, hashDecRev = 0;
-                        bool isDec = ulong.TryParse(hash, out hashDec);
-
-                        if (!isDec)
-                        {
-                            byte[] hashByte = hash.StringToByteArray();
-                            byte[] hashByteRev = hashByte.Reverse().ToArray();
-                            hashDec = BitConverter.ToUInt64(hashByte, 0);
-                            hashDecRev = BitConverter.ToUInt64(hashByteRev, 0);
-                        }
-
-                        string line;
-                        StreamReader file = new(Program.m_Path + @"/FCBConverterFileNames.list");
-                        while ((line = file.ReadLine()) != null && output == "")
-                        {
-                            ulong a = CRC64.Hash(line);
-
-                            if (a == hashDec && !isDec)
-                            {
-                                hashType = "BinHex CRC64";
-                                output = line;
-                            }
-                            else if (a == hashDec && isDec)
-                            {
-                                hashType = "DEC CRC64";
-                                output = line;
-                            }
-                            else if (a == hashDecRev)
-                            {
-                                hashType = "HEX CRC64";
-                                output = line;
-                            }
-                        }
-                        file.Close();
-                    }
-
-                    if (output == "")
-                        ret = $"{cultEmoteI} For {hashType} {Formatter.InlineCode(hash)} there isn't any known string or filename.";
-                    else
-                        ret = $"{cultEmoteI} {Formatter.InlineCode(hash)} is {hashType} for {Formatter.InlineCode(output)}";
-                }
-                catch (Exception)
-                {
-                    ret = $"\u2757 Bad usage.";
-                }
-
-                if (message != null) message.ModifyAsync(ret);
-            });
-
-            cont.Start();
-
-            if (message == null)
-            {
-                cont.Wait();
-                return ret;
-            }
-
-            return "";
-        }
-
-        public static string Swap(DiscordClient client, string hex)
-        {
-            try
-            {
-                byte[] bytes = hex.StringToByteArray();
-
-                bytes = bytes.Reverse().ToArray();
-
-                string output = bytes.ByteArrayToHexViaLookup32();
-
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-                return $"{cultEmoteI} Reversed HEX string is {Formatter.InlineCode(output)}";
-            }
-            catch (Exception)
-            {
-                return $"\u2757 Bad usage.";
-            }
-        }
-
-        public static string Lower(DiscordClient client, string str)
-        {
-            try
-            {
-                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-                return $"{cultEmoteI} {Formatter.InlineCode(str.ToLower())}";
-            }
-            catch (Exception)
-            {
-                return $"\u2757 Bad usage.";
-            }
         }
     }
 
