@@ -749,6 +749,12 @@ namespace JosephSeedBot
                     Settings_Tick(null, null);
                     await e.Channel.SendMessageAsync($"{cultEmoteI} Settings loaded!");
                 }*/
+
+                if (e.Message.Content == $"{commandsPrefix}slashrefresh")
+                {
+                    await _slash.RefreshCommands();
+                    await e.Channel.SendMessageAsync($"{cultEmoteI} Slash commands refreshed!");
+                }
             });
 
             await Task.CompletedTask;
@@ -985,8 +991,6 @@ namespace JosephSeedBot
 
         private async Task Client_Ready(DiscordClient sender, ReadyEventArgs e)
         {
-            await _slash.RefreshCommands();
-
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
             System.Timers.Timer aTimer = new System.Timers.Timer();
@@ -3120,7 +3124,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("lower", "Make string lowercase.")]
-        public async Task LowerCommand(InteractionContext ctx, [Option("hex", "Hex string to be swapped.")] string str)
+        public async Task LowerCommand(InteractionContext ctx, [Option("str", "String for converting to lowercase.")] string str)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
@@ -3198,6 +3202,7 @@ namespace JosephSeedBot
     {
         [Command("a-say")]
         [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
         public async Task SayAsync(CommandContext ctx, int type, string channelID, [RemainingText] string message)
         {
             if (type != Program.botType) return;
@@ -3219,6 +3224,7 @@ namespace JosephSeedBot
 
         [Command("a-edit")]
         [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
         public async Task EditAsync(CommandContext ctx, int type, string channelID, string messageID, [RemainingText] string message)
         {
             if (type != Program.botType) return;
@@ -3241,6 +3247,7 @@ namespace JosephSeedBot
 
         [Command("a-sayembed")]
         [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
         public async Task SayEmbedAsync(CommandContext ctx, int type, string channelID, string name)
         {
             if (type != Program.botType) return;
@@ -4095,7 +4102,7 @@ namespace JosephSeedBot
 
         [Command("lower")]
         [Description("Make string lowercase.")]
-        public async Task LowerAsync(CommandContext ctx, string str)
+        public async Task LowerAsync(CommandContext ctx, [RemainingText] string str)
         {
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
