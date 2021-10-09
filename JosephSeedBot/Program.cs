@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211007-2230";
+        public const string version = "20211009-0200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -137,6 +137,11 @@ namespace JosephSeedBot
         System.Timers.Timer dTimer;
         System.Timers.Timer eTimer;
         System.Timers.Timer fTimer;
+
+        // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! Joseph LOAD MEMBERS!!!
+        // right click > warn user
+        // after XX (settings) warns > mute
+        // after XX mutes > ban
 
         static void Main(string[] args)
         {
