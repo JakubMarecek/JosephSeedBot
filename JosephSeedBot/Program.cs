@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211009-0200";
+        public const string version = "20211010-1130";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1012,32 +1012,7 @@ namespace JosephSeedBot
             if (runningAsTest)
                 return;
 
-            if (File.Exists(m_Path + @"/" + membersFile))
-            {
-                XDocument doc3 = XDocument.Load(m_Path + @"/" + membersFile);
-                IEnumerable<XElement> root3 = doc3.Element("Members").Elements("Member");
-                foreach (XElement mem in root3)
-                {
-                    Member member = new();
-                    member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks").Value);
-                    member.BannedTicks = long.Parse(mem.Attribute("BannedTicks").Value);
-                    member.Banned = mem.Attribute("Banned").Value == "1" ? true : false;
-                    member.Messages = new();
-
-                    foreach (XElement message in mem.Elements("Message"))
-                    {
-                        long ticks = long.Parse(message.Attribute("Ticks").Value);
-                        member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
-                    }
-
-                    member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
-                    member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
-                    member.Mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
-                    member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
-
-                    members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
-                }
-            }
+            LoadMembers();
 
             if (File.Exists(m_Path + @"/" + starboardFile))
             {
@@ -1326,28 +1301,31 @@ namespace JosephSeedBot
         {
             try
             {
-                _client.Logger.LogInformation(BotEventId, "Processing unbans.");
-                foreach (KeyValuePair<ulong, Member> kvp in members)
+                if (botType == 0 || botType == 2)
                 {
-                    if (kvp.Value.UnbanTicks > 0 && kvp.Value.UnbanTicks < DateTime.Now.Ticks)
+                    _client.Logger.LogInformation(BotEventId, "Processing unbans.");
+                    foreach (KeyValuePair<ulong, Member> kvp in members)
                     {
-                        kvp.Value.UnbanTicks = 0;
-                        kvp.Value.Banned = false;
-                        var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
-                        guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
+                        if (kvp.Value.UnbanTicks > 0 && kvp.Value.UnbanTicks < DateTime.Now.Ticks)
+                        {
+                            kvp.Value.UnbanTicks = 0;
+                            kvp.Value.Banned = false;
+                            var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                            guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
+                        }
                     }
-                }
 
-                _client.Logger.LogInformation(BotEventId, "Processing unmutes.");
-                foreach (KeyValuePair<ulong, Member> kvp in members)
-                {
-                    if (kvp.Value.UnmuteTicks > 0 && kvp.Value.UnmuteTicks < DateTime.Now.Ticks)
+                    _client.Logger.LogInformation(BotEventId, "Processing unmutes.");
+                    foreach (KeyValuePair<ulong, Member> kvp in members)
                     {
-                        kvp.Value.UnmuteTicks = 0;
-                        kvp.Value.Mutted = false;
-                        var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
-                        DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
-                        member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+                        if (kvp.Value.UnmuteTicks > 0 && kvp.Value.UnmuteTicks < DateTime.Now.Ticks)
+                        {
+                            kvp.Value.UnmuteTicks = 0;
+                            kvp.Value.Mutted = false;
+                            var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                            DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
+                            member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+                        }
                     }
                 }
 
@@ -1358,6 +1336,11 @@ namespace JosephSeedBot
                 // *****************************************
 
                 LoadMainSettings();
+
+                // *****************************************
+
+                if (botType == 1)
+                    LoadMembers();
 
                 // *****************************************
 
@@ -1411,35 +1394,38 @@ namespace JosephSeedBot
 
                 long week = DateTime.Now.Ticks - TimeSpan.FromDays(7).Ticks;
 
-                XDocument doc3 = new();
-                XElement root3 = new("Members");
-                foreach (KeyValuePair<ulong, Member> mem in members)
+                if (botType == 0 || botType == 2)
                 {
-                    XElement member = new("Member");
-                    member.Add(
-                        new XAttribute("ID", mem.Key.ToString()),
-                        new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
-                        new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
-                        new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString()),
-                        new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
-                        new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
-                        new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
-                        new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
-                        );
-
-                    if (mem.Value.Messages != null)
+                    XDocument doc3 = new();
+                    XElement root3 = new("Members");
+                    foreach (KeyValuePair<ulong, Member> mem in members)
                     {
-                        foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
-                        {
-                            if (kvp.Value > week)
-                                member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
-                        }
-                    }
+                        XElement member = new("Member");
+                        member.Add(
+                            new XAttribute("ID", mem.Key.ToString()),
+                            new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
+                            new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
+                            new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString()),
+                            new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
+                            new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
+                            new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
+                            new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
+                            );
 
-                    root3.Add(member);
+                        if (mem.Value.Messages != null)
+                        {
+                            foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
+                            {
+                                if (kvp.Value > week)
+                                    member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
+                            }
+                        }
+
+                        root3.Add(member);
+                    }
+                    doc3.Add(root3);
+                    doc3.Save(m_Path + @"/" + membersFile);
                 }
-                doc3.Add(root3);
-                doc3.Save(m_Path + @"/" + membersFile);
 
                 // *****************************************
 
@@ -1519,46 +1505,50 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                XDocument xmlStarboard = new();
-                XElement xmlMessages = new("Starboard");
-                foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
+                if (botType == 0 || botType == 2)
                 {
-                    XElement xmlStData = new("Message");
-                    xmlStData.Add(
-                        new XAttribute("ID", stData.Key.ToString()),
-                        new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
-                        new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
-                        new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
-                        new XAttribute("Ticks", stData.Value.Ticks.ToString()),
-                        new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
-                        new XAttribute("Author", stData.Value.Author)
-                        );
+                    XDocument xmlStarboard = new();
+                    XElement xmlMessages = new("Starboard");
+                    foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
+                    {
+                        XElement xmlStData = new("Message");
+                        xmlStData.Add(
+                            new XAttribute("ID", stData.Key.ToString()),
+                            new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
+                            new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
+                            new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
+                            new XAttribute("Ticks", stData.Value.Ticks.ToString()),
+                            new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
+                            new XAttribute("Author", stData.Value.Author)
+                            );
 
-                    foreach (ulong userReacted in stData.Value.UsersReacted)
-                        xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
+                        foreach (ulong userReacted in stData.Value.UsersReacted)
+                            xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
 
-                    xmlMessages.Add(xmlStData);
+                        xmlMessages.Add(xmlStData);
+                    }
+                    xmlStarboard.Add(xmlMessages);
+                    xmlStarboard.Save(m_Path + @"/" + starboardFile);
                 }
-                xmlStarboard.Add(xmlMessages);
-                xmlStarboard.Save(m_Path + @"/" + starboardFile);
 
-                // *****************************************
-
-                factionRoles.Clear();
-                XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
-                IEnumerable<XElement> rootRoles = docRoles.Element("Roles").Elements("Role");
-                foreach (XElement rootRole in rootRoles)
+                if (botType == 0 || botType == 1)
                 {
-                    Roles fr = new();
-                    fr.InternalName = rootRole.Attribute("InternalName").Value;
-                    fr.Description = rootRole.Attribute("Description").Value;
-                    fr.Game = rootRole.Attribute("Game").Value;
-                    fr.URL = rootRole.Attribute("URL").Value;
-                    fr.FactionIcon = rootRole.Attribute("FactionIcon").Value;
-                    fr.GameEmoji = ulong.Parse(rootRole.Attribute("GameEmoji").Value);
-                    fr.EmoteStr = rootRole.Attribute("EmoteStr").Value;
-                    fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
-                    factionRoles.Add(fr);
+                    factionRoles.Clear();
+                    XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
+                    IEnumerable<XElement> rootRoles = docRoles.Element("Roles").Elements("Role");
+                    foreach (XElement rootRole in rootRoles)
+                    {
+                        Roles fr = new();
+                        fr.InternalName = rootRole.Attribute("InternalName").Value;
+                        fr.Description = rootRole.Attribute("Description").Value;
+                        fr.Game = rootRole.Attribute("Game").Value;
+                        fr.URL = rootRole.Attribute("URL").Value;
+                        fr.FactionIcon = rootRole.Attribute("FactionIcon").Value;
+                        fr.GameEmoji = ulong.Parse(rootRole.Attribute("GameEmoji").Value);
+                        fr.EmoteStr = rootRole.Attribute("EmoteStr").Value;
+                        fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
+                        factionRoles.Add(fr);
+                    }
                 }
 
                 // *****************************************
@@ -1689,6 +1679,38 @@ namespace JosephSeedBot
         public const ulong mutedRole = 846464430850310144;
 
             */
+        }
+
+        private void LoadMembers()
+        {
+            if (File.Exists(m_Path + @"/" + membersFile))
+            {
+                members.Clear();
+
+                XDocument doc3 = XDocument.Load(m_Path + @"/" + membersFile);
+                IEnumerable<XElement> root3 = doc3.Element("Members").Elements("Member");
+                foreach (XElement mem in root3)
+                {
+                    Member member = new();
+                    member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks").Value);
+                    member.BannedTicks = long.Parse(mem.Attribute("BannedTicks").Value);
+                    member.Banned = mem.Attribute("Banned").Value == "1" ? true : false;
+                    member.Messages = new();
+
+                    foreach (XElement message in mem.Elements("Message"))
+                    {
+                        long ticks = long.Parse(message.Attribute("Ticks").Value);
+                        member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
+                    }
+
+                    member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
+                    member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
+                    member.Mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
+                    member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
+
+                    members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
+                }
+            }
         }
 
         private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdateEventArgs e)
