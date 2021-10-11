@@ -2109,8 +2109,9 @@ namespace JosephSeedBot
                 int mentionedRoles = message.MentionedRoles.Count;
 
                 bool isEveryone = message.Content.Contains("@everyone");
+                bool isHere = message.Content.Contains("@here");
 
-                if (mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone)
+                if (mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone || isHere)
                 {
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
