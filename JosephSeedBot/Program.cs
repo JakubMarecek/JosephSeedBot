@@ -1978,17 +1978,41 @@ namespace JosephSeedBot
                 foreach (ModInfo modItem in modListParsed)
                 {
                     if (nexusModsDisabled.Contains($"{game}-{modItem.mod_id}")) continue;
+                    if (modItem.contains_adult_content) continue;
 
-                    TimeSpan diff = DateTime.Now - modItem.updated_timestamp.UnixTimeStampToDateTime();
+                    DateTime timestampDT = modItem.created_timestamp.UnixTimeStampToDateTime();
+
+                    if (updated)
+                        timestampDT = modItem.updated_timestamp.UnixTimeStampToDateTime();
+
+                    TimeSpan diff = DateTime.Now - timestampDT;
 
                     if (diff.Days == 0 && diff.Hours <= 0 && modItem.status == "published")
                     {
+                        string changelogVer = "";
+                        string changelogStr = "";
+
+                        if (updated)
+                        {
+                            HttpResponseMessage changelogResponse = await client.GetAsync($"https://api.nexusmods.com/v1/games/{game}/mods/{modItem.mod_id}/changelogs.json");
+                            string changelog = await changelogResponse.Content.ReadAsStringAsync();
+                            var changelogParsed = JsonConvert.DeserializeObject<Dictionary<string, List<string>>>(changelog);
+                            if (changelogParsed.Count > 0)
+                            {
+                                var logLast = changelogParsed.Last();
+                                changelogVer = logLast.Key;
+                                foreach (string line in logLast.Value)
+                                    changelogStr += line + Environment.NewLine;
+                            }
+                        }
+
                         DiscordEmbedBuilder builder = new();
                         builder.WithTitle($"{modItem.name} {(updated ? "updated!" : "added!")}");
                         if (modItem.summary != null && modItem.summary != "") builder.WithDescription(modItem.summary.Replace("<br />", Environment.NewLine) ?? "-");
                         builder.WithUrl($"https://www.nexusmods.com/{game}/mods/{modItem.mod_id}");
                         builder.WithAuthor(gameName, "", gmEmote.Url);
                         if (modItem.picture_url != null && modItem.picture_url != "") builder.WithImageUrl(modItem.picture_url);
+                        if (changelogVer != "") builder.AddField("Changelog for " + changelogVer, changelogStr, false);
                         builder.AddField("New version", modItem.version ?? "-", true);
                         builder.AddField("Author", modItem.author ?? "-", true);
                         builder.AddField("Uploaded by", modItem.uploaded_by ?? "-", true);
@@ -4469,6 +4493,8 @@ namespace JosephSeedBot
         public long created_timestamp { set; get; }
 
         public long updated_timestamp { set; get; }
+
+        public bool contains_adult_content { set; get; }
     }
 
     class WarnMessage
