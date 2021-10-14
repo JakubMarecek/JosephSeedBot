@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211013-0100";
+        public const string version = "20211014-2315";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -679,7 +679,7 @@ namespace JosephSeedBot
                 }
                 else
                 {
-                    if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+                    //if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
 
                     builder.WithTitle($"Message {e.Message.Id} was deleted");
                     builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
