@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211014-2315";
+        public const string version = "20211023-0200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -3197,7 +3197,7 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
 
-        [SlashCommand("lower", "Make string lowercase.")]
+        /*[SlashCommand("lower", "Make string lowercase.")]
         [RequireGuild]
         public async Task LowerCommand(InteractionContext ctx, [Option("str", "String for converting to lowercase.")] string str)
         {
@@ -3206,7 +3206,7 @@ namespace JosephSeedBot
             string ret = SupportCommandsClass.ConvertingLower(ctx.Client, str);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
-        }
+        }*/
 
         // context menu
 
@@ -3898,13 +3898,13 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSwap(ctx.Client, hex));
         }
 
-        [Command("lower")]
+        /*[Command("lower")]
         [Description("Make string lowercase.")]
         public async Task LowerAsync(CommandContext ctx, [RemainingText] string str)
         {
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
-        }
+        }*/
     }
 
     public class Info2Module : BaseCommandModule
