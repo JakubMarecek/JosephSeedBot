@@ -332,8 +332,6 @@ namespace JosephSeedBot
     {
         public bool Respond { set; get; }
 
-        public bool ViaMention { set; get; }
-
         public bool Embed { set; get; }
 
         public string EmbedTitle { set; get; }
@@ -371,6 +369,14 @@ namespace JosephSeedBot
         public long TimedLastTicks { set; get; }
 
         public List<string> Words { set; get; }
+
+        public bool ByReply { set; get; }
+
+        public bool ByPlain { set; get; }
+
+        public bool ByMention { set; get; }
+
+        public bool ByCommand { set; get; }
     }
 
     class Starboard

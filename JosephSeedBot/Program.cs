@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211101-2200";
+        public const string version = "20211102-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -128,6 +128,12 @@ namespace JosephSeedBot
         private int statusUpdate = 0;
         private int wordsBlockCount = 0;
         private int wordsBlockLen = 0;
+        public static bool msgDelBan = false;
+        public static bool msgDelUnBan = false;
+        public static bool msgDelBanInfo = false;
+        public static bool msgDelMute = false;
+        public static bool msgDelUnMute = false;
+        public static bool msgDelMuteInfo = false;
 
         public static int botType = 0;
 
@@ -730,7 +736,7 @@ namespace JosephSeedBot
                 {
                     string message = e.Message.Content[pos..].ToLower().Trim();
 
-                    bool mex = await OwnMessagePost(message, e, true);
+                    bool mex = await OwnMessagePost(message, e, true, false);
 
                     if (!mex)
                         if (message == "help" && (botType == 0 || botType == 1))
@@ -743,12 +749,17 @@ namespace JosephSeedBot
 
                 if (e.Message.MentionedUsers.Any(u => u.Id == _client.CurrentUser.Id)) // another way e.Message.Content.Trim() == _client.CurrentUser.Mention
                 {
-                    await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
+                    bool mex = await OwnMessagePost(e.Message.Content, e, false, true);
+
+                    if (!mex)
+                        await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
+
+                    return;
                 }
 
                 if (ownCommands.Count > 0) // && e.Message.Content.StartsWith(commandsPrefix)
                 {
-                    await OwnMessagePost(e.Message.Content, e, false);
+                    await OwnMessagePost(e.Message.Content, e, false, false);
                 }
 
                 /*if (e.Message.Content == $"{commandsPrefix}loadsettings")
@@ -767,7 +778,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e, bool mention)
+        private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e, bool mention, bool reply)
         {
             message = message.ToLower();
 
@@ -777,7 +788,34 @@ namespace JosephSeedBot
 
             foreach (KeyValuePair<string, OwnCommand> oc in ownCommands)
             {
-                if (oc.Value.ViaMention && message.StartsWith(commandsPrefix))
+                if (mention && !oc.Value.ByMention)
+                    continue;
+
+                if (reply && !oc.Value.ByReply)
+                    continue;
+
+                if (message.StartsWith(commandsPrefix) && !oc.Value.ByCommand)
+                    continue;
+
+                if (!mention && !reply && !message.StartsWith(commandsPrefix) && !oc.Value.ByPlain)
+                    continue;
+
+
+                if (oc.Key == messageClean && oc.Value.Words.Count == 0)
+                {
+                    process = true;
+                    c = ownCommands[messageClean];
+                    break;
+                }
+
+                if (oc.Value.Words.Any(w => messageClean.Contains(w)))
+                {
+                    process = true;
+                    c = oc.Value;
+                    break;
+                }
+
+                /*if (oc.Value.ViaMention && message.StartsWith(commandsPrefix))
                     continue;
 
                 if (oc.Value.ViaMention && !mention)
@@ -808,7 +846,7 @@ namespace JosephSeedBot
                     process = true;
                     c = oc.Value;
                     break;
-                }
+                }*/
             }
 
             if (process && c != null)
@@ -945,9 +983,11 @@ namespace JosephSeedBot
                 _ = Task.Run(() =>
                 {
                     if (members.ContainsKey(e.Member.Id))
+                    {
                         members[e.Member.Id].Banned = false;
-                    members[e.Member.Id].BannedTicks = 0;
-                    members[e.Member.Id].UnbanTicks = 0;
+                        members[e.Member.Id].BannedTicks = 0;
+                        members[e.Member.Id].UnbanTicks = 0;
+                    }
                 });
             }
 
@@ -1410,7 +1450,7 @@ namespace JosephSeedBot
                     XElement root3 = new("Members");
                     foreach (KeyValuePair<ulong, Member> mem in members)
                     {
-                        bool cond = !mem.Value.Banned && !mem.Value.Mutted && (mem.Value.Messages == null || mem.Value.Messages.Count == 0);
+                        bool cond = !mem.Value.Banned && !mem.Value.Mutted && (mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
                         if (cond) continue;
 
                         XElement member = new("Member");
@@ -1455,8 +1495,11 @@ namespace JosephSeedBot
                         c = ownCommands[commandName];
 
                     c.Val = command.Attribute("Value").Value.Replace("|-|", Environment.NewLine);
-                    c.ViaMention = command.Attribute("ViaMention").Value == "1";
+                    c.ByMention = command.Attribute("ByMention").Value == "1";
                     c.Respond = command.Attribute("Respond").Value == "1";
+                    c.ByReply = command.Attribute("ByReply").Value == "1";
+                    c.ByPlain = command.Attribute("ByPlain").Value == "1";
+                    c.ByCommand = command.Attribute("ByCommand").Value == "1";
                     c.Files = new();
                     c.SelectRandom = new();
                     c.Words = new();
@@ -1626,6 +1669,13 @@ namespace JosephSeedBot
             wordsBlockCount = int.Parse(root.Element("WordsBlockCount").Value);
             wordsBlockLen = int.Parse(root.Element("WordsBlockLen").Value);
 
+            msgDelBan = root.Element("MsgDelBan").Value == "true";
+            msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
+            msgDelBanInfo = root.Element("MsgDelBanInfo").Value == "true";
+            msgDelMute = root.Element("MsgDelMute").Value == "true";
+            msgDelUnMute = root.Element("MsgDelUnMute").Value == "true";
+            msgDelMuteInfo = root.Element("MsgDelMuteInfo").Value == "true";
+
             cultEmote = ulong.Parse(root.Element("CultEmote").Value);
             boostEmote = ulong.Parse(root.Element("BoostEmote").Value);
             fc3Emote = ulong.Parse(root.Element("FC3Emote").Value);
@@ -1780,9 +1830,11 @@ namespace JosephSeedBot
                     if (oldHasMuteRole && !newHasMuteRole)
                     {
                         if (members.ContainsKey(e.Member.Id))
+                        {
                             members[e.Member.Id].Mutted = false;
-                        members[e.Member.Id].MuttedTicks = 0;
-                        members[e.Member.Id].UnmuteTicks = 0;
+                            members[e.Member.Id].MuttedTicks = 0;
+                            members[e.Member.Id].UnmuteTicks = 0;
+                        }
                     }
                 }
             });
@@ -3096,7 +3148,7 @@ namespace JosephSeedBot
             try
             {
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-                return $"{cultEmoteI} {Formatter.InlineCode(str.ToLower())}";
+                return $"{cultEmoteI} Converted string to lowercase: {Formatter.InlineCode(str.ToLower())}";
             }
             catch (Exception)
             {
@@ -3259,7 +3311,7 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
 
-        /*[SlashCommand("lower", "Make string lowercase.")]
+        [SlashCommand("lower", "Make string lowercase.")]
         [RequireGuild]
         public async Task LowerCommand(InteractionContext ctx, [Option("str", "String for converting to lowercase.")] string str)
         {
@@ -3268,7 +3320,7 @@ namespace JosephSeedBot
             string ret = SupportCommandsClass.ConvertingLower(ctx.Client, str);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
-        }*/
+        }
 
         // context menu
 
@@ -3960,22 +4012,25 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSwap(ctx.Client, hex));
         }
 
-        /*[Command("lower")]
+        [Command("lower")]
         [Description("Make string lowercase.")]
         public async Task LowerAsync(CommandContext ctx, [RemainingText] string str)
         {
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
-        }*/
+        }
     }
 
     public class Info2Module : BaseCommandModule
     {
         [Command("ban")]
         [Hidden]
-        public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration, [RemainingText] string reason = "")
+        public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration = "10y", [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelBan)
+                await ctx.Message.DeleteAsync();
 
             if (ctx.User is DiscordMember callerUser)
             {
@@ -4024,6 +4079,9 @@ namespace JosephSeedBot
         {
             await ctx.TriggerTypingAsync();
 
+            if (Program.msgDelUnBan)
+                await ctx.Message.DeleteAsync();
+
             if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
@@ -4059,6 +4117,18 @@ namespace JosephSeedBot
         public async Task BanStatAsync(CommandContext ctx, DiscordUser user)
         {
             await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelBanInfo)
+                await ctx.Message.DeleteAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
 
             string status = "is not";
             DiscordColor clr = DiscordColor.Green;
@@ -4113,9 +4183,12 @@ namespace JosephSeedBot
 
         [Command("mute")]
         [Hidden]
-        public async Task MuteAsync(CommandContext ctx, DiscordMember user, string duration, [RemainingText] string reason = "")
+        public async Task MuteAsync(CommandContext ctx, DiscordMember user, string duration = "10y", [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelMute)
+                await ctx.Message.DeleteAsync();
 
             if (ctx.User is DiscordMember callerUser)
             {
@@ -4165,6 +4238,9 @@ namespace JosephSeedBot
         {
             await ctx.TriggerTypingAsync();
 
+            if (Program.msgDelUnMute)
+                await ctx.Message.DeleteAsync();
+
             if (ctx.User is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
@@ -4200,6 +4276,18 @@ namespace JosephSeedBot
         public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
         {
             await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelMuteInfo)
+                await ctx.Message.DeleteAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
 
             string status = "is not";
             DiscordColor clr = DiscordColor.Green;
