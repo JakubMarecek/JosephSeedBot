@@ -134,6 +134,8 @@ namespace JosephSeedBot
         public static bool msgDelMute = false;
         public static bool msgDelUnMute = false;
         public static bool msgDelMuteInfo = false;
+        private const string bansFile = "a_bans.xml";
+        private const string mutesFile = "a_mutes.xml";
 
         public static int botType = 0;
 
@@ -875,7 +877,7 @@ namespace JosephSeedBot
                 if (c.SelectRandom.Any())
                 {
                     Random random = new();
-                    int rnd = random.Next(0, c.SelectRandom.Count);
+                    int rnd = random.Next(0, c.SelectRandom.Count + 1);
                     dmb.Content = c.Val + c.SelectRandom[rnd];
                 }
                 else
@@ -1450,18 +1452,12 @@ namespace JosephSeedBot
                     XElement root3 = new("Members");
                     foreach (KeyValuePair<ulong, Member> mem in members)
                     {
-                        bool cond = !mem.Value.Banned && !mem.Value.Mutted && (mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
+                        bool cond = /*!mem.Value.Banned && !mem.Value.Mutted && */(mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
                         if (cond) continue;
 
                         XElement member = new("Member");
                         member.Add(
                             new XAttribute("ID", mem.Key.ToString()),
-                            new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
-                            new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
-                            new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString()),
-                            new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
-                            new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
-                            new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
                             new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
                             );
 
@@ -1478,6 +1474,46 @@ namespace JosephSeedBot
                     }
                     doc3.Add(root3);
                     doc3.Save(m_Path + @"/" + membersFile);
+
+
+                    XDocument docBans = new();
+                    XElement rootBans = new("Bans");
+                    foreach (KeyValuePair<ulong, Member> mem in members)
+                    {
+                        if (!mem.Value.Banned) continue;
+
+                        XElement member = new("Ban");
+                        member.Add(
+                            new XAttribute("ID", mem.Key.ToString()),
+                            new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
+                            new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
+                            new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
+                            );
+
+                        rootBans.Add(member);
+                    }
+                    docBans.Add(rootBans);
+                    docBans.Save(m_Path + @"/" + bansFile);
+
+
+                    XDocument docMutes = new();
+                    XElement rootMutes = new("Mutes");
+                    foreach (KeyValuePair<ulong, Member> mem in members)
+                    {
+                        if (!mem.Value.Mutted) continue;
+
+                        XElement member = new("Mute");
+                        member.Add(
+                            new XAttribute("ID", mem.Key.ToString()),
+                            new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
+                            new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
+                            new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString())
+                            );
+
+                        rootMutes.Add(member);
+                    }
+                    docMutes.Add(rootMutes);
+                    docMutes.Save(m_Path + @"/" + mutesFile);
                 }
 
                 // *****************************************
@@ -1750,18 +1786,15 @@ namespace JosephSeedBot
 
         private void LoadMembers()
         {
+            members.Clear();
+
             if (File.Exists(m_Path + @"/" + membersFile))
             {
-                members.Clear();
-
                 XDocument doc3 = XDocument.Load(m_Path + @"/" + membersFile);
                 IEnumerable<XElement> root3 = doc3.Element("Members").Elements("Member");
                 foreach (XElement mem in root3)
                 {
                     Member member = new();
-                    member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks").Value);
-                    member.BannedTicks = long.Parse(mem.Attribute("BannedTicks").Value);
-                    member.Banned = mem.Attribute("Banned").Value == "1" ? true : false;
                     member.Messages = new();
 
                     foreach (XElement message in mem.Elements("Message"))
@@ -1770,12 +1803,73 @@ namespace JosephSeedBot
                         member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
                     }
 
-                    member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
-                    member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
-                    member.Mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
+                    member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks")?.Value ?? "0");
+                    member.BannedTicks = long.Parse(mem.Attribute("BannedTicks")?.Value ?? "0");
+                    member.Banned = mem.Attribute("Banned")?.Value == "1";
+
+                    member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks")?.Value ?? "0");
+                    member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks")?.Value ?? "0");
+                    member.Mutted = mem.Attribute("Mutted")?.Value == "1";
+
                     member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
 
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
+                }
+            }
+
+            if (File.Exists(m_Path + @"/" + bansFile))
+            {
+                XDocument docBans = XDocument.Load(m_Path + @"/" + bansFile);
+                IEnumerable<XElement> rootBans = docBans.Element("Bans").Elements("Ban");
+                foreach (XElement mem in rootBans)
+                {
+                    ulong memberID = ulong.Parse(mem.Attribute("ID").Value);
+                    long unbanTicks = long.Parse(mem.Attribute("UnbanTicks").Value);
+                    long bannedTicks = long.Parse(mem.Attribute("BannedTicks").Value);
+                    bool banned = mem.Attribute("Banned").Value == "1";
+
+                    if (members.ContainsKey(memberID))
+                    {
+                        members[memberID].UnbanTicks = unbanTicks;
+                        members[memberID].BannedTicks = bannedTicks;
+                        members[memberID].Banned = banned;
+                    }
+                    else
+                    {
+                        Member member = new();
+                        member.UnbanTicks = unbanTicks;
+                        member.BannedTicks = bannedTicks;
+                        member.Banned = banned;
+                        members.Add(memberID, member);
+                    }
+                }
+            }
+
+            if (File.Exists(m_Path + @"/" + mutesFile))
+            {
+                XDocument docMutes = XDocument.Load(m_Path + @"/" + mutesFile);
+                IEnumerable<XElement> rootMutes = docMutes.Element("Mutes").Elements("Mute");
+                foreach (XElement mem in rootMutes)
+                {
+                    ulong memberID = ulong.Parse(mem.Attribute("ID").Value);
+                    long unmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
+                    long muttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
+                    bool mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
+
+                    if (members.ContainsKey(memberID))
+                    {
+                        members[memberID].UnmuteTicks = unmuteTicks;
+                        members[memberID].MuttedTicks = muttedTicks;
+                        members[memberID].Mutted = mutted;
+                    }
+                    else
+                    {
+                        Member member = new();
+                        member.UnmuteTicks = unmuteTicks;
+                        member.MuttedTicks = muttedTicks;
+                        member.Mutted = mutted;
+                        members.Add(memberID, member);
+                    }
                 }
             }
         }
@@ -4041,6 +4135,12 @@ namespace JosephSeedBot
                 }
             }
 
+            if (ctx.Member.Id == user.Id)
+            {
+                await ctx.Channel.SendMessageAsync($"\u2757 You can't ban yourself.");
+                return;
+            }
+
             TimeSpan durationTS = duration.StringToTimespan();
             long ticks = DateTime.Now.Ticks + durationTS.Ticks;
 
@@ -4197,6 +4297,12 @@ namespace JosephSeedBot
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return;
                 }
+            }
+
+            if (ctx.Member.Id == user.Id)
+            {
+                await ctx.Channel.SendMessageAsync($"\u2757 You can't mute yourself.");
+                return;
             }
 
             TimeSpan durationTS = duration.StringToTimespan();
