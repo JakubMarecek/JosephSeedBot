@@ -107,6 +107,7 @@ namespace JosephSeedBot
         public static Dictionary<ulong, Member> members = new();
         public static Dictionary<ulong, Ban> bans = new();
         public static Dictionary<ulong, Mute> mutes = new();
+        public static Dictionary<ulong, Infraction> infractions = new();
         const string membersFile = "a_members.xml";
         public const string commandsPrefix = "!";
         public static readonly Dictionary<string, OwnCommand> ownCommands = new();
@@ -138,6 +139,7 @@ namespace JosephSeedBot
         public static bool msgDelMuteInfo = false;
         private const string bansFile = "a_bans.xml";
         private const string mutesFile = "a_mutes.xml";
+        private const string infractionsFile = "a_infractions.xml";
         public static List<StickyMessage> stickyMessages = new();
 
         public static int botType = 0;
@@ -1519,6 +1521,23 @@ namespace JosephSeedBot
                     }
                     docMutes.Add(rootMutes);
                     docMutes.Save(m_Path + @"/" + mutesFile);
+
+
+                    XDocument docInfractions = new();
+                    XElement rootInfractions = new("Infractions");
+                    foreach (KeyValuePair<ulong, Infraction> mem in infractions)
+                    {
+                        if (mem.Value.ListOfInfractions.Count == 0) continue;
+
+                        XElement member = new("Member");
+                        foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
+                        {
+                            member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message)));
+                        }
+                        rootInfractions.Add(member);
+                    }
+                    docInfractions.Add(rootInfractions);
+                    docInfractions.Save(m_Path + @"/" + infractionsFile);
                 }
 
                 // *****************************************
@@ -1870,6 +1889,8 @@ namespace JosephSeedBot
                 }
             }
 
+            bans.Clear();
+
             if (File.Exists(m_Path + @"/" + bansFile))
             {
                 XDocument docBans = XDocument.Load(m_Path + @"/" + bansFile);
@@ -1898,6 +1919,8 @@ namespace JosephSeedBot
                 }
             }
 
+            mutes.Clear();
+
             if (File.Exists(m_Path + @"/" + mutesFile))
             {
                 XDocument docMutes = XDocument.Load(m_Path + @"/" + mutesFile);
@@ -1925,6 +1948,41 @@ namespace JosephSeedBot
                         member.Mutted = mutted;
                         member.MuttedReason = muttedReason;
                         mutes.Add(memberID, member);
+                    }
+                }
+            }
+
+            infractions.Clear();
+
+            if (File.Exists(m_Path + @"/" + infractionsFile))
+            {
+                XDocument docInfractions = XDocument.Load(m_Path + @"/" + infractionsFile);
+                IEnumerable<XElement> rootInfractions = docInfractions.Element("Infractions").Elements("Member");
+                foreach (XElement mem in rootInfractions)
+                {
+                    ulong memberID = ulong.Parse(mem.Attribute("ID").Value);
+                    IEnumerable<XElement> infrs = mem.Elements("Infraction");
+
+                    List<InfractionEntry> infrEntryArray = new();
+                    foreach (XElement infr in infrs)
+                    {
+                        InfractionEntry ie = new();
+                        ie.Message = infr.Attribute("Message").Value;
+                        ie.Ticks = long.Parse(infr.Attribute("Ticks").Value);
+                        infrEntryArray.Add(ie);
+                    }
+
+                    if (mutes.ContainsKey(memberID))
+                    {
+                        //infractions[memberID].ListOfInfractions = new();
+                        infractions[memberID].ListOfInfractions.AddRange(infrEntryArray);
+                    }
+                    else
+                    {
+                        Infraction member = new();
+                        member.ListOfInfractions = new();
+                        member.ListOfInfractions.AddRange(infrEntryArray);
+                        infractions.Add(memberID, member);
                     }
                 }
             }
@@ -4310,6 +4368,7 @@ namespace JosephSeedBot
         }
 
         [Command("banstat")]
+        [Hidden]
         public async Task BanStatAsync(CommandContext ctx, DiscordUser user)
         {
             await ctx.TriggerTypingAsync();
@@ -4475,6 +4534,7 @@ namespace JosephSeedBot
         }
 
         [Command("mutestat")]
+        [Hidden]
         public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
         {
             await ctx.TriggerTypingAsync();
@@ -4539,6 +4599,50 @@ namespace JosephSeedBot
             builder.WithColor(clr);
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
+        
+        [Command("warn")]
+        [Aliases("infraction")]
+        [Hidden]
+        public async Task InfractionAsync(CommandContext ctx, DiscordUser user, [RemainingText] string infraction)
+        {
+            await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelBan)
+                await ctx.Message.DeleteAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+
+
+
+
+
+
+
+
+            if (Program.infractions.ContainsKey(user.Id))
+            {
+                Program.infractions[user.Id].ListOfInfractions.Add(new InfractionEntry { Message = infraction, Ticks = DateTime.Now.Ticks });
+            }
+            else
+            {
+
+            }
+
+
+
+
+
+
+
         }
 
         [Command("starboard")]

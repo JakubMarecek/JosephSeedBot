@@ -334,6 +334,18 @@ namespace JosephSeedBot
         public string MuttedReason { set; get; }
     }
 
+    class Infraction
+    {
+        public List<InfractionEntry> ListOfInfractions { set; get; }
+    }
+
+    class InfractionEntry
+    {
+        public string Message { set; get; }
+
+        public long Ticks { set; get; }
+    }
+
     class OwnCommand
     {
         public bool Respond { set; get; }
