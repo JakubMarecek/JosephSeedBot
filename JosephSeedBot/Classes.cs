@@ -421,4 +421,17 @@ namespace JosephSeedBot
 
         public List<int> Played { set; get; }
     }
+
+    class StickyMessage
+    {
+        public ulong ChannelID { set; get; }
+
+        public ulong MessageID { set; get; }
+
+        public int WaitBetween { set; get; }
+
+        public bool WaitTimer { set; get; }
+
+        public string Message { set; get; }
+    }
 }

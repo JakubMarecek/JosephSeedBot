@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211102-0100";
+        public const string version = "20211107-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -136,6 +136,7 @@ namespace JosephSeedBot
         public static bool msgDelMuteInfo = false;
         private const string bansFile = "a_bans.xml";
         private const string mutesFile = "a_mutes.xml";
+        public static List<StickyMessage> stickyMessages = new();
 
         public static int botType = 0;
 
@@ -157,7 +158,7 @@ namespace JosephSeedBot
 
         static void Main(string[] args)
         {
-            var ostrm = new FileStream(m_Path + $"/a_log.{DateTime.Now:dd-MM-yyyy}.txt", FileMode.Append, FileAccess.Write);
+            var ostrm = new FileStream(m_Path + $"/a_log.{DateTime.Now:yyyy-MM-dd}.txt", FileMode.Append, FileAccess.Write);
             var writer = new StreamWriter(ostrm);
             writer.AutoFlush = true;
             Console.SetOut(writer);
@@ -725,6 +726,7 @@ namespace JosephSeedBot
                 {
                     await CheckMentions(e.Message, e.Guild);
                     await MessageWarn(e.Message, false);
+                    StickyMessagesProcess(e.Channel);
                 }
 
                 if (botType == 0 || botType == 2) 
@@ -1507,7 +1509,8 @@ namespace JosephSeedBot
                             new XAttribute("ID", mem.Key.ToString()),
                             new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
                             new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
-                            new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString())
+                            new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
+                            new XAttribute("MuttedReason", mem.Value.MuttedReason)
                             );
 
                         rootMutes.Add(member);
@@ -1643,6 +1646,38 @@ namespace JosephSeedBot
                     }
                 }
 
+                if (botType == 0 || botType == 1)
+                {
+                    SaveSticky();
+
+                    stickyMessages.Clear();
+                    XDocument docStMsgs = XDocument.Load(m_Path + @"/a_sticky.xml");
+                    IEnumerable<XElement> rootStMsgs = docStMsgs.Element("StickyMessages").Elements("StickyMessage");
+                    foreach (XElement rootStMsg in rootStMsgs)
+                    {
+                        StickyMessage stickyMessage = new();
+                        stickyMessage.ChannelID = ulong.Parse(rootStMsg.Attribute("ChannelID").Value);
+                        stickyMessage.MessageID = 0;
+                        stickyMessage.WaitBetween = int.Parse(rootStMsg.Attribute("WaitBetween").Value);
+                        stickyMessage.Message = rootStMsg.Attribute("Message").Value;
+                        stickyMessage.WaitTimer = false;
+                        stickyMessages.Add(stickyMessage);
+                    }
+
+                    XDocument docStMsgsSaved = XDocument.Load(m_Path + @"/a_stickysaved.xml");
+                    IEnumerable<XElement> rootStMsgsSaved = docStMsgsSaved.Element("StickyMessages").Elements("StickyMessage");
+                    foreach (XElement rootStMsgSaved in rootStMsgsSaved)
+                    {
+                        ulong channelID = ulong.Parse(rootStMsgSaved.Attribute("ChannelID").Value);
+                        ulong messageID = ulong.Parse(rootStMsgSaved.Attribute("MessageID").Value);
+                        foreach (StickyMessage stMsg in stickyMessages)
+                        {
+                            if (stMsg.ChannelID == channelID)
+                                stMsg.MessageID = messageID;
+                        }
+                    }
+                }
+
                 // *****************************************
 
                 statusStrings.Clear();
@@ -1656,6 +1691,30 @@ namespace JosephSeedBot
             catch (Exception ex)
             {
                 Console.WriteLine(ex.ToString());
+            }
+        }
+
+        private void SaveSticky()
+        {
+            if (stickyMessages.Count > 0)
+            {
+                XDocument docStMsgsSave = new();
+                XElement rootStMsgsSave = new("StickyMessages");
+                foreach (StickyMessage stMsg in stickyMessages)
+                {
+                    if (stMsg.MessageID != 0)
+                    {
+                        XElement stMsgXml = new("StickyMessage");
+                        stMsgXml.Add(
+                            new XAttribute("ChannelID", stMsg.ChannelID.ToString()),
+                            new XAttribute("MessageID", stMsg.MessageID.ToString())
+                            );
+
+                        rootStMsgsSave.Add(stMsgXml);
+                    }
+                }
+                docStMsgsSave.Add(rootStMsgsSave);
+                docStMsgsSave.Save(m_Path + @"/a_stickysaved.xml");
             }
         }
 
@@ -1803,13 +1862,13 @@ namespace JosephSeedBot
                         member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
                     }
 
-                    member.UnbanTicks = long.Parse(mem.Attribute("UnbanTicks")?.Value ?? "0");
-                    member.BannedTicks = long.Parse(mem.Attribute("BannedTicks")?.Value ?? "0");
-                    member.Banned = mem.Attribute("Banned")?.Value == "1";
+                    member.UnbanTicks = 0;
+                    member.BannedTicks = 0;
+                    member.Banned = false;
 
-                    member.UnmuteTicks = long.Parse(mem.Attribute("UnmuteTicks")?.Value ?? "0");
-                    member.MuttedTicks = long.Parse(mem.Attribute("MuttedTicks")?.Value ?? "0");
-                    member.Mutted = mem.Attribute("Mutted")?.Value == "1";
+                    member.UnmuteTicks = 0;
+                    member.MuttedTicks = 0;
+                    member.Mutted = false;
 
                     member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
 
@@ -1854,13 +1913,15 @@ namespace JosephSeedBot
                     ulong memberID = ulong.Parse(mem.Attribute("ID").Value);
                     long unmuteTicks = long.Parse(mem.Attribute("UnmuteTicks").Value);
                     long muttedTicks = long.Parse(mem.Attribute("MuttedTicks").Value);
-                    bool mutted = mem.Attribute("Mutted").Value == "1" ? true : false;
+                    string muttedReason = mem.Attribute("MuttedReason").Value;
+                    bool mutted = mem.Attribute("Mutted").Value == "1";
 
                     if (members.ContainsKey(memberID))
                     {
                         members[memberID].UnmuteTicks = unmuteTicks;
                         members[memberID].MuttedTicks = muttedTicks;
                         members[memberID].Mutted = mutted;
+                        members[memberID].MuttedReason = muttedReason;
                     }
                     else
                     {
@@ -1868,6 +1929,7 @@ namespace JosephSeedBot
                         member.UnmuteTicks = unmuteTicks;
                         member.MuttedTicks = muttedTicks;
                         member.Mutted = mutted;
+                        member.MuttedReason = muttedReason;
                         members.Add(memberID, member);
                     }
                 }
@@ -2437,6 +2499,46 @@ namespace JosephSeedBot
             {
                 members[userID].Messages.Remove(messageID);
                 members[userID].AllMessages--;
+            }
+        }
+
+        private void StickyMessagesProcess(DiscordChannel channel)
+        {
+            foreach (StickyMessage stMsg in stickyMessages)
+            {
+                if (stMsg.ChannelID == channel.Id)
+                {
+                    if (!stMsg.WaitTimer)
+                    {
+                        stMsg.WaitTimer = true;
+
+                        System.Timers.Timer aTimer = new System.Timers.Timer();
+                        aTimer.Interval = stMsg.WaitBetween * 1000;
+                        aTimer.Enabled = true;
+                        aTimer.AutoReset = false;
+                        aTimer.Elapsed += async (object source, ElapsedEventArgs e) =>
+                        {
+                            if (stMsg.MessageID != 0)
+                            {
+                                try
+                                {
+                                    DiscordMessage msg = await channel.GetMessageAsync(stMsg.MessageID);
+                                    await channel.DeleteMessageAsync(msg);
+                                }
+                                catch (Exception)
+                                {
+                                }
+                            }
+
+                            DiscordMessage newMsg = await channel.SendMessageAsync(stMsg.Message);
+                            stMsg.MessageID = newMsg.Id;
+
+                            stMsg.WaitTimer = false;
+
+                            SaveSticky();
+                        };
+                    }
+                }
             }
         }
 
