@@ -105,6 +105,8 @@ namespace JosephSeedBot
         static int dailyTextSpace = 0;
         static ulong dailyTextChannelID = 0;
         public static Dictionary<ulong, Member> members = new();
+        public static Dictionary<ulong, Ban> bans = new();
+        public static Dictionary<ulong, Mute> mutes = new();
         const string membersFile = "a_members.xml";
         public const string commandsPrefix = "!";
         public static readonly Dictionary<string, OwnCommand> ownCommands = new();
@@ -986,11 +988,11 @@ namespace JosephSeedBot
             {
                 _ = Task.Run(() =>
                 {
-                    if (members.ContainsKey(e.Member.Id))
+                    if (bans.ContainsKey(e.Member.Id))
                     {
-                        members[e.Member.Id].Banned = false;
-                        members[e.Member.Id].BannedTicks = 0;
-                        members[e.Member.Id].UnbanTicks = 0;
+                        bans[e.Member.Id].Banned = false;
+                        bans[e.Member.Id].BannedTicks = 0;
+                        bans[e.Member.Id].UnbanTicks = 0;
                     }
                 });
             }
@@ -1017,14 +1019,14 @@ namespace JosephSeedBot
             {
                 _ = Task.Run(() =>
                 {
-                    if (members.ContainsKey(e.Member.Id))
+                    if (bans.ContainsKey(e.Member.Id))
                     {
-                        members[e.Member.Id].Banned = true;
-                        members[e.Member.Id].BannedTicks = DateTime.Now.Ticks;
+                        bans[e.Member.Id].Banned = true;
+                        bans[e.Member.Id].BannedTicks = DateTime.Now.Ticks;
                     }
                     else
                     {
-                        members.Add(e.Member.Id, new Member() { Banned = true, BannedTicks = DateTime.Now.Ticks });
+                        bans.Add(e.Member.Id, new Ban() { Banned = true, BannedTicks = DateTime.Now.Ticks });
                     }
                 });
             }
@@ -1358,7 +1360,7 @@ namespace JosephSeedBot
                 if (botType == 0 || botType == 2)
                 {
                     _client.Logger.LogInformation(BotEventId, "Processing unbans.");
-                    foreach (KeyValuePair<ulong, Member> kvp in members)
+                    foreach (KeyValuePair<ulong, Ban> kvp in bans)
                     {
                         if (kvp.Value.UnbanTicks > 0 && kvp.Value.UnbanTicks < DateTime.Now.Ticks)
                         {
@@ -1370,7 +1372,7 @@ namespace JosephSeedBot
                     }
 
                     _client.Logger.LogInformation(BotEventId, "Processing unmutes.");
-                    foreach (KeyValuePair<ulong, Member> kvp in members)
+                    foreach (KeyValuePair<ulong, Mute> kvp in mutes)
                     {
                         if (kvp.Value.UnmuteTicks > 0 && kvp.Value.UnmuteTicks < DateTime.Now.Ticks)
                         {
@@ -1480,7 +1482,7 @@ namespace JosephSeedBot
 
                     XDocument docBans = new();
                     XElement rootBans = new("Bans");
-                    foreach (KeyValuePair<ulong, Member> mem in members)
+                    foreach (KeyValuePair<ulong, Ban> mem in bans)
                     {
                         if (!mem.Value.Banned) continue;
 
@@ -1500,7 +1502,7 @@ namespace JosephSeedBot
 
                     XDocument docMutes = new();
                     XElement rootMutes = new("Mutes");
-                    foreach (KeyValuePair<ulong, Member> mem in members)
+                    foreach (KeyValuePair<ulong, Mute> mem in mutes)
                     {
                         if (!mem.Value.Mutted) continue;
 
@@ -1862,14 +1864,6 @@ namespace JosephSeedBot
                         member.Messages.Add(ulong.Parse(message.Attribute("ID").Value), ticks);
                     }
 
-                    member.UnbanTicks = 0;
-                    member.BannedTicks = 0;
-                    member.Banned = false;
-
-                    member.UnmuteTicks = 0;
-                    member.MuttedTicks = 0;
-                    member.Mutted = false;
-
                     member.AllMessages = int.Parse(mem.Attribute("AllMessages").Value);
 
                     members.Add(ulong.Parse(mem.Attribute("ID").Value), member);
@@ -1887,19 +1881,19 @@ namespace JosephSeedBot
                     long bannedTicks = long.Parse(mem.Attribute("BannedTicks").Value);
                     bool banned = mem.Attribute("Banned").Value == "1";
 
-                    if (members.ContainsKey(memberID))
+                    if (bans.ContainsKey(memberID))
                     {
-                        members[memberID].UnbanTicks = unbanTicks;
-                        members[memberID].BannedTicks = bannedTicks;
-                        members[memberID].Banned = banned;
+                        bans[memberID].UnbanTicks = unbanTicks;
+                        bans[memberID].BannedTicks = bannedTicks;
+                        bans[memberID].Banned = banned;
                     }
                     else
                     {
-                        Member member = new();
+                        Ban member = new();
                         member.UnbanTicks = unbanTicks;
                         member.BannedTicks = bannedTicks;
                         member.Banned = banned;
-                        members.Add(memberID, member);
+                        bans.Add(memberID, member);
                     }
                 }
             }
@@ -1916,21 +1910,21 @@ namespace JosephSeedBot
                     string muttedReason = mem.Attribute("MuttedReason").Value;
                     bool mutted = mem.Attribute("Mutted").Value == "1";
 
-                    if (members.ContainsKey(memberID))
+                    if (mutes.ContainsKey(memberID))
                     {
-                        members[memberID].UnmuteTicks = unmuteTicks;
-                        members[memberID].MuttedTicks = muttedTicks;
-                        members[memberID].Mutted = mutted;
-                        members[memberID].MuttedReason = muttedReason;
+                        mutes[memberID].UnmuteTicks = unmuteTicks;
+                        mutes[memberID].MuttedTicks = muttedTicks;
+                        mutes[memberID].Mutted = mutted;
+                        mutes[memberID].MuttedReason = muttedReason;
                     }
                     else
                     {
-                        Member member = new();
+                        Mute member = new();
                         member.UnmuteTicks = unmuteTicks;
                         member.MuttedTicks = muttedTicks;
                         member.Mutted = mutted;
                         member.MuttedReason = muttedReason;
-                        members.Add(memberID, member);
+                        mutes.Add(memberID, member);
                     }
                 }
             }
@@ -1972,24 +1966,24 @@ namespace JosephSeedBot
 
                     if (!oldHasMuteRole && newHasMuteRole)
                     {
-                        if (members.ContainsKey(e.Member.Id))
+                        if (mutes.ContainsKey(e.Member.Id))
                         {
-                            members[e.Member.Id].Mutted = true;
-                            members[e.Member.Id].MuttedTicks = DateTime.Now.Ticks;
+                            mutes[e.Member.Id].Mutted = true;
+                            mutes[e.Member.Id].MuttedTicks = DateTime.Now.Ticks;
                         }
                         else
                         {
-                            members.Add(e.Member.Id, new Member() { Mutted = true, MuttedTicks = DateTime.Now.Ticks });
+                            mutes.Add(e.Member.Id, new Mute() { Mutted = true, MuttedTicks = DateTime.Now.Ticks });
                         }
                     }
 
                     if (oldHasMuteRole && !newHasMuteRole)
                     {
-                        if (members.ContainsKey(e.Member.Id))
+                        if (mutes.ContainsKey(e.Member.Id))
                         {
-                            members[e.Member.Id].Mutted = false;
-                            members[e.Member.Id].MuttedTicks = 0;
-                            members[e.Member.Id].UnmuteTicks = 0;
+                            mutes[e.Member.Id].Mutted = false;
+                            mutes[e.Member.Id].MuttedTicks = 0;
+                            mutes[e.Member.Id].UnmuteTicks = 0;
                         }
                     }
                 }
@@ -4246,14 +4240,14 @@ namespace JosephSeedBot
             TimeSpan durationTS = duration.StringToTimespan();
             long ticks = DateTime.Now.Ticks + durationTS.Ticks;
 
-            if (Program.members.ContainsKey(user.Id))
+            if (Program.bans.ContainsKey(user.Id))
             {
-                Program.members[user.Id].Banned = true;
-                Program.members[user.Id].UnbanTicks = ticks;
-                Program.members[user.Id].BannedTicks = DateTime.Now.Ticks;
+                Program.bans[user.Id].Banned = true;
+                Program.bans[user.Id].UnbanTicks = ticks;
+                Program.bans[user.Id].BannedTicks = DateTime.Now.Ticks;
             }
             else
-                Program.members.Add(user.Id, new Member() { Banned = true, UnbanTicks = ticks, BannedTicks = DateTime.Now.Ticks });
+                Program.bans.Add(user.Id, new Ban() { Banned = true, UnbanTicks = ticks, BannedTicks = DateTime.Now.Ticks });
 
             await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
 
@@ -4293,11 +4287,11 @@ namespace JosephSeedBot
                 }
             }
 
-            if (Program.members.ContainsKey(user.Id))
+            if (Program.bans.ContainsKey(user.Id))
             {
-                Program.members[user.Id].Banned = false;
-                Program.members[user.Id].UnbanTicks = 0;
-                Program.members[user.Id].BannedTicks = 0;
+                Program.bans[user.Id].Banned = false;
+                Program.bans[user.Id].UnbanTicks = 0;
+                Program.bans[user.Id].BannedTicks = 0;
             }
 
             await ctx.Guild.UnbanMemberAsync(user.Id, reason);
@@ -4340,25 +4334,25 @@ namespace JosephSeedBot
             string reason = "-";
             string bannedOn = "-";
 
-            if (Program.members.ContainsKey(user.Id))
+            if (Program.bans.ContainsKey(user.Id))
             {
-                if (Program.members[user.Id].Banned)
+                if (Program.bans[user.Id].Banned)
                 {
                     status = "is";
                     clr = DiscordColor.Red;
 
-                    if (Program.members[user.Id].UnbanTicks > 0)
+                    if (Program.bans[user.Id].UnbanTicks > 0)
                     {
-                        var dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnbanTicks), new(Program.members[user.Id].BannedTicks));
+                        var dateSpan = DateTimeSpan.CompareDates(new(Program.bans[user.Id].UnbanTicks), new(Program.bans[user.Id].BannedTicks));
                         duration = dateSpan.ToFormattedString();
 
-                        dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnbanTicks), DateTime.Now);
+                        dateSpan = DateTimeSpan.CompareDates(new(Program.bans[user.Id].UnbanTicks), DateTime.Now);
                         left = dateSpan.ToFormattedString();
 
-                        tillDate = $"({new DateTime(Program.members[user.Id].UnbanTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+                        tillDate = $"({new DateTime(Program.bans[user.Id].UnbanTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
                     }
 
-                    bannedOn = new DateTime(Program.members[user.Id].BannedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
+                    bannedOn = new DateTime(Program.bans[user.Id].BannedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
 
                     DiscordBan discordBan = await ctx.Guild.GetBanAsync(user);
                     reason = discordBan.Reason;
@@ -4410,15 +4404,15 @@ namespace JosephSeedBot
             TimeSpan durationTS = duration.StringToTimespan();
             long ticks = DateTime.Now.Ticks + durationTS.Ticks;
 
-            if (Program.members.ContainsKey(user.Id))
+            if (Program.mutes.ContainsKey(user.Id))
             {
-                Program.members[user.Id].Mutted = true;
-                Program.members[user.Id].UnmuteTicks = ticks;
-                Program.members[user.Id].MuttedTicks = DateTime.Now.Ticks;
-                Program.members[user.Id].MuttedReason = reason;
+                Program.mutes[user.Id].Mutted = true;
+                Program.mutes[user.Id].UnmuteTicks = ticks;
+                Program.mutes[user.Id].MuttedTicks = DateTime.Now.Ticks;
+                Program.mutes[user.Id].MuttedReason = reason;
             }
             else
-                Program.members.Add(user.Id, new Member() { Mutted = true, UnmuteTicks = ticks, MuttedTicks = DateTime.Now.Ticks, MuttedReason = reason });
+                Program.mutes.Add(user.Id, new Mute() { Mutted = true, UnmuteTicks = ticks, MuttedTicks = DateTime.Now.Ticks, MuttedReason = reason });
 
             await user.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
 
@@ -4458,11 +4452,11 @@ namespace JosephSeedBot
                 }
             }
 
-            if (Program.members.ContainsKey(user.Id))
+            if (Program.mutes.ContainsKey(user.Id))
             {
-                Program.members[user.Id].Mutted = false;
-                Program.members[user.Id].UnmuteTicks = 0;
-                Program.members[user.Id].MuttedTicks = 0;
+                Program.mutes[user.Id].Mutted = false;
+                Program.mutes[user.Id].UnmuteTicks = 0;
+                Program.mutes[user.Id].MuttedTicks = 0;
             }
 
             await user.RevokeRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
@@ -4505,27 +4499,27 @@ namespace JosephSeedBot
             string bannedOn = "-";
             string reason = "-";
 
-            if (Program.members.ContainsKey(user.Id))
+            if (Program.mutes.ContainsKey(user.Id))
             {
-                if (Program.members[user.Id].Mutted)
+                if (Program.mutes[user.Id].Mutted)
                 {
                     status = "is";
                     clr = DiscordColor.Yellow;
 
-                    if (Program.members[user.Id].UnmuteTicks > 0)
+                    if (Program.mutes[user.Id].UnmuteTicks > 0)
                     {
-                        var dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnmuteTicks), new(Program.members[user.Id].MuttedTicks));
+                        var dateSpan = DateTimeSpan.CompareDates(new(Program.mutes[user.Id].UnmuteTicks), new(Program.mutes[user.Id].MuttedTicks));
                         duration = dateSpan.ToFormattedString();
 
-                        dateSpan = DateTimeSpan.CompareDates(new(Program.members[user.Id].UnmuteTicks), DateTime.Now);
+                        dateSpan = DateTimeSpan.CompareDates(new(Program.mutes[user.Id].UnmuteTicks), DateTime.Now);
                         left = dateSpan.ToFormattedString();
 
-                        tillDate = $"({new DateTime(Program.members[user.Id].UnmuteTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+                        tillDate = $"({new DateTime(Program.mutes[user.Id].UnmuteTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
                     }
 
-                    bannedOn = new DateTime(Program.members[user.Id].MuttedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
+                    bannedOn = new DateTime(Program.mutes[user.Id].MuttedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
 
-                    reason = Program.members[user.Id].MuttedReason;
+                    reason = Program.mutes[user.Id].MuttedReason;
                 }
             }
 

@@ -309,12 +309,22 @@ namespace JosephSeedBot
 
     class Member
     {
+        public int AllMessages { set; get; }
+
+        public Dictionary<ulong, long> Messages { set; get; }
+    }
+
+    class Ban
+    {
         public long UnbanTicks { set; get; }
 
         public long BannedTicks { set; get; }
 
         public bool Banned { set; get; }
+    }
 
+    class Mute
+    {
         public long UnmuteTicks { set; get; }
 
         public long MuttedTicks { set; get; }
@@ -322,10 +332,6 @@ namespace JosephSeedBot
         public bool Mutted { set; get; }
 
         public string MuttedReason { set; get; }
-
-        public int AllMessages { set; get; }
-
-        public Dictionary<ulong, long> Messages { set; get; }
     }
 
     class OwnCommand
