@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211107-1430";
+        public const string version = "20211109-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1380,6 +1380,8 @@ namespace JosephSeedBot
                             kvp.Value.Banned = false;
                             var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
                             guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
+
+                            SaveBans();
                         }
                     }
 
@@ -1393,6 +1395,8 @@ namespace JosephSeedBot
                             var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
                             DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
                             member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+
+                            SaveMutes();
                         }
                     }
                 }
@@ -1491,14 +1495,9 @@ namespace JosephSeedBot
                     doc3.Add(root3);
                     doc3.Save(m_Path + @"/" + membersFile);
 
-
-                    SaveBans();
-
-
+                    /*SaveBans();
                     SaveMutes();
-
-
-                    SaveInfractions();
+                    SaveInfractions();*/
                 }
 
                 // *****************************************
@@ -1730,6 +1729,7 @@ namespace JosephSeedBot
                 if (mem.Value.ListOfInfractions.Count == 0) continue;
 
                 XElement member = new("Member");
+                member.Add(new XAttribute("ID", mem.Key.ToString()));
                 foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
                 {
                     member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message)));
@@ -2060,6 +2060,8 @@ namespace JosephSeedBot
                         {
                             mutes.Add(e.Member.Id, new Mute() { Mutted = true, MuttedTicks = DateTime.Now.Ticks });
                         }
+
+                        SaveMutes();
                     }
 
                     if (oldHasMuteRole && !newHasMuteRole)
@@ -2069,6 +2071,8 @@ namespace JosephSeedBot
                             mutes[e.Member.Id].Mutted = false;
                             mutes[e.Member.Id].MuttedTicks = 0;
                             mutes[e.Member.Id].UnmuteTicks = 0;
+
+                            SaveMutes();
                         }
                     }
                 }
