@@ -137,6 +137,8 @@ namespace JosephSeedBot
         public static bool msgDelMute = false;
         public static bool msgDelUnMute = false;
         public static bool msgDelMuteInfo = false;
+        public static bool msgDelInfr = false;
+        public static bool msgDelInfrInfo = false;
         private const string bansFile = "a_bans.xml";
         private const string mutesFile = "a_mutes.xml";
         private const string infractionsFile = "a_infractions.xml";
@@ -954,6 +956,10 @@ namespace JosephSeedBot
                 DiscordChannel channelRules = await s.GetChannelAsync(Program.channelRules);
                 DiscordChannel channelRoles = await s.GetChannelAsync(Program.channelRoles);
                 await SendDM(e.Member, channelRules, channelRoles);
+
+                if (mutes.Count > 0)
+                    if (mutes.ContainsKey(e.Member.Id))
+                        await e.Member.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
             });
 
             await Task.CompletedTask;
@@ -995,6 +1001,8 @@ namespace JosephSeedBot
                         bans[e.Member.Id].Banned = false;
                         bans[e.Member.Id].BannedTicks = 0;
                         bans[e.Member.Id].UnbanTicks = 0;
+
+                        SaveBans();
                     }
                 });
             }
@@ -1030,6 +1038,8 @@ namespace JosephSeedBot
                     {
                         bans.Add(e.Member.Id, new Ban() { Banned = true, BannedTicks = DateTime.Now.Ticks });
                     }
+
+                    SaveBans();
                 });
             }
 
@@ -1482,62 +1492,13 @@ namespace JosephSeedBot
                     doc3.Save(m_Path + @"/" + membersFile);
 
 
-                    XDocument docBans = new();
-                    XElement rootBans = new("Bans");
-                    foreach (KeyValuePair<ulong, Ban> mem in bans)
-                    {
-                        if (!mem.Value.Banned) continue;
-
-                        XElement member = new("Ban");
-                        member.Add(
-                            new XAttribute("ID", mem.Key.ToString()),
-                            new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
-                            new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
-                            new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
-                            );
-
-                        rootBans.Add(member);
-                    }
-                    docBans.Add(rootBans);
-                    docBans.Save(m_Path + @"/" + bansFile);
+                    SaveBans();
 
 
-                    XDocument docMutes = new();
-                    XElement rootMutes = new("Mutes");
-                    foreach (KeyValuePair<ulong, Mute> mem in mutes)
-                    {
-                        if (!mem.Value.Mutted) continue;
-
-                        XElement member = new("Mute");
-                        member.Add(
-                            new XAttribute("ID", mem.Key.ToString()),
-                            new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
-                            new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
-                            new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
-                            new XAttribute("MuttedReason", mem.Value.MuttedReason)
-                            );
-
-                        rootMutes.Add(member);
-                    }
-                    docMutes.Add(rootMutes);
-                    docMutes.Save(m_Path + @"/" + mutesFile);
+                    SaveMutes();
 
 
-                    XDocument docInfractions = new();
-                    XElement rootInfractions = new("Infractions");
-                    foreach (KeyValuePair<ulong, Infraction> mem in infractions)
-                    {
-                        if (mem.Value.ListOfInfractions.Count == 0) continue;
-
-                        XElement member = new("Member");
-                        foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
-                        {
-                            member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message)));
-                        }
-                        rootInfractions.Add(member);
-                    }
-                    docInfractions.Add(rootInfractions);
-                    docInfractions.Save(m_Path + @"/" + infractionsFile);
+                    SaveInfractions();
                 }
 
                 // *****************************************
@@ -1715,6 +1676,70 @@ namespace JosephSeedBot
             }
         }
 
+        public static void SaveBans()
+        {
+            XDocument docBans = new();
+            XElement rootBans = new("Bans");
+            foreach (KeyValuePair<ulong, Ban> mem in bans)
+            {
+                if (!mem.Value.Banned) continue;
+
+                XElement member = new("Ban");
+                member.Add(
+                    new XAttribute("ID", mem.Key.ToString()),
+                    new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
+                    new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
+                    new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
+                    );
+
+                rootBans.Add(member);
+            }
+            docBans.Add(rootBans);
+            docBans.Save(m_Path + @"/" + bansFile);
+        }
+
+        public static void SaveMutes()
+        {
+            XDocument docMutes = new();
+            XElement rootMutes = new("Mutes");
+            foreach (KeyValuePair<ulong, Mute> mem in mutes)
+            {
+                if (!mem.Value.Mutted) continue;
+
+                XElement member = new("Mute");
+                member.Add(
+                    new XAttribute("ID", mem.Key.ToString()),
+                    new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
+                    new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
+                    new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
+                    new XAttribute("MuttedReason", mem.Value.MuttedReason)
+                    );
+
+                rootMutes.Add(member);
+            }
+            docMutes.Add(rootMutes);
+            docMutes.Save(m_Path + @"/" + mutesFile);
+        }
+
+        public static void SaveInfractions()
+        {
+            XDocument docInfractions = new();
+            XElement rootInfractions = new("Infractions");
+            foreach (KeyValuePair<ulong, Infraction> mem in infractions)
+            {
+                if (mem.Value.ListOfInfractions.Count == 0) continue;
+
+                XElement member = new("Member");
+                foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
+                {
+                    member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message)));
+                }
+                rootInfractions.Add(member);
+            }
+            docInfractions.Add(rootInfractions);
+            docInfractions.Save(m_Path + @"/" + infractionsFile);
+        }
+
         private void SaveSticky()
         {
             if (stickyMessages.Count > 0)
@@ -1791,6 +1816,8 @@ namespace JosephSeedBot
             msgDelMute = root.Element("MsgDelMute").Value == "true";
             msgDelUnMute = root.Element("MsgDelUnMute").Value == "true";
             msgDelMuteInfo = root.Element("MsgDelMuteInfo").Value == "true";
+            msgDelInfr = root.Element("MsgDelInfr").Value == "true";
+            msgDelInfrInfo = root.Element("MsgDelInfrInfo").Value == "true";
 
             cultEmote = ulong.Parse(root.Element("CultEmote").Value);
             boostEmote = ulong.Parse(root.Element("BoostEmote").Value);
@@ -4309,6 +4336,8 @@ namespace JosephSeedBot
 
             await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
 
+            Program.SaveBans();
+
             DateTime endDT = new(ticks);
             var dateSpan = DateTimeSpan.CompareDates(endDT, DateTime.Now);
             string durationStr = dateSpan.ToFormattedString();
@@ -4353,6 +4382,8 @@ namespace JosephSeedBot
             }
 
             await ctx.Guild.UnbanMemberAsync(user.Id, reason);
+
+            Program.SaveBans();
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
@@ -4475,6 +4506,8 @@ namespace JosephSeedBot
 
             await user.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
 
+            Program.SaveMutes();
+
             DateTime endDT = new(ticks);
             var dateSpan = DateTimeSpan.CompareDates(endDT, DateTime.Now);
             string durationStr = dateSpan.ToFormattedString();
@@ -4519,6 +4552,8 @@ namespace JosephSeedBot
             }
 
             await user.RevokeRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+
+            Program.SaveMutes();
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
@@ -4601,14 +4636,14 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
         
-        [Command("warn")]
-        [Aliases("infraction")]
+        [Command("infraction")]
+        [Aliases("warn")]
         [Hidden]
         public async Task InfractionAsync(CommandContext ctx, DiscordUser user, [RemainingText] string infraction)
         {
             await ctx.TriggerTypingAsync();
 
-            if (Program.msgDelBan)
+            if (Program.msgDelInfr)
                 await ctx.Message.DeleteAsync();
 
             if (ctx.User is DiscordMember callerUser)
@@ -4620,29 +4655,87 @@ namespace JosephSeedBot
                 }
             }
 
-
-
-
-
-
-
-
+            InfractionEntry ie = new();
+            ie.Message = infraction;
+            ie.Ticks = DateTime.Now.Ticks;
 
             if (Program.infractions.ContainsKey(user.Id))
             {
-                Program.infractions[user.Id].ListOfInfractions.Add(new InfractionEntry { Message = infraction, Ticks = DateTime.Now.Ticks });
+                Program.infractions[user.Id].ListOfInfractions.Add(ie);
             }
             else
             {
-
+                Infraction ifr = new();
+                ifr.ListOfInfractions = new();
+                ifr.ListOfInfractions.Add(ie);
+                Program.infractions.Add(user.Id, ifr);
             }
 
+            Program.SaveInfractions();
 
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Infraction");
+            builder.WithDescription($"Infraction has been added to user {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")}.");
+            builder.AddField("Text", infraction);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.AddField("Date added", $"{DateTime.Now.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(DiscordColor.Yellow);
 
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
 
+        [Command("infractionstat")]
+        [Aliases("warnstat")]
+        [Hidden]
+        public async Task InfractionStatAsync(CommandContext ctx, DiscordUser user)
+        {
+            await ctx.TriggerTypingAsync();
 
+            if (Program.msgDelInfrInfo)
+                await ctx.Message.DeleteAsync();
 
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            int infrCount = 0;
+            DiscordColor clr = DiscordColor.Green;
+            DiscordEmbedBuilder builder = new();
+
+            if (Program.infractions.Count > 0)
+            {
+                if (Program.infractions.ContainsKey(user.Id))
+                {
+                    infrCount = Program.infractions[user.Id].ListOfInfractions.Count;
+
+                    foreach (InfractionEntry ie in Program.infractions[user.Id].ListOfInfractions)
+                    {
+                        DateTime dt = new DateTime(ie.Ticks);
+                        builder.AddField(dt.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en")), ie.Message);
+                    }
+                }
+            }
+
+            if (infrCount > 0)
+                clr = DiscordColor.Red;
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            builder.WithTitle($"{cultEmoteI} Infractions status");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has {Formatter.Bold(infrCount.ToString())}  infractions.");
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(clr);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
         }
 
         [Command("starboard")]
