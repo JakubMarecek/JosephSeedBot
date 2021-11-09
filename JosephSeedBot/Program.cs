@@ -3481,7 +3481,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("user", "Get info about an user.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task UserCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3493,7 +3493,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("avatar", "Get user's avatar.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task AvatarCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3505,7 +3505,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("starboard", "Show leaderboard for starboard. Optional param user show stats for only set user.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task StarboardCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3516,7 +3516,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("sector", "Return worldsector ID from position.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task SectorCommand(InteractionContext ctx, [Option("position", "Vector 2D position.")] string position)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3527,7 +3527,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("crc", "Make CRC from entered string.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task CRCCommand(InteractionContext ctx,
             [Choice("CRC 32", 32)]
             [Choice("CRC 64", 64)]
@@ -3542,7 +3542,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("readable", "Convert a BinHex value to defined type.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task ReadableCommand(InteractionContext ctx, [Option("type", "Type into a which will be converted the BinHex value")] TypesEnum type, [Option("value", "Value to convert")] string value)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3553,7 +3553,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("binhex", "Convert a defined type to BinHex value.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task BinHexCommand(InteractionContext ctx, [Option("type", "Type into a which will be converted the readable value")] TypesEnum type, [Option("value", "Value to convert")] string value)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3564,7 +3564,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("lookup", "Will search in known filelist or in known strings list for entered hash.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task LookupCommand(InteractionContext ctx,
             [Choice("Find value in known strings", "string")]
             [Choice("Find value in known files > FC3", "file")]
@@ -3580,7 +3580,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("swap", "Swap HEX string endianness.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task SwapCommand(InteractionContext ctx, [Option("hex", "Hex string to be swapped.")] string hex)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3591,7 +3591,7 @@ namespace JosephSeedBot
         }
 
         [SlashCommand("lower", "Make string lowercase.")]
-        [RequireGuild]
+        [RequireGuildSlash]
         public async Task LowerCommand(InteractionContext ctx, [Option("str", "String for converting to lowercase.")] string str)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3650,23 +3650,40 @@ namespace JosephSeedBot
         }
     }
 
+    public class RequireGuildSlashAttribute : SlashCheckBaseAttribute
+    {
+        public RequireGuildSlashAttribute()
+        {
+        }
+
+        public override async Task<bool> ExecuteChecksAsync(InteractionContext ctx)
+        {
+            if (ctx.Guild == null)
+            {
+                await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+                await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("\u2757 You can't use that here."));
+            }
+            return ctx.Guild is not null;
+        }
+    }
+
     public class RequireAdminRoleAttribute : ContextMenuCheckBaseAttribute
     {
         public RequireAdminRoleAttribute()
         {
         }
 
-        public override async Task<bool> ExecuteChecksAsync(ContextMenuContext ctx)
+        public override Task<bool> ExecuteChecksAsync(ContextMenuContext ctx)
         {
             if (ctx.Member is DiscordMember callerUser)
             {
                 if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
                 {
-                    return false;
+                    return Task.FromResult(false);
                 }
             }
 
-            return true;
+            return Task.FromResult(true);
         }
     }
 
