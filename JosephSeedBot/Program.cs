@@ -3434,6 +3434,68 @@ namespace JosephSeedBot
                 return $"\u2757 Bad usage.";
             }
         }
+
+        public static async Task Ban(CommandContext ctx, DiscordUser user, string duration = "", [RemainingText] string reason = "")
+        {
+            await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelBan)
+                await ctx.Message.DeleteAsync();
+
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            if (ctx.Member.Id == user.Id)
+            {
+                await ctx.Channel.SendMessageAsync($"\u2757 You can't ban yourself.");
+                return;
+            }
+
+            long ticks = 0;
+
+            if (duration != "")
+            {
+                TimeSpan durationTS = duration.StringToTimespan();
+                ticks = DateTime.Now.Ticks + durationTS.Ticks;
+            }
+
+            if (Program.bans.ContainsKey(user.Id))
+            {
+                Program.bans[user.Id].Banned = true;
+                Program.bans[user.Id].UnbanTicks = ticks;
+                Program.bans[user.Id].BannedTicks = DateTime.Now.Ticks;
+            }
+            else
+                Program.bans.Add(user.Id, new Ban() { Banned = true, UnbanTicks = ticks, BannedTicks = DateTime.Now.Ticks });
+
+            await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
+
+            Program.SaveBans();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Banned user");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
+            if (duration != "")
+            {
+                DateTime endDT = new(ticks);
+                string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
+                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            }
+            builder.AddField("Reason", reason == "" ? "-" : reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(DiscordColor.Red);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
     }
 
     public class SlashCommands : ApplicationCommandModule
@@ -4321,60 +4383,9 @@ namespace JosephSeedBot
     {
         [Command("ban")]
         [Hidden]
-        public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration = "10y", [RemainingText] string reason = "")
+        public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration = "", [RemainingText] string reason = "")
         {
-            await ctx.TriggerTypingAsync();
-
-            if (Program.msgDelBan)
-                await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            if (ctx.Member.Id == user.Id)
-            {
-                await ctx.Channel.SendMessageAsync($"\u2757 You can't ban yourself.");
-                return;
-            }
-
-            TimeSpan durationTS = duration.StringToTimespan();
-            long ticks = DateTime.Now.Ticks + durationTS.Ticks;
-
-            if (Program.bans.ContainsKey(user.Id))
-            {
-                Program.bans[user.Id].Banned = true;
-                Program.bans[user.Id].UnbanTicks = ticks;
-                Program.bans[user.Id].BannedTicks = DateTime.Now.Ticks;
-            }
-            else
-                Program.bans.Add(user.Id, new Ban() { Banned = true, UnbanTicks = ticks, BannedTicks = DateTime.Now.Ticks });
-
-            await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
-
-            Program.SaveBans();
-
-            DateTime endDT = new(ticks);
-            var dateSpan = DateTimeSpan.CompareDates(endDT, DateTime.Now);
-            string durationStr = dateSpan.ToFormattedString();
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-
-            DiscordEmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} Banned user");
-            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
-            builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
-            builder.AddField("Reason", reason == "" ? "-" : reason);
-            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
-            builder.WithFooter($"User ID: {user.Id}");
-            builder.WithColor(DiscordColor.Red);
-
-            await ctx.Channel.SendMessageAsync("", builder.Build());
+            await SupportCommandsClass.Ban(ctx, user, "", reason);
         }
 
         [Command("unban")]
@@ -4512,8 +4523,13 @@ namespace JosephSeedBot
                 return;
             }
 
-            TimeSpan durationTS = duration.StringToTimespan();
-            long ticks = DateTime.Now.Ticks + durationTS.Ticks;
+            long ticks = 0;
+
+            if (duration != "")
+            {
+                TimeSpan durationTS = duration.StringToTimespan();
+                ticks = DateTime.Now.Ticks + durationTS.Ticks;
+            }
 
             if (Program.mutes.ContainsKey(user.Id))
             {
@@ -4529,16 +4545,17 @@ namespace JosephSeedBot
 
             Program.SaveMutes();
 
-            DateTime endDT = new(ticks);
-            var dateSpan = DateTimeSpan.CompareDates(endDT, DateTime.Now);
-            string durationStr = dateSpan.ToFormattedString();
-
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Mutted user");
             builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
-            builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            if (duration != "")
+            {
+                DateTime endDT = new(ticks);
+                string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
+                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            }
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
