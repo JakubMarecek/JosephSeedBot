@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211109-0100";
+        public const string version = "20211110-2300";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -143,6 +143,7 @@ namespace JosephSeedBot
         private const string mutesFile = "a_mutes.xml";
         private const string infractionsFile = "a_infractions.xml";
         public static List<StickyMessage> stickyMessages = new();
+        public static ulong staffChannelID = 0;
 
         public static int botType = 0;
 
@@ -1640,7 +1641,7 @@ namespace JosephSeedBot
                         stickyMessage.ChannelID = ulong.Parse(rootStMsg.Attribute("ChannelID").Value);
                         stickyMessage.MessageID = 0;
                         stickyMessage.WaitBetween = int.Parse(rootStMsg.Attribute("WaitBetween").Value);
-                        stickyMessage.Message = rootStMsg.Attribute("Message").Value;
+                        stickyMessage.Message = rootStMsg.Attribute("Message").Value.Replace("|-|", Environment.NewLine);
                         stickyMessage.WaitTimer = false;
                         stickyMessages.Add(stickyMessage);
                     }
@@ -1818,6 +1819,8 @@ namespace JosephSeedBot
             msgDelMuteInfo = root.Element("MsgDelMuteInfo").Value == "true";
             msgDelInfr = root.Element("MsgDelInfr").Value == "true";
             msgDelInfrInfo = root.Element("MsgDelInfrInfo").Value == "true";
+
+            staffChannelID = ulong.Parse(root.Element("StaffChannelID").Value);
 
             cultEmote = ulong.Parse(root.Element("CultEmote").Value);
             boostEmote = ulong.Parse(root.Element("BoostEmote").Value);
@@ -2670,6 +2673,13 @@ namespace JosephSeedBot
 
                 builder.AddField("Messages last week", messages.ToString(), true);
 
+                int infraction = 0;
+                if (infractions.ContainsKey(user.Id))
+                    if (infractions[user.Id].ListOfInfractions != null)
+                        infraction = infractions[user.Id].ListOfInfractions.Count;
+
+                builder.AddField("Infractions", infraction.ToString(), true);
+
                 DiscordUser duser = client.GetUserAsync(user.Id).Result;
                 if (duser.BannerUrl != null && duser.BannerUrl != "")
                     builder.WithImageUrl(duser.BannerUrl);
@@ -3442,15 +3452,6 @@ namespace JosephSeedBot
             if (Program.msgDelBan)
                 await ctx.Message.DeleteAsync();
 
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
             if (ctx.Member.Id == user.Id)
             {
                 await ctx.Channel.SendMessageAsync($"\u2757 You can't ban yourself.");
@@ -3493,6 +3494,60 @@ namespace JosephSeedBot
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
             builder.WithColor(DiscordColor.Red);
+
+            await ctx.Channel.SendMessageAsync("", builder.Build());
+        }
+    
+        public static async Task Mute(CommandContext ctx, DiscordMember user, string duration = "", [RemainingText] string reason = "")
+        {
+            await ctx.TriggerTypingAsync();
+
+            if (Program.msgDelMute)
+                await ctx.Message.DeleteAsync();
+
+            if (ctx.Member.Id == user.Id)
+            {
+                await ctx.Channel.SendMessageAsync($"\u2757 You can't mute yourself.");
+                return;
+            }
+
+            long ticks = 0;
+
+            if (duration != "")
+            {
+                TimeSpan durationTS = duration.StringToTimespan();
+                ticks = DateTime.Now.Ticks + durationTS.Ticks;
+            }
+
+            if (Program.mutes.ContainsKey(user.Id))
+            {
+                Program.mutes[user.Id].Mutted = true;
+                Program.mutes[user.Id].UnmuteTicks = ticks;
+                Program.mutes[user.Id].MuttedTicks = DateTime.Now.Ticks;
+                Program.mutes[user.Id].MuttedReason = reason;
+            }
+            else
+                Program.mutes.Add(user.Id, new Mute() { Mutted = true, UnmuteTicks = ticks, MuttedTicks = DateTime.Now.Ticks, MuttedReason = reason });
+
+            await user.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+
+            Program.SaveMutes();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Mutted user");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
+            if (duration != "")
+            {
+                DateTime endDT = new(ticks);
+                string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
+                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+            }
+            builder.AddField("Reason", reason == "" ? "-" : reason);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(DiscordColor.Yellow);
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
@@ -3666,7 +3721,7 @@ namespace JosephSeedBot
         // context menu
 
         [ContextMenu(ApplicationCommandType.UserContextMenu, "User info")]
-        [RequireGuild]
+        [RequireGuildContext]
         public async Task UserMenu(ContextMenuContext ctx)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3676,8 +3731,22 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
 
+        [ContextMenu(ApplicationCommandType.UserContextMenu, "User info (admin)")]
+        [RequireAdminRole]
+        [RequireGuildContext]
+        public async Task UserMenuAdmin(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+            await ctx.DeleteResponseAsync();
+
+            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, ctx.TargetMember, false);
+
+            var channel = await ctx.Client.GetChannelAsync(Program.staffChannelID);
+            await channel.SendMessageAsync(ctx.User.Mention, em);
+        }
+
         [ContextMenu(ApplicationCommandType.UserContextMenu, "User avatar")]
-        [RequireGuild]
+        [RequireGuildContext]
         public async Task AvatarMenu(ContextMenuContext ctx)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3689,7 +3758,7 @@ namespace JosephSeedBot
 
         [ContextMenu(ApplicationCommandType.MessageContextMenu, "Test command")]
         [RequireAdminRole]
-        [RequireGuild]
+        [RequireGuildContext]
         public async Task MessageMenu(ContextMenuContext ctx)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3701,7 +3770,7 @@ namespace JosephSeedBot
     public class Slash2Commands : ApplicationCommandModule
     {
         [ContextMenu(ApplicationCommandType.UserContextMenu, "Starboard stats")]
-        [RequireGuild]
+        [RequireGuildContext]
         public async Task StarboardMenu(ContextMenuContext ctx)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -3712,62 +3781,16 @@ namespace JosephSeedBot
         }
     }
 
-    public class RequireGuildSlashAttribute : SlashCheckBaseAttribute
-    {
-        public RequireGuildSlashAttribute()
-        {
-        }
-
-        public override async Task<bool> ExecuteChecksAsync(InteractionContext ctx)
-        {
-            if (ctx.Guild == null)
-            {
-                await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
-                await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("\u2757 You can't use that here."));
-            }
-            return ctx.Guild is not null;
-        }
-    }
-
-    public class RequireAdminRoleAttribute : ContextMenuCheckBaseAttribute
-    {
-        public RequireAdminRoleAttribute()
-        {
-        }
-
-        public override Task<bool> ExecuteChecksAsync(ContextMenuContext ctx)
-        {
-            if (ctx.Member is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    return Task.FromResult(false);
-                }
-            }
-
-            return Task.FromResult(true);
-        }
-    }
-
     public class InfoBothModule : BaseCommandModule
     {
         [Command("a-say")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task SayAsync(CommandContext ctx, int type, string channelID, [RemainingText] string message)
         {
             if (type != Program.botType) return;
 
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
             await channel.SendMessageAsync(message);
@@ -3775,21 +3798,12 @@ namespace JosephSeedBot
 
         [Command("a-edit")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task EditAsync(CommandContext ctx, int type, string channelID, string messageID, [RemainingText] string message)
         {
             if (type != Program.botType) return;
 
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             DiscordChannel channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
             DiscordMessage messagei = await channel.GetMessageAsync(ulong.Parse(messageID));
@@ -3798,21 +3812,12 @@ namespace JosephSeedBot
 
         [Command("a-sayembed")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task SayEmbedAsync(CommandContext ctx, int type, string channelID, string name)
         {
             if (type != Program.botType) return;
 
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             OwnCommand c = Program.ownCommands[name];
 
@@ -4044,7 +4049,7 @@ namespace JosephSeedBot
 
         [Command("a-roles")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task RolesAsync(CommandContext ctx)
         {
             string spacer = Formatter.Bold("- - - - - - - - - - - - - - - - - -");
@@ -4113,19 +4118,10 @@ namespace JosephSeedBot
 
         [Command("a-welcome")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task WelcomeAsync(CommandContext ctx, ulong userID)
         {
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             var user = await ctx.Guild.GetMemberAsync(userID);
             var channel = ctx.Guild.GetChannel(Program.channelWelcome);
@@ -4136,19 +4132,10 @@ namespace JosephSeedBot
 
         [Command("a-welcomedm")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task WelcomeDMAsync(CommandContext ctx, ulong userID)
         {
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             var user = await ctx.Guild.GetMemberAsync(userID);
             var channelRules = ctx.Guild.GetChannel(Program.channelRules);
@@ -4159,19 +4146,10 @@ namespace JosephSeedBot
 
         [Command("a-boost")]
         [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
+        [RequireAdminRoleCommands]
         public async Task BoostAsync(CommandContext ctx, string channelID, ulong userID)
         {
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
             var user = await ctx.Guild.GetMemberAsync(userID);
@@ -4182,20 +4160,12 @@ namespace JosephSeedBot
             await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {user.Mention} keeps our Garden green. {user.Mention} become our next herald {boostEmoteI}.");
         }
 
-        [Command("a-purge")]
+        [Command("purge")]
         [Hidden]
+        [RequireAdminRoleCommands]
         public async Task PurgeAsync(CommandContext ctx, int limit = 100, [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             var messages = await ctx.Channel.GetMessagesAsync(limit);
 
@@ -4383,28 +4353,29 @@ namespace JosephSeedBot
     {
         [Command("ban")]
         [Hidden]
-        public async Task BanAsync(CommandContext ctx, DiscordUser user, string duration = "", [RemainingText] string reason = "")
+        [RequireAdminRoleCommands]
+        public async Task BanAsync(CommandContext ctx, DiscordUser user, [RemainingText] string reason = "")
         {
             await SupportCommandsClass.Ban(ctx, user, "", reason);
         }
 
+        [Command("bant")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task BanTAsync(CommandContext ctx, DiscordUser user, string duration, [RemainingText] string reason = "")
+        {
+            await SupportCommandsClass.Ban(ctx, user, duration, reason);
+        }
+
         [Command("unban")]
         [Hidden]
+        [RequireAdminRoleCommands]
         public async Task UnBanAsync(CommandContext ctx, DiscordUser user, [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
 
             if (Program.msgDelUnBan)
                 await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             if (Program.bans.ContainsKey(user.Id))
             {
@@ -4432,21 +4403,13 @@ namespace JosephSeedBot
 
         [Command("banstat")]
         [Hidden]
+        [RequireAdminRoleCommands]
         public async Task BanStatAsync(CommandContext ctx, DiscordUser user)
         {
             await ctx.TriggerTypingAsync();
 
             if (Program.msgDelBanInfo)
                 await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             string status = "is not";
             DiscordColor clr = DiscordColor.Green;
@@ -4501,86 +4464,29 @@ namespace JosephSeedBot
 
         [Command("mute")]
         [Hidden]
-        public async Task MuteAsync(CommandContext ctx, DiscordMember user, string duration = "10y", [RemainingText] string reason = "")
+        [RequireAdminRoleCommands]
+        public async Task MuteAsync(CommandContext ctx, DiscordMember user, [RemainingText] string reason = "")
         {
-            await ctx.TriggerTypingAsync();
+            await SupportCommandsClass.Mute(ctx, user, "", reason);
+        }
 
-            if (Program.msgDelMute)
-                await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            if (ctx.Member.Id == user.Id)
-            {
-                await ctx.Channel.SendMessageAsync($"\u2757 You can't mute yourself.");
-                return;
-            }
-
-            long ticks = 0;
-
-            if (duration != "")
-            {
-                TimeSpan durationTS = duration.StringToTimespan();
-                ticks = DateTime.Now.Ticks + durationTS.Ticks;
-            }
-
-            if (Program.mutes.ContainsKey(user.Id))
-            {
-                Program.mutes[user.Id].Mutted = true;
-                Program.mutes[user.Id].UnmuteTicks = ticks;
-                Program.mutes[user.Id].MuttedTicks = DateTime.Now.Ticks;
-                Program.mutes[user.Id].MuttedReason = reason;
-            }
-            else
-                Program.mutes.Add(user.Id, new Mute() { Mutted = true, UnmuteTicks = ticks, MuttedTicks = DateTime.Now.Ticks, MuttedReason = reason });
-
-            await user.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
-
-            Program.SaveMutes();
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-
-            DiscordEmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} Mutted user");
-            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
-            if (duration != "")
-            {
-                DateTime endDT = new(ticks);
-                string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
-                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
-            }
-            builder.AddField("Reason", reason == "" ? "-" : reason);
-            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
-            builder.WithFooter($"User ID: {user.Id}");
-            builder.WithColor(DiscordColor.Yellow);
-
-            await ctx.Channel.SendMessageAsync("", builder.Build());
+        [Command("mutet")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task MuteTAsync(CommandContext ctx, DiscordMember user, string duration, [RemainingText] string reason = "")
+        {
+            await SupportCommandsClass.Mute(ctx, user, duration, reason);
         }
 
         [Command("unmute")]
         [Hidden]
+        [RequireAdminRoleCommands]
         public async Task UnMuteAsync(CommandContext ctx, DiscordMember user, [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
 
             if (Program.msgDelUnMute)
                 await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             if (Program.mutes.ContainsKey(user.Id))
             {
@@ -4608,21 +4514,13 @@ namespace JosephSeedBot
 
         [Command("mutestat")]
         [Hidden]
+        [RequireAdminRoleCommands]
         public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
         {
             await ctx.TriggerTypingAsync();
 
             if (Program.msgDelMuteInfo)
                 await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             string status = "is not";
             DiscordColor clr = DiscordColor.Green;
@@ -4677,21 +4575,13 @@ namespace JosephSeedBot
         [Command("infraction")]
         [Aliases("warn")]
         [Hidden]
-        public async Task InfractionAsync(CommandContext ctx, DiscordUser user, [RemainingText] string infraction)
+        [RequireAdminRoleCommands]
+        public async Task InfractionAsync(CommandContext ctx, DiscordMember user, [RemainingText] string infraction)
         {
             await ctx.TriggerTypingAsync();
 
             if (Program.msgDelInfr)
                 await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             InfractionEntry ie = new();
             ie.Message = infraction;
@@ -4723,26 +4613,20 @@ namespace JosephSeedBot
             builder.WithColor(DiscordColor.Yellow);
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
+
+            await user.SendMessageAsync($"{Formatter.Bold("You received infraction:")}{Environment.NewLine}{infraction}");
         }
 
         [Command("infractionstat")]
         [Aliases("warnstat")]
         [Hidden]
+        [RequireAdminRoleCommands]
         public async Task InfractionStatAsync(CommandContext ctx, DiscordUser user)
         {
             await ctx.TriggerTypingAsync();
 
             if (Program.msgDelInfrInfo)
                 await ctx.Message.DeleteAsync();
-
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
 
             int infrCount = 0;
             DiscordColor clr = DiscordColor.Green;
