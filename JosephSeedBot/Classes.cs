@@ -344,6 +344,10 @@ namespace JosephSeedBot
         public string Message { set; get; }
 
         public long Ticks { set; get; }
+
+        public ulong ChannelID { set; get; }
+
+        public ulong MessageID { set; get; }
     }
 
     class OwnCommand

@@ -1733,7 +1733,7 @@ namespace JosephSeedBot
                 member.Add(new XAttribute("ID", mem.Key.ToString()));
                 foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
                 {
-                    member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message)));
+                    member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message), new XAttribute("ChannelID", ie.ChannelID), new XAttribute("MessageID", ie.MessageID)));
                 }
                 rootInfractions.Add(member);
             }
@@ -1999,6 +1999,8 @@ namespace JosephSeedBot
                         InfractionEntry ie = new();
                         ie.Message = infr.Attribute("Message").Value;
                         ie.Ticks = long.Parse(infr.Attribute("Ticks").Value);
+                        ie.ChannelID = ulong.Parse(infr.Attribute("ChannelID")?.Value ?? "0");
+                        ie.MessageID = ulong.Parse(infr.Attribute("MessageID")?.Value ?? "0");
                         infrEntryArray.Add(ie);
                     }
 
@@ -2503,7 +2505,12 @@ namespace JosephSeedBot
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
-                    await message.RespondAsync("Spamming is not allowed here. You got muted, wait for review from admin.");
+                    var msg = await message.RespondAsync("Spamming is not allowed here. You got muted, wait for review from admin.");
+
+                    var channelStaff = await _client.GetChannelAsync(staffChannelID);
+                    var roleAdmin = await _client.GetChannelAsync(adminRole);
+                    var roleModerator = await _client.GetChannelAsync(moderatorRole);
+                    await channelStaff.SendMessageAsync($"{roleAdmin.Mention} {roleModerator.Mention} {msg.JumpLink.AbsoluteUri}");
                 }
             }
             catch (Exception ex)
