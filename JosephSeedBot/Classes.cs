@@ -1,4 +1,5 @@
-﻿using System;
+﻿using DSharpPlus.SlashCommands;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -259,6 +260,48 @@ namespace JosephSeedBot
             dateTime = dateTime.AddSeconds(unixTimeStamp).ToLocalTime();
             return dateTime;
         }
+    }
+
+    public enum TypesEnum
+    {
+        [ChoiceName("UInt16")]
+        UInt16,
+        [ChoiceName("Int16")]
+        Int16,
+        [ChoiceName("UInt32")]
+        UInt32,
+        [ChoiceName("Int32")]
+        Int32,
+        [ChoiceName("UInt64")]
+        UInt64,
+        [ChoiceName("Int64")]
+        Int64,
+        [ChoiceName("Float32")]
+        Float32,
+        [ChoiceName("Float64")]
+        Float64,
+        [ChoiceName("Vector2")]
+        Vector2,
+        [ChoiceName("Vector3")]
+        Vector3,
+        [ChoiceName("Vector4")]
+        Vector4,
+        [ChoiceName("String")]
+        String,
+        [ChoiceName("Enum")]
+        Enum,
+        [ChoiceName("Hash32")]
+        Hash32,
+        [ChoiceName("Hash64")]
+        Hash64,
+        [ChoiceName("Id32")]
+        Id32,
+        [ChoiceName("Id64")]
+        Id64,
+        [ChoiceName("ComputeHash32")]
+        ComputeHash32,
+        [ChoiceName("ComputeHash64")]
+        ComputeHash64
     }
 
     struct ModInfo

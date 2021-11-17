@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211110-2300";
+        public const string version = "20211117-1400";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -170,7 +170,14 @@ namespace JosephSeedBot
             writer.AutoFlush = true;
             Console.SetOut(writer);
 
-            new Program().MainAsync().GetAwaiter().GetResult();
+            try
+            {
+                new Program().MainAsync().GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
         private async Task MainAsync()
@@ -1820,8 +1827,6 @@ namespace JosephSeedBot
             msgDelInfr = root.Element("MsgDelInfr").Value == "true";
             msgDelInfrInfo = root.Element("MsgDelInfrInfo").Value == "true";
 
-            staffChannelID = ulong.Parse(root.Element("StaffChannelID").Value);
-
             cultEmote = ulong.Parse(root.Element("CultEmote").Value);
             boostEmote = ulong.Parse(root.Element("BoostEmote").Value);
             fc3Emote = ulong.Parse(root.Element("FC3Emote").Value);
@@ -1838,6 +1843,7 @@ namespace JosephSeedBot
             channelRoles = ulong.Parse(root.Element("ChannelRoles").Value);
             channelNexusMods = ulong.Parse(root.Element("ChannelNexusMods").Value);
             channelStarboard = ulong.Parse(root.Element("ChannelStarboard").Value);
+            staffChannelID = ulong.Parse(root.Element("ChannelStaff").Value);
 
             channelInfoMembers = ulong.Parse(root.Element("ChannelInfoMembers").Value);
             channelInfoEmojis = ulong.Parse(root.Element("ChannelInfoEmojis").Value);
@@ -2505,12 +2511,9 @@ namespace JosephSeedBot
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
-                    var msg = await message.RespondAsync("Spamming is not allowed here. You got muted, wait for review from admin.");
-
-                    var channelStaff = await _client.GetChannelAsync(staffChannelID);
                     var roleAdmin = await _client.GetChannelAsync(adminRole);
                     var roleModerator = await _client.GetChannelAsync(moderatorRole);
-                    await channelStaff.SendMessageAsync($"{roleAdmin.Mention} {roleModerator.Mention} {msg.JumpLink.AbsoluteUri}");
+                    var msg = await message.RespondAsync($"Spamming is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.");
                 }
             }
             catch (Exception ex)
@@ -2618,8 +2621,9 @@ namespace JosephSeedBot
                                     DiscordMessage msg = await channel.GetMessageAsync(stMsg.MessageID);
                                     await channel.DeleteMessageAsync(msg);
                                 }
-                                catch (Exception)
+                                catch (Exception ex)
                                 {
+                                    Console.WriteLine(ex.ToString());
                                 }
                             }
 
@@ -3562,48 +3566,6 @@ namespace JosephSeedBot
 
     public class SlashCommands : ApplicationCommandModule
     {
-        public enum TypesEnum
-        {
-            [ChoiceName("UInt16")]
-            UInt16,
-            [ChoiceName("Int16")]
-            Int16,
-            [ChoiceName("UInt32")]
-            UInt32,
-            [ChoiceName("Int32")]
-            Int32,
-            [ChoiceName("UInt64")]
-            UInt64,
-            [ChoiceName("Int64")]
-            Int64,
-            [ChoiceName("Float32")]
-            Float32,
-            [ChoiceName("Float64")]
-            Float64,
-            [ChoiceName("Vector2")]
-            Vector2,
-            [ChoiceName("Vector3")]
-            Vector3,
-            [ChoiceName("Vector4")]
-            Vector4,
-            [ChoiceName("String")]
-            String,
-            [ChoiceName("Enum")]
-            Enum,
-            [ChoiceName("Hash32")]
-            Hash32,
-            [ChoiceName("Hash64")]
-            Hash64,
-            [ChoiceName("Id32")]
-            Id32,
-            [ChoiceName("Id64")]
-            Id64,
-            [ChoiceName("ComputeHash32")]
-            ComputeHash32,
-            [ChoiceName("ComputeHash64")]
-            ComputeHash64
-        }
-
         [SlashCommand("user", "Get info about an user.")]
         [RequireGuildSlash]
         public async Task UserCommand(InteractionContext ctx, [Option("user", "The user to get it for")] DiscordUser user = null)
@@ -4590,9 +4552,24 @@ namespace JosephSeedBot
             if (Program.msgDelInfr)
                 await ctx.Message.DeleteAsync();
 
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Infraction");
+            builder.WithDescription($"Infraction has been added to user {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")}.");
+            builder.AddField("Text", infraction);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.AddField("Date added", $"{DateTime.Now.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+            builder.WithFooter($"User ID: {user.Id}");
+            builder.WithColor(DiscordColor.Yellow);
+
+            DiscordMessage msg = await ctx.Channel.SendMessageAsync("", builder.Build());
+
             InfractionEntry ie = new();
             ie.Message = infraction;
             ie.Ticks = DateTime.Now.Ticks;
+            ie.MessageID = msg.Id;
+            ie.ChannelID = ctx.Channel.Id;
 
             if (Program.infractions.ContainsKey(user.Id))
             {
@@ -4607,19 +4584,6 @@ namespace JosephSeedBot
             }
 
             Program.SaveInfractions();
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-
-            DiscordEmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} Infraction");
-            builder.WithDescription($"Infraction has been added to user {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")}.");
-            builder.AddField("Text", infraction);
-            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
-            builder.AddField("Date added", $"{DateTime.Now.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
-            builder.WithFooter($"User ID: {user.Id}");
-            builder.WithColor(DiscordColor.Yellow);
-
-            await ctx.Channel.SendMessageAsync("", builder.Build());
 
             await user.SendMessageAsync($"{Formatter.Bold("You received infraction:")}{Environment.NewLine}{infraction}");
         }
