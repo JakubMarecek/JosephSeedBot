@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211117-1400";
+        public const string version = "20211120-1315";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -2511,8 +2511,8 @@ namespace JosephSeedBot
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
-                    var roleAdmin = await _client.GetChannelAsync(adminRole);
-                    var roleModerator = await _client.GetChannelAsync(moderatorRole);
+                    var roleAdmin = guild.GetRole(adminRole);
+                    var roleModerator = guild.GetRole(moderatorRole);
                     var msg = await message.RespondAsync($"Spamming is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.");
                 }
             }
