@@ -3562,6 +3562,44 @@ namespace JosephSeedBot
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
+
+        public static string ConvertingColor(DiscordClient client, string type, string color)
+        {
+            string[] readedSplit = color.Split(',');
+
+            if (readedSplit.Length != 4)
+            {
+                return $"\u2757 Bad usage.";
+            }
+
+            double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
+            double sourceY = double.Parse(readedSplit[1], CultureInfo.InvariantCulture);
+            double sourceZ = double.Parse(readedSplit[2], CultureInfo.InvariantCulture);
+            double sourceW = double.Parse(readedSplit[3], CultureInfo.InvariantCulture);
+            string output = "";
+
+            if (type == "rgba")
+            {
+                sourceX *= 255;
+                sourceY *= 255;
+                sourceZ *= 255;
+                sourceW *= 255;
+
+                output = "";
+            }
+            if (type == "vec4")
+            {
+                sourceX /= 255;
+                sourceY /= 255;
+                sourceZ /= 255;
+                sourceW /= 255;
+
+                output = "";
+            }
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+            return $"{cultEmoteI} {output}";
+        }
     }
 
     public class SlashCommands : ApplicationCommandModule
