@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211120-1315";
+        public const string version = "20211207-2200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -144,6 +144,7 @@ namespace JosephSeedBot
         private const string infractionsFile = "a_infractions.xml";
         public static List<StickyMessage> stickyMessages = new();
         public static ulong staffChannelID = 0;
+        private List<string> unallowedWords = new();
 
         public static int botType = 0;
 
@@ -1818,6 +1819,10 @@ namespace JosephSeedBot
             wordsBlockCount = int.Parse(root.Element("WordsBlockCount").Value);
             wordsBlockLen = int.Parse(root.Element("WordsBlockLen").Value);
 
+            IEnumerable<XElement> unallowedWordsX = root.Element("UnallowedWords").Elements("Word");
+            foreach (XElement uaw in unallowedWordsX)
+                unallowedWords.Add(uaw.Value);
+
             msgDelBan = root.Element("MsgDelBan").Value == "true";
             msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
             msgDelBanInfo = root.Element("MsgDelBanInfo").Value == "true";
@@ -1860,44 +1865,6 @@ namespace JosephSeedBot
 
             token = root.Element("Token").Value;
             nexusModsApiKey = root.Element("NexusModsApiKey").Value;
-
-            /*
-            const string token = "ODU0OTYwNzI3NDEyNzAzMjQy.YMriOQ.kA4izadw0wjWrpldb6xpg7rnAdI";
-            const string nexusModsApiKey = "bVFhR0tCU2l1dC9wbWNhc2Era2ppUmRtUjV4R2p1cFRjckV2bVBxS0tLaUFmVkd4aXpDRDVXSUlGc0FJazJBRi0tL0hsUVVQYnJ3OFZlWSt2dGRTdXJGUT09--dc7f081fdcb52395aff427de597d567985489df1";
-
-        public const ulong cultEmote = 847021965737852938;
-        public const ulong happyFatherEmote = 874946532615544842;
-        public const ulong boostEmote = 854413314699034645;
-        const ulong fc3Emote = 886003709291663370;
-        const ulong fc4Emote = 849182631350370354;
-        const ulong fc5Emote = 849182642741051433;
-        const ulong fcndEmote = 849182651181039627;
-        const ulong outof10Emote = 846440950820634694;
-        public const ulong starEmote = 846442013104406618;
-
-        public const ulong channelWelcome = 846424999522467914;
-        const ulong channelGoodbye = 854261305736167474;
-        const ulong channelChat = 846424999522467910;
-        public const ulong channelRules = 846424999522467912;
-        public const ulong channelRoles = 864459166668029962;
-        const ulong channelTesting = 847036191106269184;
-        const ulong channelNexusMods = 877606221471965204;
-        const ulong channelStarboard = 877887634939211776;
-
-        const ulong channelInfoMembers = 857144433019453440;
-        const ulong channelInfoEmojis = 857144756285866054;
-        const ulong channelInfoHeralds = 857525052722118686;
-        const ulong channelInfoModders = 863907519885869098;
-        const ulong channelInfoBoostTier = 866572932104847360;
-        const ulong channelInfoStickers = 870806743674945556;
-
-
-        public const ulong adminRole = 846430046335795210;
-        const ulong boostRole = 847148866905964567;
-        const ulong modderRole = 846438522202095716;
-        public const ulong mutedRole = 846464430850310144;
-
-            */
         }
 
         private void LoadMembers()
@@ -2506,14 +2473,19 @@ namespace JosephSeedBot
                 bool isEveryone = message.Content.Contains("@everyone");
                 bool isHere = message.Content.Contains("@here");
 
-                if (highestWordCount >= wordsBlockCount || mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone || isHere)
+                bool containsUnallowed = false;
+                foreach (string uaw in unallowedWords)
+                    if (message.Content.ToLowerInvariant().Contains(uaw.ToLowerInvariant()))
+                        containsUnallowed = true;
+
+                if (highestWordCount >= wordsBlockCount || mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone || isHere || containsUnallowed)
                 {
                     var author = message.Author as DiscordMember;
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
                     var roleAdmin = guild.GetRole(adminRole);
                     var roleModerator = guild.GetRole(moderatorRole);
-                    var msg = await message.RespondAsync($"Spamming is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.");
+                    var msg = await message.RespondAsync($"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.");
                 }
             }
             catch (Exception ex)
@@ -2732,6 +2704,7 @@ namespace JosephSeedBot
             builder.AddField("Lookup for a value of a hash", $"Syntax: {Formatter.InlineCode("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!lookup string C6F72FC2")}", false);
             builder.AddField("Find sector ID from position", $"Syntax: {Formatter.InlineCode("!sector <vector 2D position>") + Environment.NewLine}Example: {Formatter.InlineCode("!sector -1300,-800")}", false);
             builder.AddField("Make text lowercase", $"Syntax: {Formatter.InlineCode("!lower <text>") + Environment.NewLine}Example: {Formatter.InlineCode("!lower ABCdef")}", false);
+            builder.AddField("Convert color from RGBA to Vector4 and vice versa", $"Syntax: {Formatter.InlineCode("!color <type> <color>") + Environment.NewLine}Example: {Formatter.InlineCode("!color rgba 0.5,0.5,0.5,1")}{Environment.NewLine}{Formatter.InlineCode("!color vec4 120,120,120,255")}", false);
             builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
             builder.AddField("User's avatar", $"Syntax: {Formatter.InlineCode("!avatar <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!avatar ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!runs 1")}", false);
@@ -3572,10 +3545,10 @@ namespace JosephSeedBot
                 return $"\u2757 Bad usage.";
             }
 
-            double sourceX = double.Parse(readedSplit[0], CultureInfo.InvariantCulture);
-            double sourceY = double.Parse(readedSplit[1], CultureInfo.InvariantCulture);
-            double sourceZ = double.Parse(readedSplit[2], CultureInfo.InvariantCulture);
-            double sourceW = double.Parse(readedSplit[3], CultureInfo.InvariantCulture);
+            double sourceX = Math.Round(double.Parse(readedSplit[0], CultureInfo.InvariantCulture), 6);
+            double sourceY = Math.Round(double.Parse(readedSplit[1], CultureInfo.InvariantCulture), 6);
+            double sourceZ = Math.Round(double.Parse(readedSplit[2], CultureInfo.InvariantCulture), 6);
+            double sourceW = Math.Round(double.Parse(readedSplit[3], CultureInfo.InvariantCulture), 6);
             string output = "";
 
             if (type == "rgba")
@@ -3585,7 +3558,7 @@ namespace JosephSeedBot
                 sourceZ *= 255;
                 sourceW *= 255;
 
-                output = "";
+                output = $"Vector4 color {Formatter.InlineCode(color)} is in RGBA {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
             if (type == "vec4")
             {
@@ -3594,7 +3567,7 @@ namespace JosephSeedBot
                 sourceZ /= 255;
                 sourceW /= 255;
 
-                output = "";
+                output = $"RGBA color {Formatter.InlineCode(color)} is in Vector4 {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
@@ -3721,6 +3694,21 @@ namespace JosephSeedBot
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
             string ret = SupportCommandsClass.ConvertingLower(ctx.Client, str);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
+        }
+
+        [SlashCommand("color", "Converts RGBA color to Vector4 and vice versa.")]
+        [RequireGuildSlash]
+        public async Task ColorCommand(InteractionContext ctx,
+            [Choice("Converts the input color to RGBA", "rgba")]
+            [Choice("Converts the input color to Vector4", "vec4")]
+            [Option("type", "Format of output color")] string type,
+            [Option("color", "Input color value")] string color)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            string ret = SupportCommandsClass.ConvertingColor(ctx.Client, type, color);
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
@@ -4354,6 +4342,14 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
         }
+
+        [Command("color")]
+        [Description("Converts RGBA color to Vector4 and vice versa.")]
+        public async Task ColorAsync(CommandContext ctx, string type, string color)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingColor(ctx.Client, type, color));
+        }
     }
 
     public class Info2Module : BaseCommandModule
@@ -4409,6 +4405,7 @@ namespace JosephSeedBot
         }
 
         [Command("banstat")]
+        [Aliases("bans")]
         [Hidden]
         [RequireAdminRoleCommands]
         public async Task BanStatAsync(CommandContext ctx, DiscordUser user)
@@ -4520,6 +4517,7 @@ namespace JosephSeedBot
         }
 
         [Command("mutestat")]
+        [Aliases("mutes")]
         [Hidden]
         [RequireAdminRoleCommands]
         public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
@@ -4627,7 +4625,7 @@ namespace JosephSeedBot
         }
 
         [Command("infractionstat")]
-        [Aliases("warnstat")]
+        [Aliases("warnstat", "infractions")]
         [Hidden]
         [RequireAdminRoleCommands]
         public async Task InfractionStatAsync(CommandContext ctx, DiscordUser user)

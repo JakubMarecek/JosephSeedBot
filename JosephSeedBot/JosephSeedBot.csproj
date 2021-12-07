@@ -6,10 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DSharpPlus" Version="4.2.0-nightly-01044" />
-    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.2.0-nightly-01044" />
-    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.2.0-nightly-01044" />
-    <PackageReference Include="DSharpPlus.VoiceNext" Version="4.2.0-nightly-01044" />
+    <PackageReference Include="DSharpPlus" Version="4.2.0-nightly-01051" />
+    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.2.0-nightly-01051" />
+    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.2.0-nightly-01051" />
+    <PackageReference Include="DSharpPlus.VoiceNext" Version="4.2.0-nightly-01051" />
   </ItemGroup>
 
   <ItemGroup>
