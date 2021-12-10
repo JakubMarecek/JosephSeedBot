@@ -30,7 +30,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211207-2200";
+        public const string version = "20211210-2200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -827,7 +827,10 @@ namespace JosephSeedBot
                     break;
                 }
 
-                if (oc.Value.Words.Any(w => messageClean.Contains(w)))
+                if (
+                    (oc.Value.Words.Any(w => messageClean.Contains(w)) && !oc.Value.ByCommand) ||
+                    (oc.Value.Words.Any(w => messageClean.StartsWith(w)) && oc.Value.ByCommand)
+                    )
                 {
                     process = true;
                     c = oc.Value;
