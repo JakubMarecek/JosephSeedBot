@@ -923,6 +923,9 @@ namespace JosephSeedBot
                 else
                     await e.Channel.SendMessageAsync(dmb);
 
+                if (c.DeleteCommand)
+                    await e.Channel.DeleteMessageAsync(e.Message);
+
                 return true;
             }
 
@@ -1532,6 +1535,7 @@ namespace JosephSeedBot
                     c.ByReply = command.Attribute("ByReply").Value == "1";
                     c.ByPlain = command.Attribute("ByPlain").Value == "1";
                     c.ByCommand = command.Attribute("ByCommand").Value == "1";
+                    c.DeleteCommand = command.Attribute("DeleteCommand").Value == "1";
                     c.Files = new();
                     c.SelectRandom = new();
                     c.Words = new();
