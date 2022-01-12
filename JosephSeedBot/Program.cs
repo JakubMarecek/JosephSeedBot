@@ -21,6 +21,7 @@ using System.Net.Http;
 using Newtonsoft.Json;
 using System.Xml.Linq;
 using System.Collections.Concurrent;
+using System.Drawing;
 
 namespace JosephSeedBot
 {
@@ -30,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20211210-2200";
+        public const string version = "20220113-0000";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -145,6 +146,8 @@ namespace JosephSeedBot
         public static List<StickyMessage> stickyMessages = new();
         public static ulong staffChannelID = 0;
         private List<string> unallowedWords = new();
+        private string unallowedWordsPM = "";
+        private bool unallowedWordsDelete = false;
 
         public static int botType = 0;
 
@@ -1830,6 +1833,9 @@ namespace JosephSeedBot
             foreach (XElement uaw in unallowedWordsX)
                 unallowedWords.Add(uaw.Value);
 
+            unallowedWordsDelete = root.Element("UnallowedWordsDelete").Value == "true";
+            unallowedWordsPM = root.Element("UnallowedWordsPM").Value;
+
             msgDelBan = root.Element("MsgDelBan").Value == "true";
             msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
             msgDelBanInfo = root.Element("MsgDelBanInfo").Value == "true";
@@ -2493,6 +2499,14 @@ namespace JosephSeedBot
                     var roleAdmin = guild.GetRole(adminRole);
                     var roleModerator = guild.GetRole(moderatorRole);
                     var msg = await message.RespondAsync($"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.");
+
+                    if (unallowedWordsDelete)
+                        await message.DeleteAsync();
+                
+                    if (unallowedWordsPM != "")
+                    {
+                        await (message.Author as DiscordMember).SendMessageAsync(unallowedWordsPM);
+                    }
                 }
             }
             catch (Exception ex)
@@ -2711,7 +2725,7 @@ namespace JosephSeedBot
             builder.AddField("Lookup for a value of a hash", $"Syntax: {Formatter.InlineCode("!lookup <string or file or file5> <value>") + Environment.NewLine}Example: {Formatter.InlineCode("!lookup string C6F72FC2")}", false);
             builder.AddField("Find sector ID from position", $"Syntax: {Formatter.InlineCode("!sector <vector 2D position>") + Environment.NewLine}Example: {Formatter.InlineCode("!sector -1300,-800")}", false);
             builder.AddField("Make text lowercase", $"Syntax: {Formatter.InlineCode("!lower <text>") + Environment.NewLine}Example: {Formatter.InlineCode("!lower ABCdef")}", false);
-            builder.AddField("Convert color from RGBA to Vector4 and vice versa", $"Syntax: {Formatter.InlineCode("!color <type> <color>") + Environment.NewLine}Example: {Formatter.InlineCode("!color rgba 0.5,0.5,0.5,1")}{Environment.NewLine}{Formatter.InlineCode("!color vec4 120,120,120,255")}", false);
+            builder.AddField("Convert color from RGBA to Vector4 or HTML HEX and vice versa", $"Syntax: {Formatter.InlineCode("!color <type> <color>") + Environment.NewLine}Example: {Formatter.InlineCode("!color rgba 0.5,0.5,0.5,1")}{Environment.NewLine}{Formatter.InlineCode("!color vec4 120,120,120,255")}{Environment.NewLine}{Formatter.InlineCode("!color hex 120,120,120,255")}", false);
             builder.AddField("Info about user", $"Syntax: {Formatter.InlineCode("!user <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!user ArmanIII")}", false);
             builder.AddField("User's avatar", $"Syntax: {Formatter.InlineCode("!avatar <name or ID>") + Environment.NewLine}Example: {Formatter.InlineCode("!avatar ArmanIII")}", false);
             builder.AddField("How long the bot is running", $"Syntax: {Formatter.InlineCode("!runs <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!runs 1")}", false);
@@ -3545,36 +3559,82 @@ namespace JosephSeedBot
 
         public static string ConvertingColor(DiscordClient client, string type, string color)
         {
-            string[] readedSplit = color.Split(',');
+            double sourceX = 0;
+            double sourceY = 0;
+            double sourceZ = 0;
+            double sourceW = 0;
+            string output = "";
 
-            if (readedSplit.Length != 4)
+            if (color.Contains(','))
+            {
+                string[] readedSplit = color.Split(',');
+
+                if (readedSplit.Length != 4)
+                {
+                    return $"\u2757 Bad usage.";
+                }
+
+                sourceX = Math.Round(double.Parse(readedSplit[0], CultureInfo.InvariantCulture), 6);
+                sourceY = Math.Round(double.Parse(readedSplit[1], CultureInfo.InvariantCulture), 6);
+                sourceZ = Math.Round(double.Parse(readedSplit[2], CultureInfo.InvariantCulture), 6);
+                sourceW = Math.Round(double.Parse(readedSplit[3], CultureInfo.InvariantCulture), 6);
+
+                if (sourceX <= 1)
+                {
+                    sourceX *= 255;
+                    sourceY *= 255;
+                    sourceZ *= 255;
+                    sourceW *= 255;
+                }
+
+                if (type != "hex")
+                {
+                    if (sourceX > 1)
+                    {
+                        sourceX /= 255;
+                        sourceY /= 255;
+                        sourceZ /= 255;
+                        sourceW /= 255;
+                    }
+                }
+            }
+            else if (color.StartsWith("#") & color.Length == 9)
+            {
+                int argb = int.Parse(color.Replace("#", ""), NumberStyles.HexNumber);
+
+                Color clr = Color.FromArgb(
+                    (byte)(argb & 0xff),
+                    (byte)((argb & -16777216) >> 0x18),
+                    (byte)((argb & 0xff0000) >> 0x10),
+                    (byte)((argb & 0xff00) >> 8)
+                    );
+
+                sourceX = Convert.ToInt16(clr.R);
+                sourceY = Convert.ToInt16(clr.G);
+                sourceZ = Convert.ToInt16(clr.B);
+                sourceW = Convert.ToInt16(clr.A);
+            }
+            else
             {
                 return $"\u2757 Bad usage.";
             }
 
-            double sourceX = Math.Round(double.Parse(readedSplit[0], CultureInfo.InvariantCulture), 6);
-            double sourceY = Math.Round(double.Parse(readedSplit[1], CultureInfo.InvariantCulture), 6);
-            double sourceZ = Math.Round(double.Parse(readedSplit[2], CultureInfo.InvariantCulture), 6);
-            double sourceW = Math.Round(double.Parse(readedSplit[3], CultureInfo.InvariantCulture), 6);
-            string output = "";
-
             if (type == "rgba")
             {
-                sourceX *= 255;
-                sourceY *= 255;
-                sourceZ *= 255;
-                sourceW *= 255;
-
-                output = $"Vector4 color {Formatter.InlineCode(color)} is in RGBA {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
+                output = $"Source color {Formatter.InlineCode(color)} is in RGBA {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
             if (type == "vec4")
             {
-                sourceX /= 255;
-                sourceY /= 255;
-                sourceZ /= 255;
-                sourceW /= 255;
+                output = $"Source color {Formatter.InlineCode(color)} is in Vector4 {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
+            }
+            if (type == "hex")
+            {
+                string cR = (((int)sourceX).ToString("X").Length == 1 ? "0" : "") + ((int)sourceX).ToString("X");
+                string cG = (((int)sourceY).ToString("X").Length == 1 ? "0" : "") + ((int)sourceY).ToString("X");
+                string cB = (((int)sourceZ).ToString("X").Length == 1 ? "0" : "") + ((int)sourceZ).ToString("X");
+                string cW = (((int)sourceW).ToString("X").Length == 1 ? "0" : "") + ((int)sourceW).ToString("X");
 
-                output = $"RGBA color {Formatter.InlineCode(color)} is in Vector4 {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
+                output = $"Source color {Formatter.InlineCode(color)} is in HEX (RGBA) #{cR}{cG}{cB}{cW}";
             }
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
@@ -3705,11 +3765,12 @@ namespace JosephSeedBot
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
 
-        [SlashCommand("color", "Converts RGBA color to Vector4 and vice versa.")]
+        [SlashCommand("color", "Converts RGBA color to Vector4 or HTML HEX and vice versa.")]
         [RequireGuildSlash]
         public async Task ColorCommand(InteractionContext ctx,
             [Choice("Converts the input color to RGBA", "rgba")]
             [Choice("Converts the input color to Vector4", "vec4")]
+            [Choice("Converts the input color to HTML HEX", "hex")]
             [Option("type", "Format of output color")] string type,
             [Option("color", "Input color value")] string color)
         {
@@ -4351,7 +4412,7 @@ namespace JosephSeedBot
         }
 
         [Command("color")]
-        [Description("Converts RGBA color to Vector4 and vice versa.")]
+        [Description("Converts RGBA color to Vector4 or HTML HEX and vice versa.")]
         public async Task ColorAsync(CommandContext ctx, string type, string color)
         {
             await ctx.TriggerTypingAsync();
