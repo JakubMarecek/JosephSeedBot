@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220113-0000";
+        public const string version = "20220113-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -2500,13 +2500,14 @@ namespace JosephSeedBot
                     var roleModerator = guild.GetRole(moderatorRole);
                     var msg = await message.RespondAsync($"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.");
 
-                    if (unallowedWordsDelete)
-                        await message.DeleteAsync();
-                
                     if (unallowedWordsPM != "")
                     {
                         await (message.Author as DiscordMember).SendMessageAsync(unallowedWordsPM);
+                        await (message.Author as DiscordMember).SendMessageAsync("Here is your message: " + message.Content);
                     }
+
+                    if (unallowedWordsDelete)
+                        await message.DeleteAsync();
                 }
             }
             catch (Exception ex)
