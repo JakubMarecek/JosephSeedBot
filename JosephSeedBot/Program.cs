@@ -148,6 +148,7 @@ namespace JosephSeedBot
         private List<string> unallowedWords = new();
         private string unallowedWordsPM = "";
         private bool unallowedWordsDelete = false;
+        private bool unallowedMention = false;
 
         public static int botType = 0;
 
@@ -1835,6 +1836,7 @@ namespace JosephSeedBot
 
             unallowedWordsDelete = root.Element("UnallowedWordsDelete").Value == "true";
             unallowedWordsPM = root.Element("UnallowedWordsPM").Value;
+            unallowedMention = root.Element("UnallowedMention").Value == "true";
 
             msgDelBan = root.Element("MsgDelBan").Value == "true";
             msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
@@ -2494,11 +2496,17 @@ namespace JosephSeedBot
                 if (highestWordCount >= wordsBlockCount || mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone || isHere || containsUnallowed)
                 {
                     var author = message.Author as DiscordMember;
+                    await author.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == modderRole).Single());
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
                     var roleAdmin = guild.GetRole(adminRole);
                     var roleModerator = guild.GetRole(moderatorRole);
-                    var msg = await message.RespondAsync($"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.");
+                    string msgText = $"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.";
+
+                    if (unallowedMention)
+                        await message.Channel.SendMessageAsync(author.Mention + " " + msgText);
+                    else
+                        await message.RespondAsync(msgText);
 
                     if (unallowedWordsPM != "")
                     {
