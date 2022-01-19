@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220115-2115";
+        public const string version = "20220119-2200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -281,6 +281,7 @@ namespace JosephSeedBot
             if (runningAsTest)
             {
                 LoadMainSettings();
+                _client.MessageCreated += Client_MessageCreated;
             }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
@@ -734,6 +735,9 @@ namespace JosephSeedBot
 
             _ = Task.Run(async () =>
             {
+                if (await SavePMSentMessages(e))
+                    return;
+                
                 /*string msgL = e.Message.Content.ToLower();
                 if (piratedKeywords.Any(msgL.Contains))
                 {
@@ -1707,8 +1711,8 @@ namespace JosephSeedBot
                 member.Add(
                     new XAttribute("ID", mem.Key.ToString()),
                     new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
-                    new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString()),
-                    new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString())
+                    new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString() ?? ""),
+                    new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString() ?? "")
                     );
 
                 rootBans.Add(member);
@@ -1729,9 +1733,9 @@ namespace JosephSeedBot
                 member.Add(
                     new XAttribute("ID", mem.Key.ToString()),
                     new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
-                    new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString()),
-                    new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString()),
-                    new XAttribute("MuttedReason", mem.Value.MuttedReason)
+                    new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString() ?? ""),
+                    new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString() ?? ""),
+                    new XAttribute("MuttedReason", mem.Value.MuttedReason ?? "")
                     );
 
                 rootMutes.Add(member);
@@ -1752,7 +1756,7 @@ namespace JosephSeedBot
                 member.Add(new XAttribute("ID", mem.Key.ToString()));
                 foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
                 {
-                    member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks), new XAttribute("Message", ie.Message), new XAttribute("ChannelID", ie.ChannelID), new XAttribute("MessageID", ie.MessageID)));
+                    member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks.ToString() ?? ""), new XAttribute("Message", ie.Message ?? ""), new XAttribute("ChannelID", ie.ChannelID), new XAttribute("MessageID", ie.MessageID)));
                 }
                 rootInfractions.Add(member);
             }
@@ -2639,6 +2643,21 @@ namespace JosephSeedBot
                     }
                 }
             }
+        }
+
+        private async Task<bool> SavePMSentMessages(MessageCreateEventArgs e)
+        {
+            if (e.Guild == null)
+            {
+                string author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator;
+                string msg = e.Message.Content;
+
+                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{author}: {msg}");
+
+                return true;
+            }
+
+            return false;
         }
 
 
@@ -3596,7 +3615,7 @@ namespace JosephSeedBot
                     sourceW *= 255;
                 }
 
-                if (type != "hex")
+                if (type != "hex" && type != "rgba")
                 {
                     if (sourceX > 1)
                     {
