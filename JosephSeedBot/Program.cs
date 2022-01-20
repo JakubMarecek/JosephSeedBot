@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220119-2200";
+        public const string version = "20220120-2330";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1155,11 +1155,14 @@ namespace JosephSeedBot
                 cTimer.Enabled = true;
                 StatusServer_Tick(null, null);
 
-                dTimer = new System.Timers.Timer();
-                dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
-                dTimer.Interval = 30000; // tick every 30sec
-                dTimer.Enabled = true;
-                NexusMods_Tick(null, null);
+                if (nexusModsApiKey != "")
+                {
+                    dTimer = new System.Timers.Timer();
+                    dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
+                    dTimer.Interval = 30000; // tick every 30sec
+                    dTimer.Enabled = true;
+                    NexusMods_Tick(null, null);
+                }
 
                 fTimer = new System.Timers.Timer();
                 fTimer.Elapsed += new ElapsedEventHandler(DailyText_Tick);
