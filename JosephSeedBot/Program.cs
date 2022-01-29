@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220120-2330";
+        public const string version = "20220129-2200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1805,12 +1805,14 @@ namespace JosephSeedBot
             dailyTextDate = root.Element("DailyTextDate").Value;
             dailyTextSpace = int.Parse(root.Element("DailyTextSpace").Value);
 
+            starboardDisabledChannels.Clear();
             IEnumerable<XElement> starboardDisabled = root.Element("StarboardDisabled").Elements("Channel");
             foreach (XElement chnl in starboardDisabled)
                 starboardDisabledChannels.Add(ulong.Parse(chnl.Value));
 
             starboardAllowOwnReacts = root.Element("StarboardAllowOwnReacts").Value == "1";
 
+            nexusModsDisabled.Clear();
             IEnumerable<XElement> nexusModsDisabledX = root.Element("NexusModsDisabled").Elements("Mod");
             foreach (XElement chnl in nexusModsDisabledX)
                 nexusModsDisabled.Add(chnl.Value);
@@ -1820,10 +1822,12 @@ namespace JosephSeedBot
 
             loggerChannelID = ulong.Parse(root.Element("LoggerChannelID").Value);
 
+            messageEditsDisabled.Clear();
             IEnumerable<XElement> messageEditsDisabledX = root.Element("LoggerDisabled").Elements("Channel");
             foreach (XElement chnl in messageEditsDisabledX)
                 messageEditsDisabled.Add(ulong.Parse(chnl.Value));
 
+            messageCounterDisabled.Clear();
             IEnumerable<XElement> messageCounterDisabledX = root.Element("MessageCounterDisabled").Elements("Channel");
             foreach (XElement chnl in messageCounterDisabledX)
                 messageCounterDisabled.Add(ulong.Parse(chnl.Value));
@@ -1837,6 +1841,7 @@ namespace JosephSeedBot
             wordsBlockCount = int.Parse(root.Element("WordsBlockCount").Value);
             wordsBlockLen = int.Parse(root.Element("WordsBlockLen").Value);
 
+            unallowedWords.Clear();
             IEnumerable<XElement> unallowedWordsX = root.Element("UnallowedWords").Elements("Word");
             foreach (XElement uaw in unallowedWordsX)
                 unallowedWords.Add(uaw.Value);
@@ -2655,7 +2660,7 @@ namespace JosephSeedBot
                 string author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator;
                 string msg = e.Message.Content;
 
-                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{author}: {msg}");
+                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{author}: {msg}{Environment.NewLine}");
 
                 return true;
             }
