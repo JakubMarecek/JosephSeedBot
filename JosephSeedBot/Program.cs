@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220129-2200";
+        public const string version = "20220203-2330";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1404,8 +1404,15 @@ namespace JosephSeedBot
                         {
                             kvp.Value.UnbanTicks = 0;
                             kvp.Value.Banned = false;
-                            var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
-                            guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
+                            try
+                            {
+                                var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                                guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine(ex.ToString());
+                            }
 
                             SaveBans();
                         }
@@ -1418,9 +1425,16 @@ namespace JosephSeedBot
                         {
                             kvp.Value.UnmuteTicks = 0;
                             kvp.Value.Mutted = false;
-                            var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
-                            DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
-                            member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+                            try
+                            {
+                                var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                                DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
+                                member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine(ex.ToString());
+                            }
 
                             SaveMutes();
                         }
@@ -3539,7 +3553,7 @@ namespace JosephSeedBot
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
     
-        public static async Task Mute(CommandContext ctx, DiscordMember user, string duration = "", [RemainingText] string reason = "")
+        public static async Task Mute(CommandContext ctx, DiscordUser user, string duration = "", [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
 
@@ -3570,7 +3584,15 @@ namespace JosephSeedBot
             else
                 Program.mutes.Add(user.Id, new Mute() { Mutted = true, UnmuteTicks = ticks, MuttedTicks = DateTime.Now.Ticks, MuttedReason = reason });
 
-            await user.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+            try
+            {
+                DiscordMember member = (DiscordMember)user;
+                await member.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
 
             Program.SaveMutes();
 
@@ -4573,7 +4595,7 @@ namespace JosephSeedBot
         [Command("mute")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task MuteAsync(CommandContext ctx, DiscordMember user, [RemainingText] string reason = "")
+        public async Task MuteAsync(CommandContext ctx, DiscordUser user, [RemainingText] string reason = "")
         {
             await SupportCommandsClass.Mute(ctx, user, "", reason);
         }
@@ -4581,7 +4603,7 @@ namespace JosephSeedBot
         [Command("mutet")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task MuteTAsync(CommandContext ctx, DiscordMember user, string duration, [RemainingText] string reason = "")
+        public async Task MuteTAsync(CommandContext ctx, DiscordUser user, string duration, [RemainingText] string reason = "")
         {
             await SupportCommandsClass.Mute(ctx, user, duration, reason);
         }
@@ -4589,7 +4611,7 @@ namespace JosephSeedBot
         [Command("unmute")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task UnMuteAsync(CommandContext ctx, DiscordMember user, [RemainingText] string reason = "")
+        public async Task UnMuteAsync(CommandContext ctx, DiscordUser user, [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
 
@@ -4603,7 +4625,15 @@ namespace JosephSeedBot
                 Program.mutes[user.Id].MuttedTicks = 0;
             }
 
-            await user.RevokeRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+            try
+            {
+                DiscordMember member = (DiscordMember)user;
+                await member.RevokeRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
 
             Program.SaveMutes();
 
@@ -4624,7 +4654,7 @@ namespace JosephSeedBot
         [Aliases("mutes")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task MuteStatAsync(CommandContext ctx, DiscordMember user)
+        public async Task MuteStatAsync(CommandContext ctx, DiscordUser user)
         {
             await ctx.TriggerTypingAsync();
 
