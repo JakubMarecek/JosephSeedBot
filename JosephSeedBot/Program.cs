@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220203-2330";
+        public const string version = "20220205-1330";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -3586,7 +3586,7 @@ namespace JosephSeedBot
 
             try
             {
-                DiscordMember member = (DiscordMember)user;
+                DiscordMember member = await ctx.Guild.GetMemberAsync(user.Id);
                 await member.GrantRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
             }
             catch (Exception ex)
@@ -4627,7 +4627,7 @@ namespace JosephSeedBot
 
             try
             {
-                DiscordMember member = (DiscordMember)user;
+                DiscordMember member = await ctx.Guild.GetMemberAsync(user.Id);
                 await member.RevokeRoleAsync(ctx.Guild.Roles.Values.Where(r => r.Id == Program.mutedRole).Single());
             }
             catch (Exception ex)
