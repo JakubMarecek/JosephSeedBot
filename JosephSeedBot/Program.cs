@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220205-1330";
+        public const string version = "20220210-1730";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -2674,7 +2674,7 @@ namespace JosephSeedBot
                 string author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator;
                 string msg = e.Message.Content;
 
-                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{author}: {msg}{Environment.NewLine}");
+                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")} - {author}: {msg}{Environment.NewLine}");
 
                 return true;
             }
@@ -3599,8 +3599,8 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
             DiscordEmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} Mutted user");
-            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been mutted.");
+            builder.WithTitle($"{cultEmoteI} Muted user");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been muted.");
             if (duration != "")
             {
                 DateTime endDT = new(ticks);
@@ -4640,8 +4640,8 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
 
             DiscordEmbedBuilder builder = new();
-            builder.WithTitle($"{cultEmoteI} Unmutted user");
-            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unmutted.");
+            builder.WithTitle($"{cultEmoteI} Unmuted user");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been unmuted.");
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
@@ -4699,10 +4699,10 @@ namespace JosephSeedBot
 
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Mute status");
-            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} mutted.");
+            builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} muted.");
             builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
             builder.AddField("Left", $"{Formatter.Bold(left)}");
-            builder.AddField("Mutted on", bannedOn);
+            builder.AddField("Muted on", bannedOn);
             builder.AddField("Reason", reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
