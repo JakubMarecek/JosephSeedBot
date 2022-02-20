@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220210-1730";
+        public const string version = "20220217-1315";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -77,6 +77,7 @@ namespace JosephSeedBot
         static ulong boostRole = 0;
         ulong modderRole = 0;
         public static ulong mutedRole = 0;
+        private ulong memberRole = 0;
 
         /*const ulong facHighwaymenRole = 864478080219086868;
         const ulong facScavengersRole = 864477924367269916;
@@ -149,6 +150,7 @@ namespace JosephSeedBot
         private string unallowedWordsPM = "";
         private bool unallowedWordsDelete = false;
         private bool unallowedMention = false;
+        private ulong rulesMessageID = 0;
 
         public static int botType = 0;
 
@@ -1864,6 +1866,8 @@ namespace JosephSeedBot
             unallowedWordsPM = root.Element("UnallowedWordsPM").Value;
             unallowedMention = root.Element("UnallowedMention").Value == "true";
 
+            rulesMessageID = ulong.Parse(root.Element("RulesMessageID").Value);
+
             msgDelBan = root.Element("MsgDelBan").Value == "true";
             msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
             msgDelBanInfo = root.Element("MsgDelBanInfo").Value == "true";
@@ -1903,6 +1907,7 @@ namespace JosephSeedBot
             boostRole = ulong.Parse(root.Element("BoostRole").Value);
             modderRole = ulong.Parse(root.Element("ModderRole").Value);
             mutedRole = ulong.Parse(root.Element("MutedRole").Value);
+            memberRole = ulong.Parse(root.Element("MemberRole").Value);
 
             token = root.Element("Token").Value;
             nexusModsApiKey = root.Element("NexusModsApiKey").Value;
@@ -2123,6 +2128,16 @@ namespace JosephSeedBot
                     if (e.Emoji.Id == KriegerCorpEmote) await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == facKriegerCorpRole).Single());
                 }
             });*/
+
+            _ = Task.Run(async () =>
+            {
+                if (e.Message.Id == rulesMessageID)
+                {
+                    var user = e.User as DiscordMember;
+
+                    if (e.Emoji.Name == "\u2705") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
+                }
+            });
 
             _ = Task.Run(async () =>
             {
