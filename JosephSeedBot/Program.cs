@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220217-1315";
+        public const string version = "20220226-1400";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -2023,7 +2023,7 @@ namespace JosephSeedBot
                         infrEntryArray.Add(ie);
                     }
 
-                    if (mutes.ContainsKey(memberID))
+                    if (infractions.ContainsKey(memberID))
                     {
                         //infractions[memberID].ListOfInfractions = new();
                         infractions[memberID].ListOfInfractions.AddRange(infrEntryArray);
