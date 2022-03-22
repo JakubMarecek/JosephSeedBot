@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220226-1400";
+        public const string version = "20220322-2230";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -163,6 +163,7 @@ namespace JosephSeedBot
         System.Timers.Timer dTimer;
         System.Timers.Timer eTimer;
         System.Timers.Timer fTimer;
+        bool firstTimer = true;
 
         // right click > warn user
         // after XX (settings) warns > mute
@@ -1088,11 +1089,15 @@ namespace JosephSeedBot
         {
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
-            System.Timers.Timer aTimer = new System.Timers.Timer();
-            aTimer.Elapsed += new ElapsedEventHandler(First_Tick);
-            aTimer.Interval = 1000;
-            aTimer.Enabled = true;
-            aTimer.AutoReset = false;
+            if (firstTimer)
+            {
+                firstTimer = false;
+                System.Timers.Timer aTimer = new System.Timers.Timer();
+                aTimer.Elapsed += new ElapsedEventHandler(First_Tick);
+                aTimer.Interval = 1000;
+                aTimer.Enabled = true;
+                aTimer.AutoReset = false;
+            }
 
             await Task.CompletedTask;
         }
