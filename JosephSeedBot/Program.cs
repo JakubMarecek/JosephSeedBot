@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220322-2230";
+        public const string version = "20220323-1800";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -284,7 +284,7 @@ namespace JosephSeedBot
             if (runningAsTest)
             {
                 LoadMainSettings();
-                _client.MessageCreated += Client_MessageCreated;
+                _client.MessageReactionAdded += Client_MessageReactionAdded;
             }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
@@ -2138,9 +2138,11 @@ namespace JosephSeedBot
             {
                 if (e.Message.Id == rulesMessageID)
                 {
-                    var user = e.User as DiscordMember;
+                    //var user = e.User as DiscordMember;
 
-                    if (e.Emoji.Name == "\u2705") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
+                    var user = await e.Guild.GetMemberAsync(e.User.Id);
+
+                    if (e.Emoji.Name == "✅") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
                 }
             });
 
@@ -2419,9 +2421,9 @@ namespace JosephSeedBot
                 {
                     if (
                         reaction.Emoji.Id != outof10Emote &&
-                        reaction.Emoji.Name != "\uD83D\uDC4D" && //thumbsup
-                        reaction.Emoji.Name != "\uD83D\uDCAF" && //100
-                        reaction.Emoji.Name != "\u2B50" && //star
+                        reaction.Emoji.Name != "👍" && //thumbsup
+                        reaction.Emoji.Name != "💯" && //100
+                        reaction.Emoji.Name != "⭐" && //star
                         reaction.Emoji.Name != "❤️" //heart, weird, it can't accept unicode code
                         ) continue;
 
