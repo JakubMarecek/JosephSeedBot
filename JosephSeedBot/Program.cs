@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220323-1800";
+        public const string version = "20220330-2100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -151,6 +151,8 @@ namespace JosephSeedBot
         private bool unallowedWordsDelete = false;
         private bool unallowedMention = false;
         private ulong rulesMessageID = 0;
+        private string askMsg = "";
+        private string replyMsg = "";
 
         public static int botType = 0;
 
@@ -772,7 +774,9 @@ namespace JosephSeedBot
                         if (message == "help" && (botType == 0 || botType == 1))
                             await Help(_client, _client.CurrentUser, e.Channel);
                         else
-                            await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
+                            if (askMsg != "")
+                                await e.Message.RespondAsync(askMsg); //{e.Author.Mention}
+                            //await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
 
                     return;
                 }
@@ -782,9 +786,11 @@ namespace JosephSeedBot
                     bool mex = await OwnMessagePost(e.Message.Content, e, false, true);
 
                     if (!mex)
-                        await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
+                        if (replyMsg != "")
+                            await e.Message.RespondAsync(replyMsg); //{e.Author.Mention} 
+                        //await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
 
-                    return;
+                        return;
                 }
 
                 if (ownCommands.Count > 0) // && e.Message.Content.StartsWith(commandsPrefix)
@@ -1872,6 +1878,9 @@ namespace JosephSeedBot
             unallowedMention = root.Element("UnallowedMention").Value == "true";
 
             rulesMessageID = ulong.Parse(root.Element("RulesMessageID").Value);
+
+            askMsg = root.Element("AskMsg").Value;
+            replyMsg = root.Element("ReplyMsg").Value;
 
             msgDelBan = root.Element("MsgDelBan").Value == "true";
             msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
