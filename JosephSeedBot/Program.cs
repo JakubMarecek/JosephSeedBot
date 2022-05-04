@@ -669,6 +669,9 @@ namespace JosephSeedBot
             {
                 if (e.Message == null) return;
 
+                if (await SavePMSentMessages(null, e))
+                    return;
+
                 await CheckMentions(e.Message, e.Guild);
                 await MessageWarn(e.Message, true);
 
@@ -740,7 +743,7 @@ namespace JosephSeedBot
 
             _ = Task.Run(async () =>
             {
-                if (await SavePMSentMessages(e))
+                if (await SavePMSentMessages(e, null))
                     return;
                 
                 /*string msgL = e.Message.Content.ToLower();
@@ -2698,14 +2701,43 @@ namespace JosephSeedBot
             }
         }
 
-        private async Task<bool> SavePMSentMessages(MessageCreateEventArgs e)
+        private async Task<bool> SavePMSentMessages(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
         {
             if (e.Guild == null)
             {
-                string author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator;
-                string msg = e.Message.Content;
+                string author = "";
+                string msg = "";
+                IEnumerable<DiscordAttachment> atts = null;
+                IEnumerable<DiscordMessageSticker> sticks = null;
 
-                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")} - {author}: {msg}{Environment.NewLine}");
+                if (e != null)
+                {
+                    author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator;
+                    msg = e.Message.Content;
+                    atts = e.Message.Attachments;
+                    sticks = e.Message.Stickers;
+                }
+                if (ee != null)
+                {
+                    author = ee.Message.Author.Username + "#" + ee.Message.Author.Discriminator;
+                    msg = ee.Message.Content;
+                    atts = ee.Message.Attachments;
+                    sticks = ee.Message.Stickers;
+                }
+
+                string attsUrls = "";
+                foreach (var att in atts)
+                {
+                    attsUrls += att.Url + ", ";
+                }
+
+                string sticksUrls = "";
+                foreach (var sticker in sticks)
+                {
+                    sticksUrls += sticker.StickerUrl + ", ";
+                }
+
+                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {author}: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}");
 
                 return true;
             }
