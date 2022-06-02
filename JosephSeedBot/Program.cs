@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220330-2100";
+        public const string version = "20220603-0200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -153,6 +153,7 @@ namespace JosephSeedBot
         private ulong rulesMessageID = 0;
         private string askMsg = "";
         private string replyMsg = "";
+        private string DMReplyMsg = "";
 
         public static int botType = 0;
 
@@ -1884,6 +1885,7 @@ namespace JosephSeedBot
 
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
+            DMReplyMsg = root.Element("DMReplyMsg").Value;
 
             msgDelBan = root.Element("MsgDelBan").Value == "true";
             msgDelUnBan = root.Element("MsgDelUnBan").Value == "true";
@@ -2705,6 +2707,11 @@ namespace JosephSeedBot
         {
             if (e.Guild == null)
             {
+                if (DMReplyMsg != "")
+                {
+                    await e.Message.RespondAsync(DMReplyMsg);
+                }
+
                 string author = "";
                 string msg = "";
                 IEnumerable<DiscordAttachment> atts = null;
