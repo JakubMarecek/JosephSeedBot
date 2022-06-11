@@ -2758,7 +2758,7 @@ namespace JosephSeedBot
         {
             if (user.IsBot && welcome) return null;
             
-            var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.Now);
+            var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.UtcNow);
             string time = dateSpan.ToFormattedString();
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
@@ -3613,7 +3613,7 @@ namespace JosephSeedBot
             {
                 DateTime endDT = new(ticks);
                 string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
-                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
             }
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -3675,7 +3675,7 @@ namespace JosephSeedBot
             {
                 DateTime endDT = new(ticks);
                 string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
-                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
             }
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
@@ -4634,10 +4634,10 @@ namespace JosephSeedBot
                         dateSpan = DateTimeSpan.CompareDates(new(Program.bans[user.Id].UnbanTicks), DateTime.Now);
                         left = dateSpan.ToFormattedString();
 
-                        tillDate = $"({new DateTime(Program.bans[user.Id].UnbanTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+                        tillDate = $"({new DateTime(Program.bans[user.Id].UnbanTicks).ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
                     }
 
-                    bannedOn = new DateTime(Program.bans[user.Id].BannedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
+                    bannedOn = new DateTime(Program.bans[user.Id].BannedTicks).ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
 
                     DiscordBan discordBan = await ctx.Guild.GetBanAsync(user);
                     reason = discordBan.Reason;
@@ -4651,9 +4651,9 @@ namespace JosephSeedBot
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Ban status");
             builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} banned.");
-            builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
+            builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate} UTC");
             builder.AddField("Left", $"{Formatter.Bold(left)}");
-            builder.AddField("Banned on", bannedOn);
+            builder.AddField("Banned on", bannedOn + " UTC");
             builder.AddField("Reason", reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
@@ -4754,10 +4754,10 @@ namespace JosephSeedBot
                         dateSpan = DateTimeSpan.CompareDates(new(Program.mutes[user.Id].UnmuteTicks), DateTime.Now);
                         left = dateSpan.ToFormattedString();
 
-                        tillDate = $"({new DateTime(Program.mutes[user.Id].UnmuteTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+                        tillDate = $"({new DateTime(Program.mutes[user.Id].UnmuteTicks).ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
                     }
 
-                    bannedOn = new DateTime(Program.mutes[user.Id].MuttedTicks).ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
+                    bannedOn = new DateTime(Program.mutes[user.Id].MuttedTicks).ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"));
 
                     reason = Program.mutes[user.Id].MuttedReason;
                 }
@@ -4770,9 +4770,9 @@ namespace JosephSeedBot
             DiscordEmbedBuilder builder = new();
             builder.WithTitle($"{cultEmoteI} Mute status");
             builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} {Formatter.Bold(status)} muted.");
-            builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate}");
+            builder.AddField("Duration", $"{Formatter.Bold(duration)} {tillDate} UTC");
             builder.AddField("Left", $"{Formatter.Bold(left)}");
-            builder.AddField("Muted on", bannedOn);
+            builder.AddField("Muted on", bannedOn + " UTC");
             builder.AddField("Reason", reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithFooter($"User ID: {user.Id}");
