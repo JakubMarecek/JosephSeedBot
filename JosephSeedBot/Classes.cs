@@ -76,7 +76,7 @@ namespace JosephSeedBot
             for (int i = 0; i < dateTime.Length; i++)
             {
                 if (dateTime[i] == 'y') { dt = dt.AddYears(int.Parse(tmp)); tmp = ""; }
-                else if (dateTime[i] == 'm') { dt = dt.AddMonths(int.Parse(tmp)); tmp = ""; }
+                else if (dateTime[i] == 'o') { dt = dt.AddMonths(int.Parse(tmp)); tmp = ""; }
                 else if (dateTime[i] == 'd') { dt = dt.AddDays(int.Parse(tmp)); tmp = ""; }
                 else if (dateTime[i] == 'h') { dt = dt.AddHours(int.Parse(tmp)); tmp = ""; }
                 else if (dateTime[i] == 'm') { dt = dt.AddMinutes(int.Parse(tmp)); tmp = ""; }
