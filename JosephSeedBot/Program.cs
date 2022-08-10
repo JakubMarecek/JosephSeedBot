@@ -3600,6 +3600,24 @@ namespace JosephSeedBot
             else
                 Program.bans.Add(user.Id, new Ban() { Banned = true, UnbanTicks = ticks, BannedTicks = DateTime.Now.Ticks });
 
+            string durationStr = "";
+            if (duration != "")
+            {
+                DateTime endDT = new(ticks);
+                durationStr = $"{Formatter.Bold(DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString())} ({endDT.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})";
+            }
+
+            try
+            {
+                DiscordMember member = await ctx.Guild.GetMemberAsync(user.Id);
+                string message = $"{Formatter.Bold($"You has been banned from {ctx.Guild.Name}.")}{Environment.NewLine}{Formatter.Bold("Reason: ") + (reason == "" ? "No reason provided" : reason)}{Environment.NewLine}{Formatter.Bold("Duration: ") + (durationStr == "" ? "No duration provided" : durationStr)}";
+                await member.SendMessageAsync(message);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+
             await ctx.Guild.BanMemberAsync(user.Id, 0, reason);
 
             Program.SaveBans();
@@ -3611,9 +3629,7 @@ namespace JosephSeedBot
             builder.WithDescription($"User {user.Mention} {Formatter.Bold($"{user.Username}#{user.Discriminator}")} has been banned.");
             if (duration != "")
             {
-                DateTime endDT = new(ticks);
-                string durationStr = DateTimeSpan.CompareDates(endDT, DateTime.Now).ToFormattedString();
-                builder.AddField("Duration", $"{Formatter.Bold(durationStr)} ({endDT.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))})");
+                builder.AddField("Duration", durationStr);
             }
             builder.AddField("Reason", reason == "" ? "-" : reason);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
