@@ -3615,7 +3615,7 @@ namespace JosephSeedBot
                 if (Program.banSendPM)
                 {
                     DiscordMember member = await ctx.Guild.GetMemberAsync(user.Id);
-                    string message = $"{Formatter.Bold($"You has been banned from {ctx.Guild.Name}.")}{Environment.NewLine}{Formatter.Bold("Reason: ") + (reason == "" ? "No reason provided" : reason)}{Environment.NewLine}{Formatter.Bold("Duration: ") + (durationStr == "" ? "No duration provided" : durationStr)}";
+                    string message = $"{Formatter.Bold($"You have been banned from {ctx.Guild.Name}.")}{Environment.NewLine}{Formatter.Bold("Reason:") + " " + (reason == "" ? "No reason provided" : reason)}{Environment.NewLine}{Formatter.Bold("Duration:") + " " + (durationStr == "" ? "No duration provided" : durationStr)}";
                     await member.SendMessageAsync(message);
                 }
             }
