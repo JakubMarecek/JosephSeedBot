@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20220814-1400";
+        public const string version = "20221009-1400";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -3728,25 +3728,6 @@ namespace JosephSeedBot
                 sourceY = Math.Round(double.Parse(readedSplit[1], CultureInfo.InvariantCulture), 6);
                 sourceZ = Math.Round(double.Parse(readedSplit[2], CultureInfo.InvariantCulture), 6);
                 sourceW = Math.Round(double.Parse(readedSplit[3], CultureInfo.InvariantCulture), 6);
-
-                if (sourceX <= 1)
-                {
-                    sourceX *= 255;
-                    sourceY *= 255;
-                    sourceZ *= 255;
-                    sourceW *= 255;
-                }
-
-                if (type != "hex" && type != "rgba")
-                {
-                    if (sourceX > 1)
-                    {
-                        sourceX /= 255;
-                        sourceY /= 255;
-                        sourceZ /= 255;
-                        sourceW /= 255;
-                    }
-                }
             }
             else if (color.StartsWith("#") & color.Length == 9)
             {
@@ -3771,14 +3752,32 @@ namespace JosephSeedBot
 
             if (type == "rgba")
             {
+                sourceX *= 255;
+                sourceY *= 255;
+                sourceZ *= 255;
+                sourceW *= 255;
+
                 output = $"Source color {Formatter.InlineCode(color)} is in RGBA {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
             if (type == "vec4")
             {
+                sourceX /= 255;
+                sourceY /= 255;
+                sourceZ /= 255;
+                sourceW /= 255;
+
                 output = $"Source color {Formatter.InlineCode(color)} is in Vector4 {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
             if (type == "hex")
             {
+                if (sourceX <= 1 && sourceY <= 1 && sourceZ <= 1 && sourceW <= 1)
+                {
+                    sourceX *= 255;
+                    sourceY *= 255;
+                    sourceZ *= 255;
+                    sourceW *= 255;
+                }
+
                 string cR = (((int)sourceX).ToString("X").Length == 1 ? "0" : "") + ((int)sourceX).ToString("X");
                 string cG = (((int)sourceY).ToString("X").Length == 1 ? "0" : "") + ((int)sourceY).ToString("X");
                 string cB = (((int)sourceZ).ToString("X").Length == 1 ? "0" : "") + ((int)sourceZ).ToString("X");
