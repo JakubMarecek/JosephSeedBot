@@ -22,6 +22,7 @@ using Newtonsoft.Json;
 using System.Xml.Linq;
 using System.Collections.Concurrent;
 using System.Drawing;
+using System.Diagnostics.Metrics;
 
 namespace JosephSeedBot
 {
@@ -31,7 +32,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20221009-1400";
+        public const string version = "20221030-2345";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -62,6 +63,8 @@ namespace JosephSeedBot
         public static ulong channelRoles = 0;
         ulong channelNexusMods = 0;
         ulong channelStarboard = 0;
+        ulong channelReadRules = 0;
+        ulong channelPMs = 0;
 
         ulong channelInfoMembers = 0;
         ulong channelInfoEmojis = 0;
@@ -78,6 +81,7 @@ namespace JosephSeedBot
         ulong modderRole = 0;
         public static ulong mutedRole = 0;
         private ulong memberRole = 0;
+        private static ulong readRulesRole = 0;
 
         /*const ulong facHighwaymenRole = 864478080219086868;
         const ulong facScavengersRole = 864477924367269916;
@@ -125,9 +129,9 @@ namespace JosephSeedBot
         private List<ulong> messageEditsDisabled = new();
         private List<ulong> messageCounterDisabled = new();
         ulong boostChangedChannelID = 0;
-        static private Music musics = new();
-        bool runningMusic = false;
-        private ulong musicChannelID = 0;
+        //static private Music musics = new();
+        //bool runningMusic = false;
+        //private ulong musicChannelID = 0;
         //Process ffmpeg;
         private List<string> statusStrings = new();
         private int statusUpdate = 0;
@@ -155,6 +159,8 @@ namespace JosephSeedBot
         private string replyMsg = "";
         private string DMReplyMsg = "";
         public static bool banSendPM = false;
+        private static Dictionary<ulong, long> readRulesUsers = new();
+        private static int readRulesTime = 0;
 
         public static int botType = 0;
 
@@ -167,6 +173,7 @@ namespace JosephSeedBot
         System.Timers.Timer dTimer;
         System.Timers.Timer eTimer;
         System.Timers.Timer fTimer;
+        System.Timers.Timer gTimer;
         bool firstTimer = true;
 
         // right click > warn user
@@ -261,7 +268,7 @@ namespace JosephSeedBot
                 if (botType == 0 || botType == 1)
                 {
                     _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
-                    _client.VoiceStateUpdated += _client_VoiceStateUpdated;
+                    //_client.VoiceStateUpdated += _client_VoiceStateUpdated;
                     _client.InviteCreated += _client_InviteCreated;
                     _client.InviteDeleted += _client_InviteDeleted;
                     _client.GuildMemberAdded += Client_GuildMemberAdded;
@@ -482,6 +489,14 @@ namespace JosephSeedBot
 
 
 
+        /*private void Ffmpeg_Exited(object sender, EventArgs e)
+        {
+            if (runningMusic)
+            {
+                PlayMusic();
+            }
+        }*/
+        /*
         private async Task _client_VoiceStateUpdated(DiscordClient sender, VoiceStateUpdateEventArgs e)
         {
             _ = Task.Run(async () =>
@@ -531,13 +546,6 @@ namespace JosephSeedBot
 
             await Task.CompletedTask;
         }
-        /*private void Ffmpeg_Exited(object sender, EventArgs e)
-        {
-            if (runningMusic)
-            {
-                PlayMusic();
-            }
-        }*/
         private async void PlayMusic()
         {
             var channel = await _client.GetChannelAsync(musicChannelID);
@@ -568,7 +576,7 @@ namespace JosephSeedBot
             ffmpeg.EnableRaisingEvents = true;
             ffmpeg.Exited += Ffmpeg_Exited;
 
-            Stream pcm = ffmpeg.StandardOutput.BaseStream;*/
+            Stream pcm = ffmpeg.StandardOutput.BaseStream;*
 
             Stream pcm = File.OpenRead(m_Path + "/" + file);
 
@@ -599,7 +607,7 @@ namespace JosephSeedBot
 
             return true;
         }
-
+        */
 
         private async Task _client_InviteDeleted(DiscordClient sender, InviteDeleteEventArgs e)
         {
@@ -1146,6 +1154,11 @@ namespace JosephSeedBot
 
             //return;
 
+            gTimer = new System.Timers.Timer();
+            gTimer.Elapsed += new ElapsedEventHandler(ReadRules_Tick);
+            gTimer.Interval = 60000 * 1; // tick every 1min
+            gTimer.Enabled = true;
+
             eTimer = new System.Timers.Timer();
             eTimer.Elapsed += new ElapsedEventHandler(Settings_Tick);
             eTimer.Interval = 60000 * 5; // tick every 5mins
@@ -1188,7 +1201,7 @@ namespace JosephSeedBot
                 fTimer.Enabled = true;
                 DailyText_Tick(null, null);
 
-                LoadMusic("john");
+                //LoadMusic("john");
             }
         }
 
@@ -1734,6 +1747,35 @@ namespace JosephSeedBot
             }
         }
 
+        private void ReadRules_Tick(object source, ElapsedEventArgs e)
+        {
+            try
+            {
+                _client.Logger.LogInformation(BotEventId, "Processing read rules.");
+                foreach (KeyValuePair<ulong, long> rru in readRulesUsers)
+                {
+                    if (rru.Value < DateTime.Now.Ticks - TimeSpan.FromMinutes(readRulesTime).Ticks)
+                    {
+                        readRulesUsers.Remove(rru.Key);
+                        try
+                        {
+                            var guild = _client.GetChannelAsync(channelReadRules).Result.Guild;
+                            DiscordMember member = guild.GetMemberAsync(rru.Key).Result;
+                            member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == readRulesRole).Single());
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine(ex.ToString());
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
+
         public static void SaveBans()
         {
             XDocument docBans = new();
@@ -1866,7 +1908,7 @@ namespace JosephSeedBot
 
             boostChangedChannelID = ulong.Parse(root.Element("BoostChangedChannelID").Value);
 
-            musicChannelID = ulong.Parse(root.Element("MusicChannelID").Value);
+            //musicChannelID = ulong.Parse(root.Element("MusicChannelID").Value);
 
             statusUpdate = int.Parse(root.Element("StatusUpdate").Value);
 
@@ -1883,6 +1925,8 @@ namespace JosephSeedBot
             unallowedMention = root.Element("UnallowedMention").Value == "true";
 
             rulesMessageID = ulong.Parse(root.Element("RulesMessageID").Value);
+
+            readRulesTime = int.Parse(root.Element("ReadRulesTime").Value);
 
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
@@ -1914,6 +1958,8 @@ namespace JosephSeedBot
             channelNexusMods = ulong.Parse(root.Element("ChannelNexusMods").Value);
             channelStarboard = ulong.Parse(root.Element("ChannelStarboard").Value);
             staffChannelID = ulong.Parse(root.Element("ChannelStaff").Value);
+            channelReadRules = ulong.Parse(root.Element("ChannelReadRules").Value);
+            channelPMs = ulong.Parse(root.Element("ChannelPMs").Value);
 
             channelInfoMembers = ulong.Parse(root.Element("ChannelInfoMembers").Value);
             channelInfoEmojis = ulong.Parse(root.Element("ChannelInfoEmojis").Value);
@@ -1928,6 +1974,7 @@ namespace JosephSeedBot
             modderRole = ulong.Parse(root.Element("ModderRole").Value);
             mutedRole = ulong.Parse(root.Element("MutedRole").Value);
             memberRole = ulong.Parse(root.Element("MemberRole").Value);
+            readRulesRole = ulong.Parse(root.Element("ReadRulesRole").Value);
 
             banSendPM = root.Element("BanSendPM").Value == "true";
 
@@ -2086,6 +2133,21 @@ namespace JosephSeedBot
 
                         DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
                         await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {e.Member.Mention}, join together and prepare for The Collapse.");
+                    }
+
+                    oldHasRole = e.RolesBefore.Any(r => r.Id == readRulesRole);
+                    newHasRole = e.RolesAfter.Any(r => r.Id == readRulesRole);
+
+                    if (!oldHasRole && newHasRole)
+                    {
+                        var channel = await _client.GetChannelAsync(channelReadRules);
+
+                        DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
+
+                        await channel.SendMessageAsync($"{cultEmoteI} {e.Member.Mention} Whoops, looks like you didn't read rules. Here is some time for you to read them again. Enjoy.{Environment.NewLine}Server will be back in {readRulesTime} minutes.");
+
+                        if (!readRulesUsers.ContainsKey(e.Member.Id))
+                            readRulesUsers.Add(e.Member.Id, DateTime.Now.Ticks);
                     }
                 }
 
@@ -2747,7 +2809,12 @@ namespace JosephSeedBot
                     sticksUrls += sticker.StickerUrl + ", ";
                 }
 
-                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {author}: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}");
+                string a = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {author}: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}";
+
+                await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", a);
+
+                var channel = await _client.GetChannelAsync(channelPMs);
+                await channel.SendMessageAsync(a);
 
                 return true;
             }
@@ -4064,6 +4131,20 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
         }
+
+        [Command("netver")]
+        [Description("Get NET version.")]
+        public async Task NetVerAsync(CommandContext ctx, int type)
+        {
+            if (type != Program.botType) return;
+
+            await ctx.TriggerTypingAsync();
+
+            var runtimeVer = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
+        }
     }
 
     public class InfoModule : BaseCommandModule
@@ -4391,7 +4472,7 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} {limit} messages deleted!");
         }
-
+        /*
         [Command("radio")]
         [Description("Loads radio list.")]
         public async Task SystemAsync(CommandContext ctx, string name)
@@ -4407,7 +4488,7 @@ namespace JosephSeedBot
             else
                 await ctx.Channel.SendMessageAsync($"{cultEmoteI} This music list was not found.");
         }
-
+        */
         [Command("system")]
         [Description("Show info about system.")]
         public async Task SystemAsync(CommandContext ctx)
@@ -4422,7 +4503,9 @@ namespace JosephSeedBot
 
             string mem = "free -m".Bash();
 
-            await ctx.Channel.SendMessageAsync($"{Formatter.Bold("Running on Wedos VPS ON")}{Environment.NewLine}{Formatter.BlockCode(proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}")}");
+            string distro = "cat /proc/version".Bash();
+
+            await ctx.Channel.SendMessageAsync($"{Formatter.Bold("Running on Wedos VPS ON")}, system distro: {distro}{Environment.NewLine}{Formatter.BlockCode(proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}")}");
 
             /*string model = "";
             string proc_name = "";
