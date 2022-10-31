@@ -2142,6 +2142,8 @@ namespace JosephSeedBot
                     {
                         var channel = await _client.GetChannelAsync(channelReadRules);
 
+                        await e.Member.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
+
                         DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
 
                         await channel.SendMessageAsync($"{cultEmoteI} {e.Member.Mention} Whoops, looks like you didn't read rules. Here is some time for you to read them again. Enjoy.{Environment.NewLine}Server will be back in {readRulesTime} minutes.");
@@ -2220,6 +2222,8 @@ namespace JosephSeedBot
                     //var user = e.User as DiscordMember;
 
                     var user = await e.Guild.GetMemberAsync(e.User.Id);
+
+                    if (user.Roles.Any(r => r.Id == readRulesRole)) return;
 
                     if (e.Emoji.Name == "✅") await user.GrantRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
                 }
