@@ -162,8 +162,6 @@ namespace JosephSeedBot
         private static Dictionary<ulong, long> readRulesUsers = new();
         private static int readRulesTime = 0;
 
-        public static int botType = 0;
-
         private DiscordClient _client;
         private CommandsNextExtension _commands;
         private SlashCommandsExtension _slash;
@@ -236,25 +234,14 @@ namespace JosephSeedBot
             _commands.UnregisterCommands(_commands.RegisteredCommands.Values.Where(c => c.Name == "help").Single());
             _commands.CommandErrored += _commands_CommandErrored;
 
-            _commands.RegisterCommands<InfoBothModule>();
+            BotEventId = new EventId(41, "Bot-Ex01");
 
-            if (botType == 0 || botType == 1)
+            _commands.RegisterCommands<InfoModule>();
+
+            /*_client.UseVoiceNext(new VoiceNextConfiguration
             {
-                BotEventId = new EventId(41, "Bot-Ex01");
-
-                _commands.RegisterCommands<InfoModule>();
-
-                _client.UseVoiceNext(new VoiceNextConfiguration
-                {
-                    PacketQueueSize = 2000
-                });
-            }
-            if (botType == 0 || botType == 2)
-            {
-                BotEventId = new EventId(42, "Bot-Ex02");
-
-                _commands.RegisterCommands<Info2Module>();
-            }
+                PacketQueueSize = 2000
+            });*/
 
             _client.GuildAvailable += Client_GuildAvailable;
             _client.ClientErrored += Client_ClientError;
@@ -262,29 +249,19 @@ namespace JosephSeedBot
             if (!runningAsTest)
             {
                 _slash = _client.UseSlashCommands();
+                _slash.RegisterCommands<SlashCommands>();
+
                 _slash.SlashCommandErrored += _slash_SlashCommandErrored;
                 _slash.ContextMenuErrored += _slash_ContextMenuErrored;
-
-                if (botType == 0 || botType == 1)
-                {
-                    _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
-                    //_client.VoiceStateUpdated += _client_VoiceStateUpdated;
-                    _client.InviteCreated += _client_InviteCreated;
-                    _client.InviteDeleted += _client_InviteDeleted;
-                    _client.GuildMemberAdded += Client_GuildMemberAdded;
-                    _client.GuildMemberRemoved += Client_GuildMemberRemoved;
-                    _client.MessageUpdated += Client_MessageUpdated;
-
-                    _slash.RegisterCommands<SlashCommands>();
-                }
-                if (botType == 0 || botType == 2)
-                {
-                    _client.MessageReactionAdded += Client_MessageReactionAdded;
-                    _client.MessageReactionRemoved += Client_MessageReactionRemoved;
-
-                    _slash.RegisterCommands<Slash2Commands>();
-                }
-
+                _client.ComponentInteractionCreated += Client_ComponentInteractionCreated;
+                //_client.VoiceStateUpdated += _client_VoiceStateUpdated;
+                _client.InviteCreated += _client_InviteCreated;
+                _client.InviteDeleted += _client_InviteDeleted;
+                _client.GuildMemberAdded += Client_GuildMemberAdded;
+                _client.GuildMemberRemoved += Client_GuildMemberRemoved;
+                _client.MessageUpdated += Client_MessageUpdated;
+                _client.MessageReactionAdded += Client_MessageReactionAdded;
+                _client.MessageReactionRemoved += Client_MessageReactionRemoved;
                 _client.MessageCreated += Client_MessageCreated;
                 _client.MessageDeleted += Client_MessageDeleted;
                 _client.GuildBanAdded += Client_GuildBanAdded;
@@ -713,33 +690,27 @@ namespace JosephSeedBot
                 if (e.Message == null) return;
                 if (messageEditsDisabled.Contains(e.Channel.Id)) return;
 
-                if (botType == 0 || botType == 2)
+                if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
+                    MemberMessage(false, e.Message.Author.Id, e.Message.Id);
+                
+                DiscordEmbedBuilder builder = new();
+
+                if (e.Message.Author == null)
                 {
-                    if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
-                        MemberMessage(false, e.Message.Author.Id, e.Message.Id);
+                    builder.WithTitle($"Message {e.Message.Id} was deleted");
+                }
+                else
+                {
+                    //if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+                    builder.WithTitle($"Message {e.Message.Id} was deleted");
+                    builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
+                    builder.AddField("Channel", $"{e.Message.Channel.Mention}");
+                    builder.AddField("Content", e.Message.Content ?? "-");
+                    builder.WithColor(DiscordColor.Red);
                 }
 
-                if (botType == 0 || botType == 1)
-                {
-                    DiscordEmbedBuilder builder = new();
-
-                    if (e.Message.Author == null)
-                    {
-                        builder.WithTitle($"Message {e.Message.Id} was deleted");
-                    }
-                    else
-                    {
-                        //if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
-                        builder.WithTitle($"Message {e.Message.Id} was deleted");
-                        builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
-                        builder.AddField("Channel", $"{e.Message.Channel.Mention}");
-                        builder.AddField("Content", e.Message.Content ?? "-");
-                        builder.WithColor(DiscordColor.Red);
-                    }
-
-                    var channel = await _client.GetChannelAsync(loggerChannelID);
-                    await channel.SendMessageAsync("", builder.Build());
-                }
+                var channel = await _client.GetChannelAsync(loggerChannelID);
+                await channel.SendMessageAsync("", builder.Build());
             });
 
             await Task.CompletedTask;
@@ -763,16 +734,12 @@ namespace JosephSeedBot
                     await e.Channel.SendMessageAsync($"https://youtu.be/i8ju_10NkGY");
                 }*/
 
-                if (botType == 0 || botType == 1)
-                {
-                    await CheckMentions(e.Message, e.Guild);
-                    await MessageWarn(e.Message, false);
-                    StickyMessagesProcess(e.Channel);
-                }
+                await CheckMentions(e.Message, e.Guild);
+                await MessageWarn(e.Message, false);
+                StickyMessagesProcess(e.Channel);
 
-                if (botType == 0 || botType == 2) 
-                    if (!messageCounterDisabled.Contains(e.Channel.Id))
-                        MemberMessage(true, e.Author.Id, e.Message.Id);
+                if (!messageCounterDisabled.Contains(e.Channel.Id))
+                    MemberMessage(true, e.Author.Id, e.Message.Id);
 
                 DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
 
@@ -784,7 +751,7 @@ namespace JosephSeedBot
                     bool mex = await OwnMessagePost(message, e, true, false);
 
                     if (!mex)
-                        if (message == "help" && (botType == 0 || botType == 1))
+                        if (message == "help")
                             await Help(_client, _client.CurrentUser, e.Channel);
                         else
                             if (askMsg != "")
@@ -1037,20 +1004,17 @@ namespace JosephSeedBot
 
         private async Task Client_GuildBanRemoved(DiscordClient sender, GuildBanRemoveEventArgs e)
         {
-            if (botType == 0 || botType == 2)
+            _ = Task.Run(() =>
             {
-                _ = Task.Run(() =>
+                if (bans.ContainsKey(e.Member.Id))
                 {
-                    if (bans.ContainsKey(e.Member.Id))
-                    {
-                        bans[e.Member.Id].Banned = false;
-                        bans[e.Member.Id].BannedTicks = 0;
-                        bans[e.Member.Id].UnbanTicks = 0;
+                    bans[e.Member.Id].Banned = false;
+                    bans[e.Member.Id].BannedTicks = 0;
+                    bans[e.Member.Id].UnbanTicks = 0;
 
-                        SaveBans();
-                    }
-                });
-            }
+                    SaveBans();
+                }
+            });
 
             /*if (botType == 0 || botType == 1)
             {
@@ -1070,23 +1034,20 @@ namespace JosephSeedBot
 
         private async Task Client_GuildBanAdded(DiscordClient sender, GuildBanAddEventArgs e)
         {
-            if (botType == 0 || botType == 2)
+            _ = Task.Run(() =>
             {
-                _ = Task.Run(() =>
+                if (bans.ContainsKey(e.Member.Id))
                 {
-                    if (bans.ContainsKey(e.Member.Id))
-                    {
-                        bans[e.Member.Id].Banned = true;
-                        bans[e.Member.Id].BannedTicks = DateTime.Now.Ticks;
-                    }
-                    else
-                    {
-                        bans.Add(e.Member.Id, new Ban() { Banned = true, BannedTicks = DateTime.Now.Ticks });
-                    }
+                    bans[e.Member.Id].Banned = true;
+                    bans[e.Member.Id].BannedTicks = DateTime.Now.Ticks;
+                }
+                else
+                {
+                    bans.Add(e.Member.Id, new Ban() { Banned = true, BannedTicks = DateTime.Now.Ticks });
+                }
 
-                    SaveBans();
-                });
-            }
+                SaveBans();
+            });
 
             /*if (botType == 0 || botType == 1)
             {
@@ -1172,37 +1133,34 @@ namespace JosephSeedBot
             aTimer.Enabled = true;
             Status_Tick(null, null);
 
-            if (botType == 0 || botType == 1)
+            bTimer = new System.Timers.Timer();
+            bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
+            bTimer.Interval = 60000 * 60 * 1; // tick every 1h
+            bTimer.Enabled = true;
+            StatusCountdown_Tick(null, null);
+
+            cTimer = new System.Timers.Timer();
+            cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
+            cTimer.Interval = 60000 * 10; // tick every 10mins
+            cTimer.Enabled = true;
+            StatusServer_Tick(null, null);
+
+            if (nexusModsApiKey != "")
             {
-                bTimer = new System.Timers.Timer();
-                bTimer.Elapsed += new ElapsedEventHandler(StatusCountdown_Tick);
-                bTimer.Interval = 60000 * 60 * 1; // tick every 1h
-                bTimer.Enabled = true;
-                StatusCountdown_Tick(null, null);
-
-                cTimer = new System.Timers.Timer();
-                cTimer.Elapsed += new ElapsedEventHandler(StatusServer_Tick);
-                cTimer.Interval = 60000 * 10; // tick every 10mins
-                cTimer.Enabled = true;
-                StatusServer_Tick(null, null);
-
-                if (nexusModsApiKey != "")
-                {
-                    dTimer = new System.Timers.Timer();
-                    dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
-                    dTimer.Interval = 30000; // tick every 30sec
-                    dTimer.Enabled = true;
-                    NexusMods_Tick(null, null);
-                }
-
-                fTimer = new System.Timers.Timer();
-                fTimer.Elapsed += new ElapsedEventHandler(DailyText_Tick);
-                fTimer.Interval = 60000 * 10; // tick every 10mins
-                fTimer.Enabled = true;
-                DailyText_Tick(null, null);
-
-                //LoadMusic("john");
+                dTimer = new System.Timers.Timer();
+                dTimer.Elapsed += new ElapsedEventHandler(NexusMods_Tick);
+                dTimer.Interval = 30000; // tick every 30sec
+                dTimer.Enabled = true;
+                NexusMods_Tick(null, null);
             }
+
+            fTimer = new System.Timers.Timer();
+            fTimer.Elapsed += new ElapsedEventHandler(DailyText_Tick);
+            fTimer.Interval = 60000 * 10; // tick every 10mins
+            fTimer.Enabled = true;
+            DailyText_Tick(null, null);
+
+            //LoadMusic("john");
         }
 
         private async void DailyText_Tick(object source, ElapsedEventArgs e)
@@ -1426,49 +1384,46 @@ namespace JosephSeedBot
         {
             try
             {
-                if (botType == 0 || botType == 2)
+                _client.Logger.LogInformation(BotEventId, "Processing unbans.");
+                foreach (KeyValuePair<ulong, Ban> kvp in bans)
                 {
-                    _client.Logger.LogInformation(BotEventId, "Processing unbans.");
-                    foreach (KeyValuePair<ulong, Ban> kvp in bans)
+                    if (kvp.Value.UnbanTicks > 0 && kvp.Value.UnbanTicks < DateTime.Now.Ticks)
                     {
-                        if (kvp.Value.UnbanTicks > 0 && kvp.Value.UnbanTicks < DateTime.Now.Ticks)
+                        kvp.Value.UnbanTicks = 0;
+                        kvp.Value.Banned = false;
+                        try
                         {
-                            kvp.Value.UnbanTicks = 0;
-                            kvp.Value.Banned = false;
-                            try
-                            {
-                                var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
-                                guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
-                            }
-                            catch (Exception ex)
-                            {
-                                Console.WriteLine(ex.ToString());
-                            }
-
-                            SaveBans();
+                            var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                            guild.UnbanMemberAsync(kvp.Key, "Ban duration has ended.");
                         }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine(ex.ToString());
+                        }
+
+                        SaveBans();
                     }
+                }
 
-                    _client.Logger.LogInformation(BotEventId, "Processing unmutes.");
-                    foreach (KeyValuePair<ulong, Mute> kvp in mutes)
+                _client.Logger.LogInformation(BotEventId, "Processing unmutes.");
+                foreach (KeyValuePair<ulong, Mute> kvp in mutes)
+                {
+                    if (kvp.Value.UnmuteTicks > 0 && kvp.Value.UnmuteTicks < DateTime.Now.Ticks)
                     {
-                        if (kvp.Value.UnmuteTicks > 0 && kvp.Value.UnmuteTicks < DateTime.Now.Ticks)
+                        kvp.Value.UnmuteTicks = 0;
+                        kvp.Value.Mutted = false;
+                        try
                         {
-                            kvp.Value.UnmuteTicks = 0;
-                            kvp.Value.Mutted = false;
-                            try
-                            {
-                                var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
-                                DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
-                                member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
-                            }
-                            catch (Exception ex)
-                            {
-                                Console.WriteLine(ex.ToString());
-                            }
-
-                            SaveMutes();
+                            var guild = _client.GetChannelAsync(channelInfoMembers).Result.Guild;
+                            DiscordMember member = guild.GetMemberAsync(kvp.Key).Result;
+                            member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
                         }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine(ex.ToString());
+                        }
+
+                        SaveMutes();
                     }
                 }
 
@@ -1482,8 +1437,7 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                if (botType == 1)
-                    LoadMembers();
+                LoadMembers();
 
                 // *****************************************
 
@@ -1537,39 +1491,36 @@ namespace JosephSeedBot
 
                 long week = DateTime.Now.Ticks - TimeSpan.FromDays(7).Ticks;
 
-                if (botType == 0 || botType == 2)
+                XDocument doc3 = new();
+                XElement root3 = new("Members");
+                foreach (KeyValuePair<ulong, Member> mem in members)
                 {
-                    XDocument doc3 = new();
-                    XElement root3 = new("Members");
-                    foreach (KeyValuePair<ulong, Member> mem in members)
+                    bool cond = /*!mem.Value.Banned && !mem.Value.Mutted && */(mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
+                    if (cond) continue;
+
+                    XElement member = new("Member");
+                    member.Add(
+                        new XAttribute("ID", mem.Key.ToString()),
+                        new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
+                        );
+
+                    if (mem.Value.Messages != null)
                     {
-                        bool cond = /*!mem.Value.Banned && !mem.Value.Mutted && */(mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
-                        if (cond) continue;
-
-                        XElement member = new("Member");
-                        member.Add(
-                            new XAttribute("ID", mem.Key.ToString()),
-                            new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
-                            );
-
-                        if (mem.Value.Messages != null)
+                        foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
                         {
-                            foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
-                            {
-                                if (kvp.Value > week)
-                                    member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
-                            }
+                            if (kvp.Value > week)
+                                member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
                         }
-
-                        root3.Add(member);
                     }
-                    doc3.Add(root3);
-                    doc3.Save(m_Path + @"/" + membersFile);
 
-                    /*SaveBans();
-                    SaveMutes();
-                    SaveInfractions();*/
+                    root3.Add(member);
                 }
+                doc3.Add(root3);
+                doc3.Save(m_Path + @"/" + membersFile);
+
+                /*SaveBans();
+                SaveMutes();
+                SaveInfractions();*/
 
                 // *****************************************
 
@@ -1653,81 +1604,72 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                if (botType == 0 || botType == 2)
+                XDocument xmlStarboard = new();
+                XElement xmlMessages = new("Starboard");
+                foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
                 {
-                    XDocument xmlStarboard = new();
-                    XElement xmlMessages = new("Starboard");
-                    foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
-                    {
-                        XElement xmlStData = new("Message");
-                        xmlStData.Add(
-                            new XAttribute("ID", stData.Key.ToString()),
-                            new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
-                            new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
-                            new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
-                            new XAttribute("Ticks", stData.Value.Ticks.ToString()),
-                            new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
-                            new XAttribute("Author", stData.Value.Author)
-                            );
+                    XElement xmlStData = new("Message");
+                    xmlStData.Add(
+                        new XAttribute("ID", stData.Key.ToString()),
+                        new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
+                        new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
+                        new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
+                        new XAttribute("Ticks", stData.Value.Ticks.ToString()),
+                        new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
+                        new XAttribute("Author", stData.Value.Author)
+                        );
 
-                        foreach (ulong userReacted in stData.Value.UsersReacted)
-                            xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
+                    foreach (ulong userReacted in stData.Value.UsersReacted)
+                        xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
 
-                        xmlMessages.Add(xmlStData);
-                    }
-                    xmlStarboard.Add(xmlMessages);
-                    xmlStarboard.Save(m_Path + @"/" + starboardFile);
+                    xmlMessages.Add(xmlStData);
+                }
+                xmlStarboard.Add(xmlMessages);
+                xmlStarboard.Save(m_Path + @"/" + starboardFile);
+                
+                factionRoles.Clear();
+                XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
+                IEnumerable<XElement> rootRoles = docRoles.Element("Roles").Elements("Role");
+                foreach (XElement rootRole in rootRoles)
+                {
+                    Roles fr = new();
+                    fr.InternalName = rootRole.Attribute("InternalName").Value;
+                    fr.Description = rootRole.Attribute("Description").Value;
+                    fr.Game = rootRole.Attribute("Game").Value;
+                    fr.URL = rootRole.Attribute("URL").Value;
+                    fr.FactionIcon = rootRole.Attribute("FactionIcon").Value;
+                    fr.GameEmoji = ulong.Parse(rootRole.Attribute("GameEmoji").Value);
+                    fr.EmoteStr = rootRole.Attribute("EmoteStr").Value;
+                    fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
+                    factionRoles.Add(fr);
                 }
 
-                if (botType == 0 || botType == 1)
+                SaveSticky();
+
+                stickyMessages.Clear();
+                XDocument docStMsgs = XDocument.Load(m_Path + @"/a_sticky.xml");
+                IEnumerable<XElement> rootStMsgs = docStMsgs.Element("StickyMessages").Elements("StickyMessage");
+                foreach (XElement rootStMsg in rootStMsgs)
                 {
-                    factionRoles.Clear();
-                    XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
-                    IEnumerable<XElement> rootRoles = docRoles.Element("Roles").Elements("Role");
-                    foreach (XElement rootRole in rootRoles)
-                    {
-                        Roles fr = new();
-                        fr.InternalName = rootRole.Attribute("InternalName").Value;
-                        fr.Description = rootRole.Attribute("Description").Value;
-                        fr.Game = rootRole.Attribute("Game").Value;
-                        fr.URL = rootRole.Attribute("URL").Value;
-                        fr.FactionIcon = rootRole.Attribute("FactionIcon").Value;
-                        fr.GameEmoji = ulong.Parse(rootRole.Attribute("GameEmoji").Value);
-                        fr.EmoteStr = rootRole.Attribute("EmoteStr").Value;
-                        fr.RoleID = ulong.Parse(rootRole.Attribute("RoleID").Value);
-                        factionRoles.Add(fr);
-                    }
+                    StickyMessage stickyMessage = new();
+                    stickyMessage.ChannelID = ulong.Parse(rootStMsg.Attribute("ChannelID").Value);
+                    stickyMessage.MessageID = 0;
+                    stickyMessage.WaitBetween = int.Parse(rootStMsg.Attribute("WaitBetween").Value);
+                    stickyMessage.Message = rootStMsg.Attribute("Message").Value.Replace("|-|", Environment.NewLine);
+                    stickyMessage.WaitTimer = false;
+                    stickyMessages.Add(stickyMessage);
                 }
 
-                if (botType == 0 || botType == 1)
+                XDocument docStMsgsSaved = XDocument.Load(m_Path + @"/a_stickysaved.xml");
+                IEnumerable<XElement> rootStMsgsSaved = docStMsgsSaved.Element("StickyMessages").Elements("StickyMessage");
+                foreach (XElement rootStMsgSaved in rootStMsgsSaved)
                 {
-                    SaveSticky();
-
-                    stickyMessages.Clear();
-                    XDocument docStMsgs = XDocument.Load(m_Path + @"/a_sticky.xml");
-                    IEnumerable<XElement> rootStMsgs = docStMsgs.Element("StickyMessages").Elements("StickyMessage");
-                    foreach (XElement rootStMsg in rootStMsgs)
+                    ulong channelID = ulong.Parse(rootStMsgSaved.Attribute("ChannelID").Value);
+                    ulong messageID = ulong.Parse(rootStMsgSaved.Attribute("MessageID").Value);
+                    foreach (StickyMessage stMsg in stickyMessages)
                     {
-                        StickyMessage stickyMessage = new();
-                        stickyMessage.ChannelID = ulong.Parse(rootStMsg.Attribute("ChannelID").Value);
-                        stickyMessage.MessageID = 0;
-                        stickyMessage.WaitBetween = int.Parse(rootStMsg.Attribute("WaitBetween").Value);
-                        stickyMessage.Message = rootStMsg.Attribute("Message").Value.Replace("|-|", Environment.NewLine);
-                        stickyMessage.WaitTimer = false;
-                        stickyMessages.Add(stickyMessage);
-                    }
-
-                    XDocument docStMsgsSaved = XDocument.Load(m_Path + @"/a_stickysaved.xml");
-                    IEnumerable<XElement> rootStMsgsSaved = docStMsgsSaved.Element("StickyMessages").Elements("StickyMessage");
-                    foreach (XElement rootStMsgSaved in rootStMsgsSaved)
-                    {
-                        ulong channelID = ulong.Parse(rootStMsgSaved.Attribute("ChannelID").Value);
-                        ulong messageID = ulong.Parse(rootStMsgSaved.Attribute("MessageID").Value);
-                        foreach (StickyMessage stMsg in stickyMessages)
-                        {
-                            if (stMsg.ChannelID == channelID)
-                                stMsg.MessageID = messageID;
-                        }
+                        if (stMsg.ChannelID == channelID)
+                            stMsg.MessageID = messageID;
                     }
                 }
 
@@ -1759,9 +1701,15 @@ namespace JosephSeedBot
                         readRulesUsers.Remove(rru.Key);
                         try
                         {
-                            var guild = _client.GetChannelAsync(channelReadRules).Result.Guild;
+                            var channel = _client.GetChannelAsync(channelReadRules).Result;
+                            var guild = channel.Guild;
+
                             DiscordMember member = guild.GetMemberAsync(rru.Key).Result;
                             member.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == readRulesRole).Single());
+
+                            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(_client, cultEmote);
+
+                            channel.SendMessageAsync($"{cultEmoteI} {member.Mention} Now you're free.");
                         }
                         catch (Exception ex)
                         {
@@ -1869,8 +1817,6 @@ namespace JosephSeedBot
         {
             XDocument doc = XDocument.Load(m_Path + @"/a_settings.xml");
             XElement root = doc.Element("Settings");
-
-            botType = int.Parse(root.Element("BotType").Value);
 
             starboardEmoteLimit = int.Parse(root.Element("StarboardEmoteLimit").Value);
             mentionsCountBlock = int.Parse(root.Element("MentionsCountBlock").Value);
@@ -2112,78 +2058,72 @@ namespace JosephSeedBot
         {
             _ = Task.Run(async () =>
             {
-                if (botType == 0 || botType == 1)
+                bool oldHasRole = e.RolesBefore.Any(r => r.Id == boostRole);
+                bool newHasRole = e.RolesAfter.Any(r => r.Id == boostRole);
+
+                if (!oldHasRole && newHasRole)
                 {
-                    bool oldHasRole = e.RolesBefore.Any(r => r.Id == boostRole);
-                    bool newHasRole = e.RolesAfter.Any(r => r.Id == boostRole);
+                    var channel = await _client.GetChannelAsync(boostChangedChannelID);
 
-                    if (!oldHasRole && newHasRole)
-                    {
-                        var channel = await _client.GetChannelAsync(boostChangedChannelID);
+                    DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
+                    DiscordEmoji boostEmoteI = DiscordEmoji.FromGuildEmote(s, boostEmote);
 
-                        DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
-                        DiscordEmoji boostEmoteI = DiscordEmoji.FromGuildEmote(s, boostEmote);
-
-                        await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {e.Member.Mention} keeps our Garden green. {e.Member.Mention} become our next herald {boostEmoteI}.");
-                    }
-
-                    if (oldHasRole && !newHasRole)
-                    {
-                        var channel = await _client.GetChannelAsync(boostChangedChannelID);
-
-                        DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
-                        await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {e.Member.Mention}, join together and prepare for The Collapse.");
-                    }
-
-                    oldHasRole = e.RolesBefore.Any(r => r.Id == readRulesRole);
-                    newHasRole = e.RolesAfter.Any(r => r.Id == readRulesRole);
-
-                    if (!oldHasRole && newHasRole)
-                    {
-                        var channel = await _client.GetChannelAsync(channelReadRules);
-
-                        await e.Member.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
-
-                        DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
-
-                        await channel.SendMessageAsync($"{cultEmoteI} {e.Member.Mention} Whoops, looks like you didn't read rules. Here is some time for you to read them again. Enjoy.{Environment.NewLine}Server will be back in {readRulesTime} minutes.");
-
-                        if (!readRulesUsers.ContainsKey(e.Member.Id))
-                            readRulesUsers.Add(e.Member.Id, DateTime.Now.Ticks);
-                    }
+                    await channel.SendMessageAsync($"{cultEmoteI} My Children, this kind member {e.Member.Mention} keeps our Garden green. {e.Member.Mention} become our next herald {boostEmoteI}.");
                 }
 
-                if (botType == 0 || botType == 2)
+                if (oldHasRole && !newHasRole)
                 {
-                    // mute auto add
-                    bool oldHasMuteRole = e.RolesBefore.Any(r => r.Id == mutedRole);
-                    bool newHasMuteRole = e.RolesAfter.Any(r => r.Id == mutedRole);
+                    var channel = await _client.GetChannelAsync(boostChangedChannelID);
 
-                    if (!oldHasMuteRole && newHasMuteRole)
+                    DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
+                    await channel.SendMessageAsync($"{cultEmoteI} My Children, we lost our herald {e.Member.Mention}, join together and prepare for The Collapse.");
+                }
+
+                oldHasRole = e.RolesBefore.Any(r => r.Id == readRulesRole);
+                newHasRole = e.RolesAfter.Any(r => r.Id == readRulesRole);
+
+                if (!oldHasRole && newHasRole)
+                {
+                    var channel = await _client.GetChannelAsync(channelReadRules);
+
+                    await e.Member.RevokeRoleAsync(e.Guild.Roles.Values.Where(r => r.Id == memberRole).Single());
+
+                    DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(s, cultEmote);
+
+                    await channel.SendMessageAsync($"{cultEmoteI} {e.Member.Mention} Whoops, looks like you didn't read rules. Here is some time for you to read them again. Enjoy.{Environment.NewLine}Server will be back in {readRulesTime} minutes.");
+
+                    if (!readRulesUsers.ContainsKey(e.Member.Id))
+                        readRulesUsers.Add(e.Member.Id, DateTime.Now.Ticks);
+                }
+                
+                // mute auto add
+                bool oldHasMuteRole = e.RolesBefore.Any(r => r.Id == mutedRole);
+                bool newHasMuteRole = e.RolesAfter.Any(r => r.Id == mutedRole);
+
+                if (!oldHasMuteRole && newHasMuteRole)
+                {
+                    if (mutes.ContainsKey(e.Member.Id))
                     {
-                        if (mutes.ContainsKey(e.Member.Id))
-                        {
-                            mutes[e.Member.Id].Mutted = true;
-                            mutes[e.Member.Id].MuttedTicks = DateTime.Now.Ticks;
-                        }
-                        else
-                        {
-                            mutes.Add(e.Member.Id, new Mute() { Mutted = true, MuttedTicks = DateTime.Now.Ticks });
-                        }
-
-                        SaveMutes();
+                        mutes[e.Member.Id].Mutted = true;
+                        mutes[e.Member.Id].MuttedTicks = DateTime.Now.Ticks;
+                    }
+                    else
+                    {
+                        mutes.Add(e.Member.Id, new Mute() { Mutted = true, MuttedTicks = DateTime.Now.Ticks });
                     }
 
-                    if (oldHasMuteRole && !newHasMuteRole)
-                    {
-                        if (mutes.ContainsKey(e.Member.Id))
-                        {
-                            mutes[e.Member.Id].Mutted = false;
-                            mutes[e.Member.Id].MuttedTicks = 0;
-                            mutes[e.Member.Id].UnmuteTicks = 0;
+                    SaveMutes();
+                }
 
-                            SaveMutes();
-                        }
+                if (oldHasMuteRole && !newHasMuteRole)
+                {
+                    if (mutes.ContainsKey(e.Member.Id))
+                    {
+                        mutes[e.Member.Id].Mutted = false;
+                        mutes[e.Member.Id].MuttedTicks = 0;
+                        mutes[e.Member.Id].UnmuteTicks = 0;
+
+                        SaveMutes();
                     }
                 }
             });
@@ -4048,10 +3988,7 @@ namespace JosephSeedBot
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test command"));
         }
-    }
-
-    public class Slash2Commands : ApplicationCommandModule
-    {
+        
         [ContextMenu(ApplicationCommandType.UserContextMenu, "Starboard stats")]
         [RequireGuildContext]
         public async Task StarboardMenu(ContextMenuContext ctx)
@@ -4064,15 +4001,13 @@ namespace JosephSeedBot
         }
     }
 
-    public class InfoBothModule : BaseCommandModule
+    public class InfoModule : BaseCommandModule
     {
         [Command("a-say")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task SayAsync(CommandContext ctx, int type, string channelID, [RemainingText] string message)
+        public async Task SayAsync(CommandContext ctx, string channelID, [RemainingText] string message)
         {
-            if (type != Program.botType) return;
-
             await ctx.TriggerTypingAsync();
 
             var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
@@ -4082,10 +4017,8 @@ namespace JosephSeedBot
         [Command("a-edit")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task EditAsync(CommandContext ctx, int type, string channelID, string messageID, [RemainingText] string message)
+        public async Task EditAsync(CommandContext ctx, string channelID, string messageID, [RemainingText] string message)
         {
-            if (type != Program.botType) return;
-
             await ctx.TriggerTypingAsync();
 
             DiscordChannel channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
@@ -4096,10 +4029,8 @@ namespace JosephSeedBot
         [Command("a-sayembed")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task SayEmbedAsync(CommandContext ctx, int type, string channelID, string name)
+        public async Task SayEmbedAsync(CommandContext ctx, string channelID, string name)
         {
-            if (type != Program.botType) return;
-
             await ctx.TriggerTypingAsync();
 
             OwnCommand c = Program.ownCommands[name];
@@ -4113,10 +4044,8 @@ namespace JosephSeedBot
 
         [Command("runs")]
         [Description("Show how long the bot is running.")]
-        public async Task RunsAsync(CommandContext ctx, int type)
+        public async Task RunsAsync(CommandContext ctx)
         {
-            if (type != Program.botType) return;
-
             await ctx.TriggerTypingAsync();
 
             var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
@@ -4126,10 +4055,8 @@ namespace JosephSeedBot
 
         [Command("version")]
         [Description("Get bot version.")]
-        public async Task VersionAsync(CommandContext ctx, int type)
+        public async Task VersionAsync(CommandContext ctx)
         {
-            if (type != Program.botType) return;
-
             await ctx.TriggerTypingAsync();
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
@@ -4138,10 +4065,8 @@ namespace JosephSeedBot
 
         [Command("netver")]
         [Description("Get NET version.")]
-        public async Task NetVerAsync(CommandContext ctx, int type)
+        public async Task NetVerAsync(CommandContext ctx)
         {
-            if (type != Program.botType) return;
-
             await ctx.TriggerTypingAsync();
 
             var runtimeVer = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
@@ -4149,10 +4074,7 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
         }
-    }
 
-    public class InfoModule : BaseCommandModule
-    {
         /*[Command("say")]
         [Summary("Echoes a message.")]
         public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
@@ -4654,10 +4576,7 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingColor(ctx.Client, type, color));
         }
-    }
-
-    public class Info2Module : BaseCommandModule
-    {
+        
         [Command("ban")]
         [Hidden]
         [RequireAdminRoleCommands]
