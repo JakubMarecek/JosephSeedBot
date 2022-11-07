@@ -32,7 +32,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20221030-2345";
+        public const string version = "20221107-0000";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -65,6 +65,7 @@ namespace JosephSeedBot
         ulong channelStarboard = 0;
         ulong channelReadRules = 0;
         ulong channelPMs = 0;
+        ulong channelMessagesHistory = 0;
 
         ulong channelInfoMembers = 0;
         ulong channelInfoEmojis = 0;
@@ -161,6 +162,10 @@ namespace JosephSeedBot
         public static bool banSendPM = false;
         private static Dictionary<ulong, long> readRulesUsers = new();
         private static int readRulesTime = 0;
+        private Dictionary<ulong, List<string>> lastSameMessages = new();
+        private int lastSameMessagesCount = 0;
+        private bool saveMessagesHistory = false;
+        private bool saveMessagesHistoryFile = false;
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -272,7 +277,7 @@ namespace JosephSeedBot
             if (runningAsTest)
             {
                 LoadMainSettings();
-                _client.MessageReactionAdded += Client_MessageReactionAdded;
+                _client.MessageUpdated += Client_MessageUpdated;
             }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
@@ -652,19 +657,30 @@ namespace JosephSeedBot
 
         private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
         {
+            if (e.Message == null) return;
+
+            if (messageEditsDisabled.Contains(e.Channel.Id)) return;
+
+            if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
+            if (e.MessageBefore.Content == e.Message.Content) return;
+
             _ = Task.Run(async () =>
             {
-                if (e.Message == null) return;
-
                 if (await SavePMSentMessages(null, e))
                     return;
+
+                SameMessage(null, e);
 
                 await CheckMentions(e.Message, e.Guild);
                 await MessageWarn(e.Message, true);
 
-                if (messageEditsDisabled.Contains(e.Channel.Id)) return;
-                if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
-                if (e.MessageBefore.Content == e.Message.Content) return;
+                string msg = e.MessageBefore.Content;
+                if (msg.Length > 500)
+                    msg = e.MessageBefore.Content[..500];
+
+                string msgn = e.Message.Content;
+                if (msgn.Length > 500)
+                    msgn = e.Message.Content[..500];
 
                 DiscordEmbedBuilder builder = new();
 
@@ -672,8 +688,8 @@ namespace JosephSeedBot
                 builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
                 builder.AddField("Channel", $"{e.Message.Channel.Mention}");
                 builder.AddField("Original", Formatter.MaskedUrl("Jump to Message", e.Message.JumpLink));
-                builder.AddField("Old content", e.MessageBefore.Content);
-                builder.AddField("New content", e.Message.Content);
+                builder.AddField("Old content", msg);
+                builder.AddField("New content", msgn);
                 builder.WithColor(DiscordColor.Yellow);
 
                 var channel = await _client.GetChannelAsync(loggerChannelID);
@@ -694,18 +710,22 @@ namespace JosephSeedBot
                     MemberMessage(false, e.Message.Author.Id, e.Message.Id);
                 
                 DiscordEmbedBuilder builder = new();
-
+                
                 if (e.Message.Author == null)
                 {
                     builder.WithTitle($"Message {e.Message.Id} was deleted");
                 }
                 else
                 {
+                    string msg = e.Message.Content;
+                    if (msg.Length > 500)
+                        msg = e.Message.Content[..500];
+
                     //if (e.Message.Author.Id == _client.CurrentUser.Id || e.Message.Author.IsBot) return;
                     builder.WithTitle($"Message {e.Message.Id} was deleted");
                     builder.AddField("Author", $"{e.Message.Author.Mention} {e.Message.Author.Username}#{e.Message.Author.Discriminator}");
                     builder.AddField("Channel", $"{e.Message.Channel.Mention}");
-                    builder.AddField("Content", e.Message.Content ?? "-");
+                    builder.AddField("Content", msg ?? "-");
                     builder.WithColor(DiscordColor.Red);
                 }
 
@@ -726,7 +746,9 @@ namespace JosephSeedBot
             {
                 if (await SavePMSentMessages(e, null))
                     return;
-                
+
+                SameMessage(e, null);
+
                 /*string msgL = e.Message.Content.ToLower();
                 if (piratedKeywords.Any(msgL.Contains))
                 {
@@ -1315,6 +1337,8 @@ namespace JosephSeedBot
 
                 if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
                     await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
+
+                lastSameMessages.Clear();
             }
             catch (Exception ex)
             {
@@ -1874,6 +1898,11 @@ namespace JosephSeedBot
 
             readRulesTime = int.Parse(root.Element("ReadRulesTime").Value);
 
+            lastSameMessagesCount = int.Parse(root.Element("LastSameMessagesCount").Value);
+
+            saveMessagesHistory = root.Element("SaveMessagesHistory").Value == "true";
+            saveMessagesHistoryFile = root.Element("SaveMessagesHistoryFile").Value == "true";
+
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
             DMReplyMsg = root.Element("DMReplyMsg").Value;
@@ -1906,6 +1935,7 @@ namespace JosephSeedBot
             staffChannelID = ulong.Parse(root.Element("ChannelStaff").Value);
             channelReadRules = ulong.Parse(root.Element("ChannelReadRules").Value);
             channelPMs = ulong.Parse(root.Element("ChannelPMs").Value);
+            channelMessagesHistory = ulong.Parse(root.Element("ChannelMessagesHistory").Value);
 
             channelInfoMembers = ulong.Parse(root.Element("ChannelInfoMembers").Value);
             channelInfoEmojis = ulong.Parse(root.Element("ChannelInfoEmojis").Value);
@@ -2533,7 +2563,6 @@ namespace JosephSeedBot
         {
             try
             {
-
                 int highestWordCount = 0;
                 var Value = message.Content.Split(' '); 
                 Dictionary<string, int> RepeatedWordCount = new();
@@ -2564,7 +2593,20 @@ namespace JosephSeedBot
                     if (message.Content.ToLowerInvariant().Contains(uaw.ToLowerInvariant()))
                         containsUnallowed = true;
 
-                if (highestWordCount >= wordsBlockCount || mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone || isHere || containsUnallowed)
+                bool sameMessages = false;
+                if (lastSameMessages.ContainsKey(message.Author.Id))
+                {
+                    lastSameMessages[message.Author.Id].Add(message.Content);
+
+                    if (lastSameMessages[message.Author.Id].Count(a => a == message.Content) >= lastSameMessagesCount)
+                    {
+                        sameMessages = true;
+                    }
+                }
+                else
+                    lastSameMessages.Add(message.Author.Id, new() { message.Content });
+
+                if (highestWordCount >= wordsBlockCount || mentionedRoles >= mentionsCountBlock || mentionedUsers >= mentionsCountBlock || isEveryone || isHere || containsUnallowed || sameMessages)
                 {
                     var author = message.Author as DiscordMember;
                     await author.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == modderRole).Single());
@@ -2714,7 +2756,7 @@ namespace JosephSeedBot
 
         private async Task<bool> SavePMSentMessages(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
         {
-            if (e.Guild == null)
+            if ((e != null && e.Guild == null) || (ee != null && ee.Guild == null))
             {
                 if (DMReplyMsg != "")
                 {
@@ -2728,14 +2770,14 @@ namespace JosephSeedBot
 
                 if (e != null)
                 {
-                    author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator;
+                    author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator + " (ID: " + e.Message.Author.Id + ")";
                     msg = e.Message.Content;
                     atts = e.Message.Attachments;
                     sticks = e.Message.Stickers;
                 }
                 if (ee != null)
                 {
-                    author = ee.Message.Author.Username + "#" + ee.Message.Author.Discriminator;
+                    author = ee.Message.Author.Username + "#" + ee.Message.Author.Discriminator + " (ID: " + ee.Message.Author.Id + ")";
                     msg = ee.Message.Content;
                     atts = ee.Message.Attachments;
                     sticks = ee.Message.Stickers;
@@ -2764,6 +2806,59 @@ namespace JosephSeedBot
             }
 
             return false;
+        }
+
+        private async void SameMessage(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
+        {
+            if (!saveMessagesHistoryFile)
+                return;
+
+            string author = "";
+            string msg = "";
+            string edited = "";
+            IEnumerable<DiscordAttachment> atts = null;
+            IEnumerable<DiscordMessageSticker> sticks = null;
+
+            if (e != null)
+            {
+                author = e.Message.Author.Username + "#" + e.Message.Author.Discriminator + " (ID: " + e.Message.Author.Id + ")";
+                msg = e.Message.Content;
+                atts = e.Message.Attachments;
+                sticks = e.Message.Stickers;
+            }
+            if (ee != null)
+            {
+                author = ee.Message.Author.Username + "#" + ee.Message.Author.Discriminator + " (ID: " + ee.Message.Author.Id + ")";
+                msg = ee.Message.Content;
+                atts = ee.Message.Attachments;
+                sticks = ee.Message.Stickers;
+
+                edited = "EDITED ";
+            }
+
+            string attsUrls = "";
+            foreach (var att in atts)
+            {
+                attsUrls += att.Url + ", ";
+            }
+
+            string sticksUrls = "";
+            foreach (var sticker in sticks)
+            {
+                sticksUrls += sticker.StickerUrl + ", ";
+            }
+
+            string a = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {edited}{author}: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}";
+
+            await File.AppendAllTextAsync(m_Path + @"/a_messages.txt", a);
+
+            if ((e != null && messageEditsDisabled.Contains(e.Channel.Id)) || (ee != null && messageEditsDisabled.Contains(ee.Channel.Id))) return;
+
+            if (saveMessagesHistory)
+            {
+                var channel = await _client.GetChannelAsync(channelMessagesHistory);
+                await channel.SendMessageAsync(a.Length > 1000 ? a[..1000] : a);
+            }
         }
 
 
