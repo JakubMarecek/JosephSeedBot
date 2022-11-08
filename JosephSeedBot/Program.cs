@@ -32,7 +32,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20221107-0000";
+        public const string version = "20221107-0915";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -2765,6 +2765,7 @@ namespace JosephSeedBot
 
                 string author = "";
                 string msg = "";
+                string edited = "";
                 IEnumerable<DiscordAttachment> atts = null;
                 IEnumerable<DiscordMessageSticker> sticks = null;
 
@@ -2781,6 +2782,8 @@ namespace JosephSeedBot
                     msg = ee.Message.Content;
                     atts = ee.Message.Attachments;
                     sticks = ee.Message.Stickers;
+
+                    edited = "EDITED, ";
                 }
 
                 string attsUrls = "";
@@ -2795,7 +2798,7 @@ namespace JosephSeedBot
                     sticksUrls += sticker.StickerUrl + ", ";
                 }
 
-                string a = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {author}: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}";
+                string a = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {edited}Author: {author}, Message: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}";
 
                 await File.AppendAllTextAsync(m_Path + @"/a_pm.txt", a);
 
@@ -2816,6 +2819,8 @@ namespace JosephSeedBot
             string author = "";
             string msg = "";
             string edited = "";
+            string chn = "";
+            string link = "";
             IEnumerable<DiscordAttachment> atts = null;
             IEnumerable<DiscordMessageSticker> sticks = null;
 
@@ -2825,6 +2830,8 @@ namespace JosephSeedBot
                 msg = e.Message.Content;
                 atts = e.Message.Attachments;
                 sticks = e.Message.Stickers;
+                chn = e.Message.Channel.Mention;
+                link = e.Message.JumpLink.ToString();
             }
             if (ee != null)
             {
@@ -2832,8 +2839,10 @@ namespace JosephSeedBot
                 msg = ee.Message.Content;
                 atts = ee.Message.Attachments;
                 sticks = ee.Message.Stickers;
+                chn = ee.Message.Channel.Mention;
+                link = ee.Message.JumpLink.ToString();
 
-                edited = "EDITED ";
+                edited = "EDITED, ";
             }
 
             string attsUrls = "";
@@ -2848,7 +2857,7 @@ namespace JosephSeedBot
                 sticksUrls += sticker.StickerUrl + ", ";
             }
 
-            string a = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {edited}{author}: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}";
+            string a = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {link} - {edited}Channel: {chn}, Author: {author}, Message: {msg}, Atts: {attsUrls}, Stickers: {sticksUrls}{Environment.NewLine}";
 
             await File.AppendAllTextAsync(m_Path + @"/a_messages.txt", a);
 
