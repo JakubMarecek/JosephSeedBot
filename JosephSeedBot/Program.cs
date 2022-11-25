@@ -22,7 +22,7 @@ using Newtonsoft.Json;
 using System.Xml.Linq;
 using System.Collections.Concurrent;
 using System.Drawing;
-using System.Diagnostics.Metrics;
+using SkiaSharp;
 
 namespace JosephSeedBot
 {
@@ -31,7 +31,7 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        private const bool runningAsTest = false;
+        private const bool runningAsTest = true;
         public const string version = "20221107-0915";
         string token = "";
         string nexusModsApiKey = "";
@@ -166,6 +166,7 @@ namespace JosephSeedBot
         private int lastSameMessagesCount = 0;
         private bool saveMessagesHistory = false;
         private bool saveMessagesHistoryFile = false;
+        readonly List<ulong> spamMessageDisabledChannels = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -277,7 +278,6 @@ namespace JosephSeedBot
             if (runningAsTest)
             {
                 LoadMainSettings();
-                _client.MessageUpdated += Client_MessageUpdated;
             }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
@@ -1903,6 +1903,11 @@ namespace JosephSeedBot
             saveMessagesHistory = root.Element("SaveMessagesHistory").Value == "true";
             saveMessagesHistoryFile = root.Element("SaveMessagesHistoryFile").Value == "true";
 
+            spamMessageDisabledChannels.Clear();
+            IEnumerable<XElement> spamDisabled = root.Element("SpamMessageDisabled").Elements("Channel");
+            foreach (XElement chnl in spamDisabled)
+                spamMessageDisabledChannels.Add(ulong.Parse(chnl.Value));
+
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
             DMReplyMsg = root.Element("DMReplyMsg").Value;
@@ -2563,6 +2568,9 @@ namespace JosephSeedBot
         {
             try
             {
+                if (spamMessageDisabledChannels.Contains(message.ChannelId))
+                    return;
+
                 int highestWordCount = 0;
                 var Value = message.Content.Split(' '); 
                 Dictionary<string, int> RepeatedWordCount = new();
@@ -2868,6 +2876,44 @@ namespace JosephSeedBot
                 var channel = await _client.GetChannelAsync(channelMessagesHistory);
                 await channel.SendMessageAsync(a.Length > 1000 ? a[..1000] : a);
             }
+        }
+
+        public static async void MakeWarrantPicture(CommandContext ctx)
+        {
+            var stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_warrant.png"));
+            var signatureBitmap = SKBitmap.Decode(stream);
+            var canvas = new SKCanvas(signatureBitmap);
+            var origin = new SKPoint();
+            var paint = new SKPaint
+            {
+                TextSize = 20,
+                IsAntialias = true,
+                Color = SKColors.Black,
+                IsStroke = false,
+                TextAlign = SKTextAlign.Center,
+            };
+
+            stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_DINNextW1G-Regular.ttf"));
+            paint.Typeface = SKTypeface.FromStream(stream);
+            
+            /*paint.Typeface = SKTypeface.FromFamilyName(
+                "Arial",
+                SKFontStyleWeight.Bold,
+                SKFontStyleWidth.Normal,
+                SKFontStyleSlant.Upright
+                );*/
+
+            origin.X = 285;
+            origin.Y = 430;
+            canvas.DrawText(ctx.Message.Author.Username, origin, paint);
+            canvas.Flush();
+            var resultImage = SKImage.FromBitmap(signatureBitmap);
+            var data = resultImage.Encode(SKEncodedImageFormat.Png, 100);
+            var outStream = new MemoryStream(data.ToArray());
+
+            DiscordMessageBuilder dmb = new();
+            dmb.AddFile("warrant.png", outStream);
+            await ctx.Channel.SendMessageAsync(dmb);
         }
 
 
@@ -4369,6 +4415,14 @@ namespace JosephSeedBot
 
             return ffmpeg.StandardOutput.BaseStream;
         }*/
+
+        [Command("a-test")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task TestAsync(CommandContext ctx)
+        {
+            Program.MakeWarrantPicture(ctx);
+        }
 
         [Command("a-roles")]
         [Hidden]

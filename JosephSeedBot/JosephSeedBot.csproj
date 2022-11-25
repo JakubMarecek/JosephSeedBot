@@ -2,14 +2,15 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net7.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DSharpPlus" Version="4.3.0-nightly-01182" />
-    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.3.0-nightly-01182" />
-    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.3.0-nightly-01182" />
-    <PackageReference Include="DSharpPlus.VoiceNext" Version="4.3.0-nightly-01182" />
+    <PackageReference Include="DSharpPlus" Version="4.3.0-nightly-01188" />
+    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.3.0-nightly-01188" />
+    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.3.0-nightly-01188" />
+    <PackageReference Include="DSharpPlus.VoiceNext" Version="4.3.0-nightly-01188" />
+    <PackageReference Include="SkiaSharp" Version="2.88.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -67,9 +68,15 @@
     <None Update="a_server.jpg">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="a_ufll.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
+	  <None Update="a_ufll.png">
+		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+	  </None>
+	  <None Update="a_warrant.png">
+		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+	  </None>
+	  <None Update="a_DINNextW1G-Regular.ttf">
+		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+	  </None>
   </ItemGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
