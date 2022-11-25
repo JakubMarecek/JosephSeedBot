@@ -41,6 +41,12 @@ namespace JosephSeedBot
                              .Select(x => Convert.ToByte(hex.Substring(x, 2), 16))
                              .ToArray();
         }
+
+        public static IEnumerable<string> SplitLen(this string str, int maxChunkSize)
+        {
+            for (int i = 0; i < str.Length; i += maxChunkSize)
+                yield return str.Substring(i, Math.Min(maxChunkSize, str.Length - i));
+        }
     }
 
     public static class TimeSpanExtension

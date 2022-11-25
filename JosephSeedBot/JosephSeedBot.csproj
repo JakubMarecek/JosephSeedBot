@@ -74,7 +74,7 @@
 	  <None Update="a_warrant.png">
 		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
 	  </None>
-	  <None Update="a_DINNextW1G-Regular.ttf">
+	  <None Update="a_OpenSans-Regular.ttf">
 		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
 	  </None>
   </ItemGroup>

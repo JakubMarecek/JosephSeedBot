@@ -1,28 +1,27 @@
 ﻿using DSharpPlus;
 using DSharpPlus.CommandsNext;
 using DSharpPlus.CommandsNext.Attributes;
-using DSharpPlus.SlashCommands;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
-using DSharpPlus.VoiceNext;
+using DSharpPlus.SlashCommands;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
+using SkiaSharp;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
-using System.Net.Http;
-using Newtonsoft.Json;
 using System.Xml.Linq;
-using System.Collections.Concurrent;
-using System.Drawing;
-using SkiaSharp;
 
 namespace JosephSeedBot
 {
@@ -932,7 +931,7 @@ namespace JosephSeedBot
                     {
                         foreach (string file in c.Files)
                         {
-                            dmb.WithFile(file, File.Open(m_Path + @"/" + file, FileMode.Open));
+                            dmb.AddFile(file, File.Open(m_Path + @"/" + file, FileMode.Open));
                         }
                     }
                 }
@@ -972,7 +971,7 @@ namespace JosephSeedBot
             {
                 foreach (string file in c.Files)
                 {
-                    dmb.WithFile(file, File.Open(m_Path + @"/" + file, FileMode.Open));
+                    dmb.AddFile(file, File.Open(m_Path + @"/" + file, FileMode.Open));
                 }
             }
 
@@ -2129,6 +2128,8 @@ namespace JosephSeedBot
 
                     if (!readRulesUsers.ContainsKey(e.Member.Id))
                         readRulesUsers.Add(e.Member.Id, DateTime.Now.Ticks);
+
+                    MakeWarrantPicture(null, channel);
                 }
                 
                 // mute auto add
@@ -2878,24 +2879,15 @@ namespace JosephSeedBot
             }
         }
 
-        public static async void MakeWarrantPicture(CommandContext ctx)
+        public static async void MakeWarrantPicture(CommandContext ctx, DiscordChannel channel, string text = "")
         {
             var stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_warrant.png"));
             var signatureBitmap = SKBitmap.Decode(stream);
             var canvas = new SKCanvas(signatureBitmap);
-            var origin = new SKPoint();
-            var paint = new SKPaint
-            {
-                TextSize = 20,
-                IsAntialias = true,
-                Color = SKColors.Black,
-                IsStroke = false,
-                TextAlign = SKTextAlign.Center,
-            };
 
-            stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_DINNextW1G-Regular.ttf"));
-            paint.Typeface = SKTypeface.FromStream(stream);
-            
+            stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_OpenSans-Regular.ttf"));
+            var typeface = SKTypeface.FromStream(stream);
+
             /*paint.Typeface = SKTypeface.FromFamilyName(
                 "Arial",
                 SKFontStyleWeight.Bold,
@@ -2903,9 +2895,41 @@ namespace JosephSeedBot
                 SKFontStyleSlant.Upright
                 );*/
 
-            origin.X = 285;
-            origin.Y = 430;
-            canvas.DrawText(ctx.Message.Author.Username, origin, paint);
+            var paint = new SKPaint
+            {
+                TextSize = 20,
+                IsAntialias = true,
+                Color = SKColors.Black,
+                IsStroke = false,
+                TextAlign = SKTextAlign.Center,
+                Typeface = typeface
+            };
+            canvas.DrawText(ctx.Message.Author.Username, 270, 430, paint);
+
+            if (text == "")
+                text = "";
+
+            if (text.Length > 70)
+            {
+                var parts = text.SplitLen(70);
+                int la = 0;
+
+                foreach (var part in parts)
+                {
+                    paint = new SKPaint
+                    {
+                        TextSize = 15,
+                        IsAntialias = true,
+                        Color = SKColors.Black,
+                        IsStroke = false,
+                        TextAlign = SKTextAlign.Left,
+                        Typeface = typeface
+                    };
+                    canvas.DrawText(part, 30, 460 + la, paint);
+                    la += 17;
+                }
+            }
+
             canvas.Flush();
             var resultImage = SKImage.FromBitmap(signatureBitmap);
             var data = resultImage.Encode(SKEncodedImageFormat.Png, 100);
@@ -2913,7 +2937,12 @@ namespace JosephSeedBot
 
             DiscordMessageBuilder dmb = new();
             dmb.AddFile("warrant.png", outStream);
-            await ctx.Channel.SendMessageAsync(dmb);
+
+            if (ctx != null)
+                await ctx.Channel.SendMessageAsync(dmb);
+
+            if (channel != null)
+                await channel.SendMessageAsync(dmb);
         }
 
 
@@ -3085,7 +3114,7 @@ namespace JosephSeedBot
                     builder.WithColor(new DiscordColor(70, 155, 70));
                     builder.WithFooter($"The Pilgrimage • Station {selPg + 1} of 13");
 
-                    dmb.WithFile("a_pilgrimage.jpg", File.Open(m_Path + @"/a_pilgrimage.jpg", FileMode.Open));
+                    dmb.AddFile("a_pilgrimage.jpg", File.Open(m_Path + @"/a_pilgrimage.jpg", FileMode.Open));
                     dmb.AddEmbed(builder.Build());
                 }
 
@@ -3098,7 +3127,7 @@ namespace JosephSeedBot
                     builder.WithColor(new DiscordColor(220, 220, 220));
                     builder.WithFooter($"Project at Eden's Gate • Sermon {selSr + 1} of 14");
 
-                    dmb.WithFile("a_sermon.png", File.Open(m_Path + @"/a_sermon.png", FileMode.Open));
+                    dmb.AddFile("a_sermon.png", File.Open(m_Path + @"/a_sermon.png", FileMode.Open));
                     dmb.AddEmbed(builder.Build());
                 }
 
@@ -3150,7 +3179,7 @@ namespace JosephSeedBot
             builder.WithColor(DiscordColor.Green);
 
             DiscordMessageBuilder dmb = new();
-            dmb.WithFile("a_server.jpg", File.Open(m_Path + @"/a_server.jpg", FileMode.Open));
+            dmb.AddFile("a_server.jpg", File.Open(m_Path + @"/a_server.jpg", FileMode.Open));
             dmb.AddEmbed(builder.Build());
             await channel.SendMessageAsync(dmb);
         }
@@ -4416,14 +4445,6 @@ namespace JosephSeedBot
             return ffmpeg.StandardOutput.BaseStream;
         }*/
 
-        [Command("a-test")]
-        [Hidden]
-        [RequireAdminRoleCommands]
-        public async Task TestAsync(CommandContext ctx)
-        {
-            Program.MakeWarrantPicture(ctx);
-        }
-
         [Command("a-roles")]
         [Hidden]
         [RequireAdminRoleCommands]
@@ -4473,7 +4494,7 @@ namespace JosephSeedBot
                 if (fr.FactionIcon != "")
                 {
                     str = File.Open(Program.m_Path + @"/" + fr.FactionIcon, FileMode.Open);
-                    dmbf.WithFile(fr.FactionIcon, str);
+                    dmbf.AddFile(fr.FactionIcon, str);
                 }
 
                 await ctx.Channel.SendMessageAsync(dmbf);
@@ -4556,6 +4577,16 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} {limit} messages deleted!");
         }
+
+        [Command("warrant")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task WarrantAsync(CommandContext ctx, [RemainingText] string text = "")
+        {
+            await ctx.TriggerTypingAsync();
+            Program.MakeWarrantPicture(ctx, null, text);
+        }
+
         /*
         [Command("radio")]
         [Description("Loads radio list.")]
