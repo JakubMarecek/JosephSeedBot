@@ -166,6 +166,7 @@ namespace JosephSeedBot
         private bool saveMessagesHistory = false;
         private bool saveMessagesHistoryFile = false;
         readonly List<ulong> spamMessageDisabledChannels = new();
+        string warrantDefMsg = "";
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -1907,6 +1908,8 @@ namespace JosephSeedBot
             foreach (XElement chnl in spamDisabled)
                 spamMessageDisabledChannels.Add(ulong.Parse(chnl.Value));
 
+            warrantDefMsg = root.Element("WarrantDefMsg").Value;
+
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
             DMReplyMsg = root.Element("DMReplyMsg").Value;
@@ -2879,7 +2882,7 @@ namespace JosephSeedBot
             }
         }
 
-        public static async void MakeWarrantPicture(CommandContext ctx, DiscordChannel channel, string text = "")
+        public static async void MakeWarrantPicture(DiscordUser user, DiscordChannel channel, string text = "")
         {
             var stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_warrant.png"));
             var signatureBitmap = SKBitmap.Decode(stream);
@@ -2904,10 +2907,10 @@ namespace JosephSeedBot
                 TextAlign = SKTextAlign.Center,
                 Typeface = typeface
             };
-            canvas.DrawText(ctx.Message.Author.Username, 270, 430, paint);
+            canvas.DrawText(user.Username, 270, 430, paint);
 
             if (text == "")
-                text = "";
+                text = warrantDefMsg;
 
             if (text.Length > 70)
             {
@@ -2938,11 +2941,7 @@ namespace JosephSeedBot
             DiscordMessageBuilder dmb = new();
             dmb.AddFile("warrant.png", outStream);
 
-            if (ctx != null)
-                await ctx.Channel.SendMessageAsync(dmb);
-
-            if (channel != null)
-                await channel.SendMessageAsync(dmb);
+            await channel.SendMessageAsync(dmb);
         }
 
 
@@ -4581,10 +4580,10 @@ namespace JosephSeedBot
         [Command("warrant")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task WarrantAsync(CommandContext ctx, [RemainingText] string text = "")
+        public async Task WarrantAsync(CommandContext ctx, DiscordMember user, [RemainingText] string text = "")
         {
             await ctx.TriggerTypingAsync();
-            Program.MakeWarrantPicture(ctx, null, text);
+            Program.MakeWarrantPicture(user, ctx.Channel, text);
         }
 
         /*
