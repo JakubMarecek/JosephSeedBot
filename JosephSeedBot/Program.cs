@@ -30,8 +30,8 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        private const bool runningAsTest = true;
-        public const string version = "20221107-0915";
+        private const bool runningAsTest = false;
+        public const string version = "20221130-1800";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -166,7 +166,7 @@ namespace JosephSeedBot
         private bool saveMessagesHistory = false;
         private bool saveMessagesHistoryFile = false;
         readonly List<ulong> spamMessageDisabledChannels = new();
-        string warrantDefMsg = "";
+        static string warrantDefMsg = "";
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -2884,64 +2884,71 @@ namespace JosephSeedBot
 
         public static async void MakeWarrantPicture(DiscordUser user, DiscordChannel channel, string text = "")
         {
-            var stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_warrant.png"));
-            var signatureBitmap = SKBitmap.Decode(stream);
-            var canvas = new SKCanvas(signatureBitmap);
-
-            stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_OpenSans-Regular.ttf"));
-            var typeface = SKTypeface.FromStream(stream);
-
-            /*paint.Typeface = SKTypeface.FromFamilyName(
-                "Arial",
-                SKFontStyleWeight.Bold,
-                SKFontStyleWidth.Normal,
-                SKFontStyleSlant.Upright
-                );*/
-
-            var paint = new SKPaint
+            try
             {
-                TextSize = 20,
-                IsAntialias = true,
-                Color = SKColors.Black,
-                IsStroke = false,
-                TextAlign = SKTextAlign.Center,
-                Typeface = typeface
-            };
-            canvas.DrawText(user.Username, 270, 430, paint);
+                var stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_warrant.png"));
+                var signatureBitmap = SKBitmap.Decode(stream);
+                var canvas = new SKCanvas(signatureBitmap);
 
-            if (text == "")
-                text = warrantDefMsg;
+                stream = new MemoryStream(File.ReadAllBytes(m_Path + @"/a_OpenSans-Regular.ttf"));
+                var typeface = SKTypeface.FromStream(stream);
 
-            if (text.Length > 70)
-            {
-                var parts = text.SplitLen(70);
-                int la = 0;
+                /*paint.Typeface = SKTypeface.FromFamilyName(
+                    "Arial",
+                    SKFontStyleWeight.Bold,
+                    SKFontStyleWidth.Normal,
+                    SKFontStyleSlant.Upright
+                    );*/
 
-                foreach (var part in parts)
+                var paint = new SKPaint
                 {
-                    paint = new SKPaint
+                    TextSize = 20,
+                    IsAntialias = true,
+                    Color = SKColors.Black,
+                    IsStroke = false,
+                    TextAlign = SKTextAlign.Center,
+                    Typeface = typeface
+                };
+                canvas.DrawText(user.Username, 270, 430, paint);
+
+                if (text == "")
+                    text = warrantDefMsg;
+
+                if (text.Length > 70)
+                {
+                    var parts = text.SplitLen(70);
+                    int la = 0;
+
+                    foreach (var part in parts)
                     {
-                        TextSize = 15,
-                        IsAntialias = true,
-                        Color = SKColors.Black,
-                        IsStroke = false,
-                        TextAlign = SKTextAlign.Left,
-                        Typeface = typeface
-                    };
-                    canvas.DrawText(part, 30, 460 + la, paint);
-                    la += 17;
+                        paint = new SKPaint
+                        {
+                            TextSize = 15,
+                            IsAntialias = true,
+                            Color = SKColors.Black,
+                            IsStroke = false,
+                            TextAlign = SKTextAlign.Left,
+                            Typeface = typeface
+                        };
+                        canvas.DrawText(part, 30, 460 + la, paint);
+                        la += 17;
+                    }
                 }
+
+                canvas.Flush();
+                var resultImage = SKImage.FromBitmap(signatureBitmap);
+                var data = resultImage.Encode(SKEncodedImageFormat.Png, 100);
+                var outStream = new MemoryStream(data.ToArray());
+
+                DiscordMessageBuilder dmb = new();
+                dmb.AddFile("warrant.png", outStream);
+
+                await channel.SendMessageAsync(dmb);
             }
-
-            canvas.Flush();
-            var resultImage = SKImage.FromBitmap(signatureBitmap);
-            var data = resultImage.Encode(SKEncodedImageFormat.Png, 100);
-            var outStream = new MemoryStream(data.ToArray());
-
-            DiscordMessageBuilder dmb = new();
-            dmb.AddFile("warrant.png", outStream);
-
-            await channel.SendMessageAsync(dmb);
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
 
