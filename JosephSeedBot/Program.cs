@@ -16,7 +16,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Numerics;
 using System.Reflection;
+using System.Reflection.Metadata;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,7 +32,7 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        private const bool runningAsTest = false;
+        private const bool runningAsTest = true;
         public const string version = "20221130-1800";
         string token = "";
         string nexusModsApiKey = "";
@@ -3985,6 +3987,125 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
             return $"{cultEmoteI} {output}";
         }
+
+        public static string ConvertRotation(DiscordClient client, string act, string src, string p1, string p2, string p3)
+        {
+            string[] inVal = src.Split(',');
+            string retStr = "";
+
+            string Quat2Str(Quaternion q)
+            {
+                return
+                    q.X.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    q.Y.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    q.Z.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    q.W.ToString("0.######", CultureInfo.InvariantCulture);
+            }
+
+            string VecAngle2Str((Vector3, float) ang)
+            {
+                return
+                    ang.Item1.X.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    ang.Item1.Y.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    ang.Item1.Z.ToString("0.######", CultureInfo.InvariantCulture) + " " +
+                    ang.Item2.ToString("0.######", CultureInfo.InvariantCulture);
+            }
+
+            string Vec2Str(Vector3 v)
+            {
+                return
+                    v.X.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    v.Y.ToString("0.######", CultureInfo.InvariantCulture) + "," +
+                    v.Z.ToString("0.######", CultureInfo.InvariantCulture);
+            }
+
+            if (act == "axis2quat" && inVal.Length == 3 && p1 != "")
+            {
+                Vector3 v = new Vector3()
+                {
+                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                };
+                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+                float angle = v.Length();
+
+                Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
+
+                string type = "";
+                if (p1 == "deg") type = "degrees";
+                if (p1 == "rad") type = "radians";
+
+                retStr = $"Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(Quat2Str(q))}.";
+            }
+            if (act == "quat2axis" && inVal.Length == 4 && p1 != "")
+            {
+                Quaternion q = new Quaternion()
+                {
+                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture),
+                    W = float.Parse(inVal[3], CultureInfo.InvariantCulture)
+                };
+
+                (Vector3, float) v = RotationConverting.Quaternion2Axis(q);
+                Vector3 vm = RotationConverting.Angles2MagAxis(v);
+
+                string type = "";
+                if (p1 == "deg")
+                {
+                    v.Item2 = RotationConverting.Rad2Deg(v.Item2);
+                    vm = RotationConverting.Rad2Deg(vm);
+                    type = "degrees";
+                }
+                if (p1 == "rad") type = "radians";
+
+                retStr = $"Source quaternion {Formatter.InlineCode(src)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(VecAngle2Str(v))}. Magnituded value in {Formatter.Bold(type)} {Formatter.Bold(Vec2Str(vm))}.";
+            }
+
+            if (act == "axis2euler")
+            {
+
+            }
+            if (act == "euler2axis")
+            {
+
+            }
+
+            if (act == "euler2quat" && inVal.Length == 3 && p1 != "" && p2 != "")
+            {
+                p2 = p2.ToUpper();
+                // check correct order
+
+                Vector3 v = new Vector3()
+                {
+                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                };
+                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+                float angle = v.Length();
+
+                Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
+
+                string type = "";
+                if (p1 == "deg") type = "degrees";
+                if (p1 == "rad") type = "radians";
+
+                retStr = $"Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(Quat2Str(q))}.";
+            }
+            if (act == "quat2euler")
+            {
+
+            }
+
+
+
+
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
+            return $"{cultEmoteI} {retStr}";
+        }
     }
 
     public class SlashCommands : ApplicationCommandModule
@@ -4771,7 +4892,15 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
             await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingColor(ctx.Client, type, color));
         }
-        
+
+        [Command("rotation")]
+        [Description("Converts between various rotation formats.")]
+        public async Task RotationAsync(CommandContext ctx, string act, string src, string p1, string p2 = "", string p3 = "")
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertRotation(ctx.Client, act, src, p1, p2, p3));
+        }
+
         [Command("ban")]
         [Hidden]
         [RequireAdminRoleCommands]
