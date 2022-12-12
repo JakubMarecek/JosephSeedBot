@@ -9,6 +9,22 @@ namespace JosephSeedBot
         // http://www.euclideanspace.com/maths/geometry/rotations/conversions/angleToQuaternion/index.htm
         // https://www.andre-gaschler.com/rotationconverter/
 
+        public static string[] EulerOrder = new string[]
+        {
+            "XYZ",
+            "YXZ",
+            "ZXY",
+            "ZYX",
+            "YZX",
+            "XZY"
+        };
+
+        public static string[] RotTypes = new string[]
+        {
+            "deg",
+            "rad"
+        };
+
         public static float Clamp(float value, float min, float max)
         {
             return (float)System.Math.Max(min, System.Math.Min(max, value));

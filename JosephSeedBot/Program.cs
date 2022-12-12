@@ -3993,31 +3993,12 @@ namespace JosephSeedBot
             string[] inVal = src.Split(',');
             string retStr = "";
 
-            string Quat2Str(Quaternion q)
-            {
-                return
-                    q.X.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    q.Y.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    q.Z.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    q.W.ToString("0.######", CultureInfo.InvariantCulture);
-            }
+            if (!RotationConverting.RotTypes.Contains(p1))
+                return "";
 
-            string VecAngle2Str((Vector3, float) ang)
-            {
-                return
-                    ang.Item1.X.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    ang.Item1.Y.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    ang.Item1.Z.ToString("0.######", CultureInfo.InvariantCulture) + " " +
-                    ang.Item2.ToString("0.######", CultureInfo.InvariantCulture);
-            }
-
-            string Vec2Str(Vector3 v)
-            {
-                return
-                    v.X.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    v.Y.ToString("0.######", CultureInfo.InvariantCulture) + "," +
-                    v.Z.ToString("0.######", CultureInfo.InvariantCulture);
-            }
+            string type = "";
+            if (p1 == "deg") type = "degrees";
+            if (p1 == "rad") type = "radians";
 
             if (act == "axis2quat" && inVal.Length == 3 && p1 != "")
             {
@@ -4032,11 +4013,7 @@ namespace JosephSeedBot
 
                 Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
 
-                string type = "";
-                if (p1 == "deg") type = "degrees";
-                if (p1 == "rad") type = "radians";
-
-                retStr = $"Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(Quat2Str(q))}.";
+                retStr = $"Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(RotationConverting.Quat2Str(q))}.";
             }
             if (act == "quat2axis" && inVal.Length == 4 && p1 != "")
             {
@@ -4051,31 +4028,24 @@ namespace JosephSeedBot
                 (Vector3, float) v = RotationConverting.Quaternion2Axis(q);
                 Vector3 vm = RotationConverting.Angles2MagAxis(v);
 
-                string type = "";
                 if (p1 == "deg")
                 {
                     v.Item2 = RotationConverting.Rad2Deg(v.Item2);
                     vm = RotationConverting.Rad2Deg(vm);
-                    type = "degrees";
                 }
-                if (p1 == "rad") type = "radians";
 
-                retStr = $"Source quaternion {Formatter.InlineCode(src)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(VecAngle2Str(v))}. Magnituded value in {Formatter.Bold(type)} {Formatter.Bold(Vec2Str(vm))}.";
+                retStr = $"Source quaternion {Formatter.InlineCode(src)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.VecAngle2Str(v))}. Magnituded value in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.Vec2Str(vm))}.";
             }
 
-            if (act == "axis2euler")
-            {
-
-            }
-            if (act == "euler2axis")
-            {
-
-            }
-
-            if (act == "euler2quat" && inVal.Length == 3 && p1 != "" && p2 != "")
+            if (act == "axis2euler" && inVal.Length == 3 && p1 != "" && p2 != "" && p3 != "")
             {
                 p2 = p2.ToUpper();
-                // check correct order
+
+                if (!RotationConverting.RotTypes.Contains(p3))
+                    return "";
+
+                if (!RotationConverting.EulerOrder.Contains(p2))
+                    return "";
 
                 Vector3 v = new Vector3()
                 {
@@ -4087,21 +4057,64 @@ namespace JosephSeedBot
                 float angle = v.Length();
 
                 Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
+                v = RotationConverting.Quaternion2Euler(q, p2);
 
-                string type = "";
-                if (p1 == "deg") type = "degrees";
-                if (p1 == "rad") type = "radians";
+                string type2 = "";
+                if (p3 == "deg")
+                {
+                    v = RotationConverting.Rad2Deg(v);
+                    type2 = "degrees";
+                }
+                if (p3 == "rad") type2 = "radians";
 
-                retStr = $"Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(Quat2Str(q))}.";
+                retStr = $"Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in euler ordered by {Formatter.Bold(p2)} {Formatter.Bold(RotationConverting.Vec2Str(v))} in {Formatter.Bold(type2)}.";
             }
-            if (act == "quat2euler")
+            if (act == "euler2axis")
             {
 
             }
 
+            if (act == "euler2quat" && inVal.Length == 3 && p1 != "" && p2 != "")
+            {
+                p2 = p2.ToUpper();
 
+                if (!RotationConverting.EulerOrder.Contains(p2))
+                    return "";
 
+                Vector3 v = new Vector3()
+                {
+                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                };
+                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
 
+                Quaternion q = RotationConverting.Euler2Quaternion(v, p2);
+
+                retStr = $"Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(RotationConverting.Quat2Str(q))}.";
+            }
+            if (act == "quat2euler" && inVal.Length == 4 && p1 != "" && p2 != "")
+            {
+                p2 = p2.ToUpper();
+
+                if (!RotationConverting.EulerOrder.Contains(p2))
+                    return "";
+
+                Quaternion q = new Quaternion()
+                {
+                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture),
+                    W = float.Parse(inVal[3], CultureInfo.InvariantCulture)
+                };
+
+                Vector3 v = RotationConverting.Quaternion2Euler(q, p2);
+
+                if (p1 == "deg")
+                    v = RotationConverting.Rad2Deg(v);
+
+                retStr = $"Source quaternion {Formatter.InlineCode(src)} is in euler ordered by {Formatter.Bold(p2)} {Formatter.Bold(RotationConverting.Vec2Str(v))} in {Formatter.Bold(type)}.";
+            }
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
             return $"{cultEmoteI} {retStr}";
