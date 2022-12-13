@@ -32,8 +32,8 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
-        private const bool runningAsTest = true;
-        public const string version = "20221130-1800";
+        private const bool runningAsTest = false;
+        public const string version = "20221213-1800";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1517,32 +1517,35 @@ namespace JosephSeedBot
 
                 long week = DateTime.Now.Ticks - TimeSpan.FromDays(7).Ticks;
 
-                XDocument doc3 = new();
-                XElement root3 = new("Members");
-                foreach (KeyValuePair<ulong, Member> mem in members)
+                if (members.Any())
                 {
-                    bool cond = /*!mem.Value.Banned && !mem.Value.Mutted && */(mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
-                    if (cond) continue;
-
-                    XElement member = new("Member");
-                    member.Add(
-                        new XAttribute("ID", mem.Key.ToString()),
-                        new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
-                        );
-
-                    if (mem.Value.Messages != null)
+                    XDocument doc3 = new();
+                    XElement root3 = new("Members");
+                    foreach (KeyValuePair<ulong, Member> mem in members)
                     {
-                        foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
-                        {
-                            if (kvp.Value > week)
-                                member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
-                        }
-                    }
+                        bool cond = /*!mem.Value.Banned && !mem.Value.Mutted && */(mem.Value.Messages == null || mem.Value.Messages.Count == 0) && mem.Value.AllMessages == 0;
+                        if (cond) continue;
 
-                    root3.Add(member);
+                        XElement member = new("Member");
+                        member.Add(
+                            new XAttribute("ID", mem.Key.ToString()),
+                            new XAttribute("AllMessages", mem.Value.AllMessages.ToString())
+                            );
+
+                        if (mem.Value.Messages != null)
+                        {
+                            foreach (KeyValuePair<ulong, long> kvp in mem.Value.Messages)
+                            {
+                                if (kvp.Value > week)
+                                    member.Add(new XElement("Message", new XAttribute("ID", kvp.Key), new XAttribute("Ticks", kvp.Value)));
+                            }
+                        }
+
+                        root3.Add(member);
+                    }
+                    doc3.Add(root3);
+                    doc3.Save(m_Path + @"/" + membersFile);
                 }
-                doc3.Add(root3);
-                doc3.Save(m_Path + @"/" + membersFile);
 
                 /*SaveBans();
                 SaveMutes();
@@ -1630,28 +1633,31 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                XDocument xmlStarboard = new();
-                XElement xmlMessages = new("Starboard");
-                foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
+                if (starboardData.Any())
                 {
-                    XElement xmlStData = new("Message");
-                    xmlStData.Add(
-                        new XAttribute("ID", stData.Key.ToString()),
-                        new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
-                        new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
-                        new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
-                        new XAttribute("Ticks", stData.Value.Ticks.ToString()),
-                        new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
-                        new XAttribute("Author", stData.Value.Author)
-                        );
+                    XDocument xmlStarboard = new();
+                    XElement xmlMessages = new("Starboard");
+                    foreach (KeyValuePair<ulong, Starboard> stData in starboardData)
+                    {
+                        XElement xmlStData = new("Message");
+                        xmlStData.Add(
+                            new XAttribute("ID", stData.Key.ToString()),
+                            new XAttribute("ChannelID", stData.Value.ChannelID.ToString()),
+                            new XAttribute("StarboardID", stData.Value.StarboardID.ToString()),
+                            new XAttribute("AuthorID", stData.Value.AuthorID.ToString()),
+                            new XAttribute("Ticks", stData.Value.Ticks.ToString()),
+                            new XAttribute("ReactsCount", stData.Value.ReactsCount.ToString()),
+                            new XAttribute("Author", stData.Value.Author)
+                            );
 
-                    foreach (ulong userReacted in stData.Value.UsersReacted)
-                        xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
+                        foreach (ulong userReacted in stData.Value.UsersReacted)
+                            xmlStData.Add(new XElement("ReactedUser", userReacted.ToString()));
 
-                    xmlMessages.Add(xmlStData);
+                        xmlMessages.Add(xmlStData);
+                    }
+                    xmlStarboard.Add(xmlMessages);
+                    xmlStarboard.Save(m_Path + @"/" + starboardFile);
                 }
-                xmlStarboard.Add(xmlMessages);
-                xmlStarboard.Save(m_Path + @"/" + starboardFile);
                 
                 factionRoles.Clear();
                 XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
@@ -1752,72 +1758,81 @@ namespace JosephSeedBot
 
         public static void SaveBans()
         {
-            XDocument docBans = new();
-            XElement rootBans = new("Bans");
-            foreach (KeyValuePair<ulong, Ban> mem in bans)
+            if (bans.Any())
             {
-                if (!mem.Value.Banned) continue;
+                XDocument docBans = new();
+                XElement rootBans = new("Bans");
+                foreach (KeyValuePair<ulong, Ban> mem in bans)
+                {
+                    if (!mem.Value.Banned) continue;
 
-                XElement member = new("Ban");
-                member.Add(
-                    new XAttribute("ID", mem.Key.ToString()),
-                    new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
-                    new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString() ?? ""),
-                    new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString() ?? "")
-                    );
+                    XElement member = new("Ban");
+                    member.Add(
+                        new XAttribute("ID", mem.Key.ToString()),
+                        new XAttribute("Banned", mem.Value.Banned ? "1" : "0"),
+                        new XAttribute("BannedTicks", mem.Value.BannedTicks.ToString() ?? ""),
+                        new XAttribute("UnbanTicks", mem.Value.UnbanTicks.ToString() ?? "")
+                        );
 
-                rootBans.Add(member);
+                    rootBans.Add(member);
+                }
+                docBans.Add(rootBans);
+                docBans.Save(m_Path + @"/" + bansFile);
             }
-            docBans.Add(rootBans);
-            docBans.Save(m_Path + @"/" + bansFile);
         }
 
         public static void SaveMutes()
         {
-            XDocument docMutes = new();
-            XElement rootMutes = new("Mutes");
-            foreach (KeyValuePair<ulong, Mute> mem in mutes)
+            if (mutes.Any())
             {
-                if (!mem.Value.Mutted) continue;
+                XDocument docMutes = new();
+                XElement rootMutes = new("Mutes");
+                foreach (KeyValuePair<ulong, Mute> mem in mutes)
+                {
+                    if (!mem.Value.Mutted) continue;
 
-                XElement member = new("Mute");
-                member.Add(
-                    new XAttribute("ID", mem.Key.ToString()),
-                    new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
-                    new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString() ?? ""),
-                    new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString() ?? ""),
-                    new XAttribute("MuttedReason", mem.Value.MuttedReason ?? "")
-                    );
+                    XElement member = new("Mute");
+                    member.Add(
+                        new XAttribute("ID", mem.Key.ToString()),
+                        new XAttribute("Mutted", mem.Value.Mutted ? "1" : "0"),
+                        new XAttribute("MuttedTicks", mem.Value.MuttedTicks.ToString() ?? ""),
+                        new XAttribute("UnmuteTicks", mem.Value.UnmuteTicks.ToString() ?? ""),
+                        new XAttribute("MuttedReason", mem.Value.MuttedReason ?? "")
+                        );
 
-                rootMutes.Add(member);
+                    rootMutes.Add(member);
+                }
+                docMutes.Add(rootMutes);
+                docMutes.Save(m_Path + @"/" + mutesFile);
             }
-            docMutes.Add(rootMutes);
-            docMutes.Save(m_Path + @"/" + mutesFile);
         }
 
         public static void SaveInfractions()
         {
-            XDocument docInfractions = new();
-            XElement rootInfractions = new("Infractions");
-            foreach (KeyValuePair<ulong, Infraction> mem in infractions)
+            if (infractions.Any())
             {
-                if (mem.Value.ListOfInfractions.Count == 0) continue;
-
-                XElement member = new("Member");
-                member.Add(new XAttribute("ID", mem.Key.ToString()));
-                foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
+                XDocument docInfractions = new();
+                XElement rootInfractions = new("Infractions");
+                foreach (KeyValuePair<ulong, Infraction> mem in infractions)
                 {
-                    member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks.ToString() ?? ""), new XAttribute("Message", ie.Message ?? ""), new XAttribute("ChannelID", ie.ChannelID), new XAttribute("MessageID", ie.MessageID)));
+                    if (mem.Value.ListOfInfractions.Count == 0) continue;
+
+                    XElement member = new("Member");
+                    member.Add(new XAttribute("ID", mem.Key.ToString()));
+                    foreach (InfractionEntry ie in mem.Value.ListOfInfractions)
+                    {
+                        member.Add(new XElement("Infraction", new XAttribute("Ticks", ie.Ticks.ToString() ?? ""), new XAttribute("Message", ie.Message ?? ""), new XAttribute("ChannelID", ie.ChannelID), new XAttribute("MessageID", ie.MessageID)));
+                    }
+                    rootInfractions.Add(member);
                 }
-                rootInfractions.Add(member);
+                docInfractions.Add(rootInfractions);
+                docInfractions.Save(m_Path + @"/" + infractionsFile);
             }
-            docInfractions.Add(rootInfractions);
-            docInfractions.Save(m_Path + @"/" + infractionsFile);
         }
 
         private void SaveSticky()
         {
-            if (stickyMessages.Count > 0)
+            if (stickyMessages.Any())
             {
                 XDocument docStMsgsSave = new();
                 XElement rootStMsgsSave = new("StickyMessages");
@@ -3053,7 +3068,37 @@ namespace JosephSeedBot
             builder.AddField("Server info", $"Syntax: {Formatter.InlineCode("!serverinfo")}", false);
             builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!version 1")}", false);
             builder.AddField("Starboard info", $"Syntax: {Formatter.InlineCode("!starboard")} or {Formatter.InlineCode("!starboard <name or ID>")}" + Environment.NewLine + $"Example: {Formatter.InlineCode("!starboard ArmanIII")}", false);
+            builder.AddField("Rotation converting help", $"Syntax: {Formatter.InlineCode("!helprot")}", false);
             builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
+            builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
+            builder.WithColor(DiscordColor.Green);
+            await channel.SendMessageAsync("", builder.Build());
+        }
+
+        public static async Task HelpRotation(BaseDiscordClient client, DiscordUser user, DiscordChannel channel)
+        {
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, cultEmote);
+
+            DiscordEmbedBuilder builder = new();
+            builder.WithTitle($"{cultEmoteI} Rotation converting");
+            builder.WithDescription("List of available rotation commands.");
+
+            builder.AddField("From axis to quaternion", $"Syntax: {Formatter.InlineCode("!rotation axis2quat <source> <type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation axis2quat -4,-10,150 deg")}", false);
+            builder.AddField("From quaternion to axis", $"Syntax: {Formatter.InlineCode("!rotation quat2axis <source> <type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation quat2axis -0.02571,-0.06428,0.96431,0.25556 deg")}", false);
+            
+            builder.AddField("From axis to euler", $"Syntax: {Formatter.InlineCode("!rotation axis2euler <source> <in type> <order> <out type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation axis2euler -4,-10,150 deg XYZ deg")}", false);
+            builder.AddField("From euler to axis", $"Syntax: {Formatter.InlineCode("!rotation euler2axis <source> <in type> <order> <out type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation euler2axis 6.38570,-4.72958,150.57727 deg XYZ deg")}", false);
+            
+            builder.AddField("From euler to quaternion", $"Syntax: {Formatter.InlineCode("!rotation euler2quat <source> <type> <order>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation euler2quat 6.38570,-4.72958,150.57727 deg XYZ")}", false);
+            builder.AddField("From quaternion to euler", $"Syntax: {Formatter.InlineCode("!rotation quat2euler <source> <type> <order>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation quat2euler -0.02571,-0.06428,0.96431,0.25556 deg XYZ")}", false);
+            
+            builder.AddField("Convert radians to degrees", $"Syntax: {Formatter.InlineCode("!rotation rad2deg <source>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation rad2deg 1.745329")}", false);
+            builder.AddField("Convert degrees to radians", $"Syntax: {Formatter.InlineCode("!rotation deg2rad <source>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation deg2rad 100")}", false);
+            
+            builder.AddField("The <source>", "Source data of rotation.", false);
+            builder.AddField("The <type>", "It can be deg or rad, defines type of input or output.", false);
+            builder.AddField("The <order>", "Order of euler rotation. Possible orders are " + string.Join(", ", RotationConverting.EulerOrder), false);
+
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Green);
             await channel.SendMessageAsync("", builder.Build());
@@ -3957,7 +4002,7 @@ namespace JosephSeedBot
 
                 output = $"Source color {Formatter.InlineCode(color)} is in RGBA {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
-            if (type == "vec4")
+            else if (type == "vec4")
             {
                 sourceX /= 255;
                 sourceY /= 255;
@@ -3966,7 +4011,7 @@ namespace JosephSeedBot
 
                 output = $"Source color {Formatter.InlineCode(color)} is in Vector4 {Formatter.InlineCode($"{sourceX.ToString(CultureInfo.InvariantCulture)},{sourceY.ToString(CultureInfo.InvariantCulture)},{sourceZ.ToString(CultureInfo.InvariantCulture)},{sourceW.ToString(CultureInfo.InvariantCulture)}")}.";
             }
-            if (type == "hex")
+            else if (type == "hex")
             {
                 if (sourceX <= 1 && sourceY <= 1 && sourceZ <= 1 && sourceW <= 1)
                 {
@@ -3983,6 +4028,10 @@ namespace JosephSeedBot
 
                 output = $"Source color {Formatter.InlineCode(color)} is in HEX (RGBA) #{cR}{cG}{cB}{cW}";
             }
+            else
+            {
+                return $"\u2757 Bad usage.";
+            }
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
             return $"{cultEmoteI} {output}";
@@ -3990,177 +4039,184 @@ namespace JosephSeedBot
 
         public static string ConvertRotation(DiscordClient client, string act, string src, string p1, string p2, string p3)
         {
-            string[] inVal = src.Split(',');
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
-
-            if (act == "rad2deg")
+            try
             {
-                float p = float.Parse(inVal[0], CultureInfo.InvariantCulture);
-                p = RotationConverting.Rad2Deg(p);
-                return $"{cultEmoteI} Source radians {Formatter.InlineCode(src)} is in degrees {Formatter.Bold(RotationConverting.Float2Str(p))}.";
-            }
+                string[] inVal = src.Split(',');
 
-            if (act == "deg2rad")
-            {
-                float p = float.Parse(inVal[0], CultureInfo.InvariantCulture);
-                p = RotationConverting.Deg2Rad(p);
-                return $"{cultEmoteI} Source degrees {Formatter.InlineCode(src)} is in radians {Formatter.Bold(RotationConverting.Float2Str(p))}.";
-            }
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(client, Program.cultEmote);
 
-            if (!RotationConverting.RotTypes.Contains(p1))
-                return "";
-
-            string type = "";
-            if (p1 == "deg") type = "degrees";
-            if (p1 == "rad") type = "radians";
-
-            if (act == "axis2quat" && inVal.Length == 3 && p1 != "")
-            {
-                Vector3 v = new Vector3()
+                if (act == "rad2deg")
                 {
-                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
-                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
-                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
-                };
-                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
-                float angle = v.Length();
-
-                Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
-
-                return $"{cultEmoteI} Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(RotationConverting.Quat2Str(q))}.";
-            }
-            if (act == "quat2axis" && inVal.Length == 4 && p1 != "")
-            {
-                Quaternion q = new Quaternion()
-                {
-                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
-                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
-                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture),
-                    W = float.Parse(inVal[3], CultureInfo.InvariantCulture)
-                };
-
-                (Vector3, float) v = RotationConverting.Quaternion2Axis(q);
-                Vector3 vm = RotationConverting.Angles2MagAxis(v);
-
-                if (p1 == "deg")
-                {
-                    v.Item2 = RotationConverting.Rad2Deg(v.Item2);
-                    vm = RotationConverting.Rad2Deg(vm);
+                    float p = float.Parse(inVal[0], CultureInfo.InvariantCulture);
+                    p = RotationConverting.Rad2Deg(p);
+                    return $"{cultEmoteI} Source radians {Formatter.InlineCode(src)} is in degrees {Formatter.Bold(RotationConverting.Float2Str(p))}.";
                 }
 
-                return $"{cultEmoteI} Source quaternion {Formatter.InlineCode(src)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.VecAngle2Str(v))}. Magnituded value in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.Vec2Str(vm))}.";
-            }
-
-            if (act == "axis2euler" && inVal.Length == 3 && p1 != "" && p2 != "" && p3 != "")
-            {
-                p2 = p2.ToUpper();
-
-                if (!RotationConverting.RotTypes.Contains(p3))
-                    return $"\u2757 Bad usage - wrong rotation type.";
-
-                if (!RotationConverting.EulerOrder.Contains(p2))
-                    return $"\u2757 Bad usage - wrong euler order.";
-
-                Vector3 v = new Vector3()
+                if (act == "deg2rad")
                 {
-                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
-                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
-                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
-                };
-                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
-                float angle = v.Length();
-
-                Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
-                v = RotationConverting.Quaternion2Euler(q, p2);
-
-                string type2 = "";
-                if (p3 == "deg")
-                {
-                    v = RotationConverting.Rad2Deg(v);
-                    type2 = "degrees";
+                    float p = float.Parse(inVal[0], CultureInfo.InvariantCulture);
+                    p = RotationConverting.Deg2Rad(p);
+                    return $"{cultEmoteI} Source degrees {Formatter.InlineCode(src)} is in radians {Formatter.Bold(RotationConverting.Float2Str(p))}.";
                 }
-                if (p3 == "rad") type2 = "radians";
 
-                return $"{cultEmoteI} Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in euler ordered by {Formatter.Bold(p2)} {Formatter.Bold(RotationConverting.Vec2Str(v))} in {Formatter.Bold(type2)}.";
-            }
-            if (act == "euler2axis" && inVal.Length == 3 && p1 != "" && p2 != "" && p3 != "")
-            {
-                p2 = p2.ToUpper();
+                if (!RotationConverting.RotTypes.Contains(p1))
+                    return $"\u2757 Bad usage - wrong rotation input type.";
 
-                if (!RotationConverting.RotTypes.Contains(p3))
-                    return $"\u2757 Bad usage - wrong rotation type.";
+                string type = "";
+                if (p1 == "deg") type = "degrees";
+                if (p1 == "rad") type = "radians";
 
-                if (!RotationConverting.EulerOrder.Contains(p2))
-                    return $"\u2757 Bad usage - wrong euler order.";
-
-                Vector3 v = new Vector3()
+                if (act == "axis2quat" && inVal.Length == 3 && p1 != "")
                 {
-                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
-                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
-                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
-                };
-                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+                    Vector3 v = new Vector3()
+                    {
+                        X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                        Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                        Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                    };
+                    if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+                    float angle = v.Length();
 
-                Quaternion q = RotationConverting.Euler2Quaternion(v, p2);
-                (Vector3, float) vn = RotationConverting.Quaternion2Axis(q);
-                Vector3 vm = RotationConverting.Angles2MagAxis(vn);
+                    Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
 
-                string type2 = "";
-                if (p3 == "deg")
-                {
-                    vn.Item2 = RotationConverting.Rad2Deg(vn.Item2);
-                    vm = RotationConverting.Rad2Deg(vm);
-                    type2 = "degrees";
+                    return $"{cultEmoteI} Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(RotationConverting.Quat2Str(q))}.";
                 }
-                if (p3 == "rad") type2 = "radians";
-
-                return $"{cultEmoteI} Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.VecAngle2Str(vn))}. Magnituded value in {Formatter.Bold(type2)} {Formatter.Bold(RotationConverting.Vec2Str(vm))}.";
-            }
-
-            if (act == "euler2quat" && inVal.Length == 3 && p1 != "" && p2 != "")
-            {
-                p2 = p2.ToUpper();
-
-                if (!RotationConverting.EulerOrder.Contains(p2))
-                    return $"\u2757 Bad usage - wrong euler order.";
-
-                Vector3 v = new Vector3()
+                if (act == "quat2axis" && inVal.Length == 4 && p1 != "")
                 {
-                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
-                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
-                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
-                };
-                if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+                    Quaternion q = new Quaternion()
+                    {
+                        X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                        Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                        Z = float.Parse(inVal[2], CultureInfo.InvariantCulture),
+                        W = float.Parse(inVal[3], CultureInfo.InvariantCulture)
+                    };
 
-                Quaternion q = RotationConverting.Euler2Quaternion(v, p2);
+                    (Vector3, float) v = RotationConverting.Quaternion2Axis(q);
+                    Vector3 vm = RotationConverting.Angles2MagAxis(v);
 
-                return $"{cultEmoteI} Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(RotationConverting.Quat2Str(q))}.";
-            }
-            if (act == "quat2euler" && inVal.Length == 4 && p1 != "" && p2 != "")
-            {
-                p2 = p2.ToUpper();
+                    if (p1 == "deg")
+                    {
+                        v.Item2 = RotationConverting.Rad2Deg(v.Item2);
+                        vm = RotationConverting.Rad2Deg(vm);
+                    }
 
-                if (!RotationConverting.EulerOrder.Contains(p2))
-                    return $"\u2757 Bad usage - wrong euler order.";
+                    return $"{cultEmoteI} Source quaternion {Formatter.InlineCode(src)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.VecAngle2Str(v))}. Magnituded value in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.Vec2Str(vm))}.";
+                }
 
-                Quaternion q = new Quaternion()
+                if (act == "axis2euler" && inVal.Length == 3 && p1 != "" && p2 != "" && p3 != "")
                 {
-                    X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
-                    Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
-                    Z = float.Parse(inVal[2], CultureInfo.InvariantCulture),
-                    W = float.Parse(inVal[3], CultureInfo.InvariantCulture)
-                };
+                    p2 = p2.ToUpper();
 
-                Vector3 v = RotationConverting.Quaternion2Euler(q, p2);
+                    if (!RotationConverting.RotTypes.Contains(p3))
+                        return $"\u2757 Bad usage - wrong rotation output type.";
 
-                if (p1 == "deg")
-                    v = RotationConverting.Rad2Deg(v);
+                    if (!RotationConverting.EulerOrder.Contains(p2))
+                        return $"\u2757 Bad usage - wrong euler order.";
 
-                return $"{cultEmoteI} Source quaternion {Formatter.InlineCode(src)} is in euler ordered by {Formatter.Bold(p2)} {Formatter.Bold(RotationConverting.Vec2Str(v))} in {Formatter.Bold(type)}.";
+                    Vector3 v = new Vector3()
+                    {
+                        X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                        Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                        Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                    };
+                    if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+                    float angle = v.Length();
+
+                    Quaternion q = RotationConverting.Axis2Quaternion(v, angle);
+                    v = RotationConverting.Quaternion2Euler(q, p2);
+
+                    string type2 = "";
+                    if (p3 == "deg")
+                    {
+                        v = RotationConverting.Rad2Deg(v);
+                        type2 = "degrees";
+                    }
+                    if (p3 == "rad") type2 = "radians";
+
+                    return $"{cultEmoteI} Source axis {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in euler ordered by {Formatter.Bold(p2)} {Formatter.Bold(RotationConverting.Vec2Str(v))} in {Formatter.Bold(type2)}.";
+                }
+                if (act == "euler2axis" && inVal.Length == 3 && p1 != "" && p2 != "" && p3 != "")
+                {
+                    p2 = p2.ToUpper();
+
+                    if (!RotationConverting.RotTypes.Contains(p3))
+                        return $"\u2757 Bad usage - wrong rotation output type.";
+
+                    if (!RotationConverting.EulerOrder.Contains(p2))
+                        return $"\u2757 Bad usage - wrong euler order.";
+
+                    Vector3 v = new Vector3()
+                    {
+                        X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                        Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                        Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                    };
+                    if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+
+                    Quaternion q = RotationConverting.Euler2Quaternion(v, p2);
+                    (Vector3, float) vn = RotationConverting.Quaternion2Axis(q);
+                    Vector3 vm = RotationConverting.Angles2MagAxis(vn);
+
+                    string type2 = "";
+                    if (p3 == "deg")
+                    {
+                        vn.Item2 = RotationConverting.Rad2Deg(vn.Item2);
+                        vm = RotationConverting.Rad2Deg(vm);
+                        type2 = "degrees";
+                    }
+                    if (p3 == "rad") type2 = "radians";
+
+                    return $"{cultEmoteI} Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in axis in {Formatter.Bold(type)} {Formatter.Bold(RotationConverting.VecAngle2Str(vn))}. Magnituded value in {Formatter.Bold(type2)} {Formatter.Bold(RotationConverting.Vec2Str(vm))}.";
+                }
+
+                if (act == "euler2quat" && inVal.Length == 3 && p1 != "" && p2 != "")
+                {
+                    p2 = p2.ToUpper();
+
+                    if (!RotationConverting.EulerOrder.Contains(p2))
+                        return $"\u2757 Bad usage - wrong euler order.";
+
+                    Vector3 v = new Vector3()
+                    {
+                        X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                        Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                        Z = float.Parse(inVal[2], CultureInfo.InvariantCulture)
+                    };
+                    if (p1 == "deg") v = RotationConverting.Deg2Rad(v);
+
+                    Quaternion q = RotationConverting.Euler2Quaternion(v, p2);
+
+                    return $"{cultEmoteI} Source euler ordered by {Formatter.InlineCode(p2)} {Formatter.InlineCode(src)} in {Formatter.InlineCode(type)} is in quaternion {Formatter.Bold(RotationConverting.Quat2Str(q))}.";
+                }
+                if (act == "quat2euler" && inVal.Length == 4 && p1 != "" && p2 != "")
+                {
+                    p2 = p2.ToUpper();
+
+                    if (!RotationConverting.EulerOrder.Contains(p2))
+                        return $"\u2757 Bad usage - wrong euler order.";
+
+                    Quaternion q = new Quaternion()
+                    {
+                        X = float.Parse(inVal[0], CultureInfo.InvariantCulture),
+                        Y = float.Parse(inVal[1], CultureInfo.InvariantCulture),
+                        Z = float.Parse(inVal[2], CultureInfo.InvariantCulture),
+                        W = float.Parse(inVal[3], CultureInfo.InvariantCulture)
+                    };
+
+                    Vector3 v = RotationConverting.Quaternion2Euler(q, p2);
+
+                    if (p1 == "deg")
+                        v = RotationConverting.Rad2Deg(v);
+
+                    return $"{cultEmoteI} Source quaternion {Formatter.InlineCode(src)} is in euler ordered by {Formatter.Bold(p2)} {Formatter.Bold(RotationConverting.Vec2Str(v))} in {Formatter.Bold(type)}.";
+                }
+
+                return $"\u2757 Bad usage.";
             }
-
-            return $"\u2757 Bad usage.";
+            catch (Exception)
+            {
+                return $"\u2757 Bad usage.";
+            }
         }
     }
 
@@ -4217,8 +4273,8 @@ namespace JosephSeedBot
         public async Task CRCCommand(InteractionContext ctx,
             [Choice("CRC 32", 32)]
             [Choice("CRC 64", 64)]
-            [Option("type", "Type of CRC")] long type,
-            [Option("value", "Value to convert")] string value)
+            [Option("Type", "Type of CRC")] long type,
+            [Option("Value", "Value to convert")] string value)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
@@ -4255,8 +4311,8 @@ namespace JosephSeedBot
             [Choice("Find value in known strings", "string")]
             [Choice("Find value in known files > FC3", "file")]
             [Choice("Find value in known files for FC2", "file5")]
-            [Option("type", "Type of lookup")] string type,
-            [Option("value", "Hashed value to find")] string hash)
+            [Option("Type", "Type of lookup")] string type,
+            [Option("Value", "Hashed value to find")] string hash)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
@@ -4293,8 +4349,8 @@ namespace JosephSeedBot
             [Choice("Converts the input color to RGBA", "rgba")]
             [Choice("Converts the input color to Vector4", "vec4")]
             [Choice("Converts the input color to HTML HEX", "hex")]
-            [Option("type", "Format of output color")] string type,
-            [Option("color", "Input color value")] string color)
+            [Option("Type", "Format of output color")] string type,
+            [Option("Color", "Input color value")] string color)
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
@@ -4306,8 +4362,29 @@ namespace JosephSeedBot
         [SlashCommand("rotation", "Converts between various rotation formats.")]
         [RequireGuildSlash]
         public async Task RotationCommand(InteractionContext ctx,
-            [Option("action", "Type of action to do")] string act,
-            [Option("source", "Input data to convert")] string src
+            [Choice("From axis to quaternion", "axis2quat")]
+            [Choice("From quaternion to axis", "quat2axis")]
+            [Choice("From axis to euler", "axis2euler")]
+            [Choice("From euler to axis", "euler2axis")]
+            [Choice("From euler to quaternion", "euler2quat")]
+            [Choice("From quaternion to euler", "quat2euler")]
+            [Choice("Convert radians to degrees", "rad2deg")]
+            [Choice("Convert degrees to radians", "deg2rad")]
+            [Option("Action", "Type of action to do")] string act,
+            [Option("Source", "Input data to convert")] string src,
+            [Choice("Radians", "rad")]
+            [Choice("Degrees", "deg")]
+            [Option("InputType", "Type of input data")] string p1 = "",
+            [Choice("XYZ", "XYZ")]
+            [Choice("YXZ", "YXZ")]
+            [Choice("ZXY", "ZXY")]
+            [Choice("ZYX", "ZYX")]
+            [Choice("YZX", "YZX")]
+            [Choice("XZY", "XZY")]
+            [Option("Order", "Order of euler rotation")] string p2 = "",
+            [Choice("Radians", "rad")]
+            [Choice("Degrees", "deg")]
+            [Option("OutputType", "Type of output data")] string p3 = ""
             )
         {
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
@@ -4862,6 +4939,15 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
 
             await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
+        }
+
+        [Command("helprot")]
+        [Description("Show help.")]
+        public async Task HelpRotAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program.HelpRotation(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
         }
 
         [Command("serverinfo")]
