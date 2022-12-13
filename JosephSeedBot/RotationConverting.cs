@@ -252,5 +252,10 @@ namespace JosephSeedBot
                 q.Z.ToString("0.######", CultureInfo.InvariantCulture) + "," +
                 q.W.ToString("0.######", CultureInfo.InvariantCulture);
         }
+
+        public static string Float2Str(float f)
+        {
+            return f.ToString("0.######", CultureInfo.InvariantCulture);
+        }
     }
 }
