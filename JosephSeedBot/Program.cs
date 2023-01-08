@@ -33,7 +33,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         private const bool runningAsTest = false;
-        public const string version = "20221213-1800";
+        public const string version = "20230108-2000";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1463,10 +1463,6 @@ namespace JosephSeedBot
 
                 // *****************************************
 
-                LoadMembers();
-
-                // *****************************************
-
                 XDocument doc2 = XDocument.Load(m_Path + @"/a_warnmessages.xml");
                 IEnumerable<XElement> root2 = doc2.Element("WarnMessages").Elements("WarnMessage");
                 List<ulong> actualChannels = new();
@@ -1550,6 +1546,10 @@ namespace JosephSeedBot
                 /*SaveBans();
                 SaveMutes();
                 SaveInfractions();*/
+
+                // *****************************************
+
+                LoadMembers();
 
                 // *****************************************
 
@@ -2149,7 +2149,7 @@ namespace JosephSeedBot
                     if (!readRulesUsers.ContainsKey(e.Member.Id))
                         readRulesUsers.Add(e.Member.Id, DateTime.Now.Ticks);
 
-                    MakeWarrantPicture(null, channel);
+                    MakeWarrantPicture(e.Member, channel, "Did not behave according to the server rules.");
                 }
                 
                 // mute auto add
@@ -2931,6 +2931,16 @@ namespace JosephSeedBot
                 if (text == "")
                     text = warrantDefMsg;
 
+                paint = new SKPaint
+                {
+                    TextSize = 15,
+                    IsAntialias = true,
+                    Color = SKColors.Black,
+                    IsStroke = false,
+                    TextAlign = SKTextAlign.Left,
+                    Typeface = typeface
+                };
+
                 if (text.Length > 70)
                 {
                     var parts = text.SplitLen(70);
@@ -2938,19 +2948,12 @@ namespace JosephSeedBot
 
                     foreach (var part in parts)
                     {
-                        paint = new SKPaint
-                        {
-                            TextSize = 15,
-                            IsAntialias = true,
-                            Color = SKColors.Black,
-                            IsStroke = false,
-                            TextAlign = SKTextAlign.Left,
-                            Typeface = typeface
-                        };
                         canvas.DrawText(part, 30, 460 + la, paint);
                         la += 17;
                     }
                 }
+                else
+                    canvas.DrawText(text, 30, 460, paint);
 
                 canvas.Flush();
                 var resultImage = SKImage.FromBitmap(signatureBitmap);
