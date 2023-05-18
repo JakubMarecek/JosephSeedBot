@@ -270,6 +270,10 @@ namespace JosephSeedBot
 
     public enum TypesEnum
     {
+        [ChoiceName("UInt8")]
+        UInt8,
+        [ChoiceName("Int8")]
+        Int8,
         [ChoiceName("UInt16")]
         UInt16,
         [ChoiceName("Int16")]

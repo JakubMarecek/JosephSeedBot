@@ -169,6 +169,8 @@ namespace JosephSeedBot
         private bool saveMessagesHistoryFile = false;
         readonly List<ulong> spamMessageDisabledChannels = new();
         static string warrantDefMsg = "";
+        readonly List<ulong> onlyWithAttachmentChannels = new();
+        static string onlyWithAttachmentMsg = "";
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -671,6 +673,8 @@ namespace JosephSeedBot
                 if (await SavePMSentMessages(null, e))
                     return;
 
+                OnlyWithAttachment(null, e);
+
                 SameMessage(null, e);
 
                 await CheckMentions(e.Message, e.Guild);
@@ -748,6 +752,8 @@ namespace JosephSeedBot
             {
                 if (await SavePMSentMessages(e, null))
                     return;
+
+                OnlyWithAttachment(e, null);
 
                 SameMessage(e, null);
 
@@ -1927,6 +1933,13 @@ namespace JosephSeedBot
 
             warrantDefMsg = root.Element("WarrantDefMsg").Value;
 
+            onlyWithAttachmentChannels.Clear();
+            IEnumerable<XElement> onlyWithAttachment = root.Element("OnlyWithAttachment").Elements("Channel");
+            foreach (XElement chnl in onlyWithAttachment)
+                onlyWithAttachmentChannels.Add(ulong.Parse(chnl.Value));
+
+            onlyWithAttachmentMsg = root.Element("OnlyWithAttachmentMsg").Value;
+
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
             DMReplyMsg = root.Element("DMReplyMsg").Value;
@@ -2971,6 +2984,48 @@ namespace JosephSeedBot
             }
         }
 
+        private async void OnlyWithAttachment(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
+        {
+            try
+            {
+                IEnumerable<DiscordAttachment> atts = null;
+                DiscordMessage msg = null;
+
+                if (e != null)
+                {
+                    if (onlyWithAttachmentChannels.Contains(e.Channel.Id))
+                    {
+                        atts = e.Message.Attachments;
+                        msg = e.Message;
+                    }
+                }
+
+                if (ee != null)
+                {
+                    if (onlyWithAttachmentChannels.Contains(ee.Channel.Id))
+                    {
+                        atts = ee.Message.Attachments;
+                        msg = ee.Message;
+                    }
+                }
+
+                if (atts != null && atts.Count() == 0)
+                {
+                    if (onlyWithAttachmentMsg != "")
+                    {
+                        await (msg.Author as DiscordMember).SendMessageAsync(onlyWithAttachmentMsg);
+                        await (msg.Author as DiscordMember).SendMessageAsync("Here is your message: " + msg.Content);
+                    }
+
+                    await msg.DeleteAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
+
 
 
         public static DiscordEmbed UserJoinedMsg(DiscordClient client, DiscordMember user, bool welcome)
@@ -3555,6 +3610,8 @@ namespace JosephSeedBot
                 else if (type == "Int32") output = BitConverter.ToInt32(bts, 0).ToString();
                 else if (type == "UInt64") output = BitConverter.ToUInt64(bts, 0).ToString();
                 else if (type == "Int64") output = BitConverter.ToInt64(bts, 0).ToString();
+                else if (type == "UInt8") output = bts[0].ToString();
+                else if (type == "Int8") output = ((sbyte)bts[0]).ToString();
 
                 else if (type == "Float32") output = BitConverter.ToSingle(bts, 0).ToString();
                 else if (type == "Float64") output = BitConverter.ToDouble(bts, 0).ToString();
@@ -3619,6 +3676,8 @@ namespace JosephSeedBot
                 else if (type == "Int32") output = BitConverter.GetBytes(int.Parse(value)).ByteArrayToHexViaLookup32();
                 else if (type == "UInt64") output = BitConverter.GetBytes(ulong.Parse(value)).ByteArrayToHexViaLookup32();
                 else if (type == "Int64") output = BitConverter.GetBytes(long.Parse(value)).ByteArrayToHexViaLookup32();
+                else if (type == "UInt8") output = (new byte[] { byte.Parse(value) }).ByteArrayToHexViaLookup32();
+                else if (type == "Int8") output = ((byte[])(Array)(new sbyte[] { sbyte.Parse(value) })).ByteArrayToHexViaLookup32();
 
                 else if (type == "Float32") output = BitConverter.GetBytes(float.Parse(value)).ByteArrayToHexViaLookup32();
                 else if (type == "Float64") output = BitConverter.GetBytes(double.Parse(value)).ByteArrayToHexViaLookup32();
