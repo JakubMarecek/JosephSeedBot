@@ -4493,16 +4493,6 @@ namespace JosephSeedBot
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
-
-        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Test command")]
-        [RequireAdminRole]
-        [RequireGuildContext]
-        public async Task MessageMenu(ContextMenuContext ctx)
-        {
-            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
-
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test command"));
-        }
         
         [ContextMenu(ApplicationCommandType.UserContextMenu, "Starboard stats")]
         [RequireGuildContext]
@@ -4514,6 +4504,42 @@ namespace JosephSeedBot
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
+
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Test command")]
+        [RequireAdminRole]
+        [RequireGuildContext]
+        public async Task MessageMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test command"));
+        }
+
+        /*[ContextMenu(ApplicationCommandType.MessageContextMenu, "FAQ")]
+        [RequireAdminRole]
+        [RequireGuildContext]
+        public async Task FAQMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.DeleteResponseAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.TargetMessage.RespondAsync($"{cultEmoteI} ");
+        }
+
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Duplicate")]
+        [RequireAdminRole]
+        [RequireGuildContext]
+        public async Task DuplicateMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.DeleteResponseAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.TargetMessage.RespondAsync($"{cultEmoteI} ");
+        }*/
     }
 
     public class InfoModule : BaseCommandModule
@@ -4521,7 +4547,19 @@ namespace JosephSeedBot
         [Command("a-say")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task SayAsync(CommandContext ctx, string channelID, [RemainingText] string message)
+        public async Task SayAsync(CommandContext ctx, [RemainingText] string message)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await ctx.Channel.SendMessageAsync(message);
+
+            await ctx.Message.DeleteAsync();
+        }
+
+        [Command("a-sayc")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task SayCAsync(CommandContext ctx, string channelID, [RemainingText] string message)
         {
             await ctx.TriggerTypingAsync();
 
@@ -4529,16 +4567,33 @@ namespace JosephSeedBot
             await channel.SendMessageAsync(message);
         }
 
-        [Command("a-edit")]
+        [Command("a-saydm")]
         [Hidden]
         [RequireAdminRoleCommands]
-        public async Task EditAsync(CommandContext ctx, string channelID, string messageID, [RemainingText] string message)
+        public async Task SayDMAsync(CommandContext ctx, string userID, [RemainingText] string message)
         {
             await ctx.TriggerTypingAsync();
 
-            DiscordChannel channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
+            var user = await ctx.Guild.GetMemberAsync(ulong.Parse(userID));
+            
+            await user.SendMessageAsync(message);
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Message.RespondAsync($"{cultEmoteI} Message sent to " + user.Mention);
+        }
+
+        [Command("a-edit")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task EditAsync(CommandContext ctx, string messageID, [RemainingText] string message)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordChannel channel = ctx.Channel; // ctx.Guild.GetChannel(ulong.Parse(channelID));
             DiscordMessage messagei = await channel.GetMessageAsync(ulong.Parse(messageID));
             await messagei.ModifyAsync(message);
+
+            await ctx.Message.DeleteAsync();
         }
 
         [Command("a-sayembed")]
@@ -4556,230 +4611,20 @@ namespace JosephSeedBot
             var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
             await channel.SendMessageAsync(dmb);
         }
-
-        [Command("runs")]
-        [Description("Show how long the bot is running.")]
-        public async Task RunsAsync(CommandContext ctx)
+        
+        [Command("a-reply")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task ReplyAsync(CommandContext ctx, string messageID, [RemainingText] string message)
         {
             await ctx.TriggerTypingAsync();
 
-            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+            DiscordChannel channel = ctx.Channel; // ctx.Guild.GetChannel(ulong.Parse(channelID));
+            DiscordMessage messagei = await channel.GetMessageAsync(ulong.Parse(messageID));
+            await messagei.RespondAsync(message);
+
+            await ctx.Message.DeleteAsync();
         }
-
-        [Command("version")]
-        [Description("Get bot version.")]
-        public async Task VersionAsync(CommandContext ctx)
-        {
-            await ctx.TriggerTypingAsync();
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
-        }
-
-        [Command("netver")]
-        [Description("Get NET version.")]
-        public async Task NetVerAsync(CommandContext ctx)
-        {
-            await ctx.TriggerTypingAsync();
-
-            var runtimeVer = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
-        }
-
-        /*[Command("say")]
-        [Summary("Echoes a message.")]
-        public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
-            => ReplyAsync(echo);*/
-
-        // ReplyAsync is a method on ModuleBase 
-
-        // ~sample square 20 -> 400
-        /*[Command("square")]
-        [Summary("Squares a number.")]
-        public async Task SquareAsync(
-            [Summary("The number to square.")]
-        int num)
-        {
-            // We can also access the channel from the Command Context.
-            await Context.Channel.SendMessageAsync($"{num}^2 = {Math.Pow(num, 2)}");
-        }*/
-
-        /*[Command("test")]
-        [Summary("test")]
-        public async Task TestAsync()
-        {
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-
-            EmbedBuilder builder = new EmbedBuilder();
-            builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
-            builder.AddField("Name", Context.User.Mention + " " + Context.User.ToString(), false);
-            builder.WithThumbnailUrl(Context.User.GetAvatarUrl());
-            builder.WithColor(Color.Green);
-            await Context.Channel.SendMessageAsync("My children, member left us.", false, builder.Build());
-        }*/
-
-        // ~sample userinfo --> foxbot#0282
-        // ~sample userinfo @Khionu --> Khionu#8708
-        // ~sample userinfo Khionu#8708 --> Khionu#8708
-        // ~sample userinfo Khionu --> Khionu#8708
-        // ~sample userinfo 96642168176807936 --> Khionu#8708
-        // ~sample whois 96642168176807936 --> Khionu#8708
-        /*[Command("userinfo")]
-        [Summary
-        ("Returns info about the current user, or the user parameter, if one passed.")]
-        [Alias("user", "whois")]
-        public async Task UserInfoAsync(
-            [Summary("The (optional) user to get info from")]
-        SocketUser user = null)
-        {
-            var userInfo = user ?? Context.Client.CurrentUser;
-            await ReplyAsync($"{userInfo.Username}#{userInfo.Discriminator}");
-        }*/
-
-        /*[Command("embed")]
-        [Summary("embed")]
-        public async Task EmbedAsync()
-        {
-            EmbedBuilder builder = new EmbedBuilder();
-
-            builder.WithTitle("Ice Wizard Stats");
-            builder.AddField("Cost", "3", true);    // true - for inline
-            builder.AddField("HP", "665", true);
-            builder.AddField("DPS", "42", true);
-            builder.AddField("Hit Speed", "1.5sec", true);
-            builder.AddField("SlowDown", "35%", true);
-            builder.AddField("AOE", "63", true);
-            //builder.WithThumbnailUrl("http://...");
-
-            builder.WithColor(Color.Red);
-            await Context.Channel.SendMessageAsync("", false, builder.Build());
-        }*/
-
-        /*[Command("runs")]
-        [Summary("runs")]
-        public async Task RunsAsync()
-        {
-            if (Context.User is SocketGuildUser callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
-                {
-                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
-            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-            await Context.Channel.SendMessageAsync($"{cultEmoteI} I got up before: {runs.ToReadableString()}");
-        }*/
-
-        /*[Command("test")]
-        [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task TestAsync(CommandContext ctx)
-        {
-            if (ctx.User is DiscordMember callerUser)
-            {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
-                {
-                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
-                    return;
-                }
-            }
-
-            await Program.DailyText(ctx.Client, ctx.Channel);
-        }*/
-
-        /*[Command("testin")]
-        [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task TestInAsync(CommandContext ctx)
-        {
-            List<DiscordSelectComponentOption> options = new();
-            options.Add(new("Far Cry 5", "fc5", "Released in 2018"));
-            options.Add(new("Far Cry New Dawn", "fcnd", "Released in 2019"));
-            DiscordSelectComponent dsc = new("dsc", "Select what FC you like...", options);
-
-            List<DiscordSelectComponentOption> options2 = new();
-            options2.Add(new("Highwaymen", "highwaymen", "Nationwide confederation of marauders", false));
-            options2.Add(new("Scavengers", "scavengers", "People of Hope County who survived the Collapse", false));
-            DiscordSelectComponent dsc2 = new("dsc2", "Select what role you want...", options2, false, 1, options2.Count);
-
-            DiscordButtonComponent btn = new(ButtonStyle.Danger, "btn", "Remove all roles");
-
-            DiscordButtonComponent btn2 = new(ButtonStyle.Primary, "btn2", "Send me greeting");
-
-            DiscordMessageBuilder a = new();
-            a.Content = "Testing of Discord Components. None of these actions will affect your profile.";
-            a.AddComponents(dsc);
-            a.AddComponents(dsc2);
-            a.AddComponents(btn);
-            a.AddComponents(btn2);
-
-            await ctx.Channel.SendMessageAsync(a);
-        }*/
-
-        /*Process ffmpeg;
-
-        [Command("join")]
-        [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task JoinCommand(CommandContext ctx, DiscordChannel channel = null)
-        {
-            channel ??= ctx.Member.VoiceState?.Channel;
-            await channel.ConnectAsync();
-        }
-
-        [Command("play")]
-        [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task PlayCommand(CommandContext ctx, string path)
-        {
-            var vnext = ctx.Client.GetVoiceNext();
-            var connection = vnext.GetConnection(ctx.Guild);
-
-            var transmit = connection.GetTransmitSink();
-
-            var pcm = ConvertAudioToPcm(path);
-            await pcm.CopyToAsync(transmit);
-            await pcm.DisposeAsync();
-        }
-
-        [Command("stop")]
-        [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task StopCommand(CommandContext ctx)
-        {
-            ffmpeg.Kill();
-        }
-
-        [Command("leave")]
-        [Hidden]
-        [RequirePermissions(Permissions.Administrator)]
-        public async Task LeaveCommand(CommandContext ctx)
-        {
-            var vnext = ctx.Client.GetVoiceNext();
-            var connection = vnext.GetConnection(ctx.Guild);
-
-            connection.Disconnect();
-        }
-
-        private Stream ConvertAudioToPcm(string filePath)
-        {
-            ffmpeg = Process.Start(new ProcessStartInfo
-            {
-                FileName = "ffmpeg",
-                Arguments = $@"-i ""{filePath}"" -ac 2 -f s16le -ar 48000 pipe:1",
-                RedirectStandardOutput = true,
-                UseShellExecute = false
-            });
-
-            return ffmpeg.StandardOutput.BaseStream;
-        }*/
 
         [Command("a-roles")]
         [Hidden]
@@ -4923,23 +4768,6 @@ namespace JosephSeedBot
             Program.MakeWarrantPicture(user, ctx.Channel, text);
         }
 
-        /*
-        [Command("radio")]
-        [Description("Loads radio list.")]
-        public async Task SystemAsync(CommandContext ctx, string name)
-        {
-            await ctx.TriggerTypingAsync();
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-
-            bool res = Program.LoadMusic(name);
-
-            if (res)
-                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Music list changed to {Formatter.Bold(name)}.");
-            else
-                await ctx.Channel.SendMessageAsync($"{cultEmoteI} This music list was not found.");
-        }
-        */
         [Command("system")]
         [Description("Show info about system.")]
         public async Task SystemAsync(CommandContext ctx)
@@ -4992,6 +4820,39 @@ namespace JosephSeedBot
 
             await ctx.Channel.SendMessageAsync($"{Formatter.Bold(model)}{Environment.NewLine}{Formatter.BlockCode(proc_name + Environment.NewLine + proc_info + Environment.NewLine + mem + Environment.NewLine + $"Uptime: {uptime_all}It is {uptime_duration}Started on {uptime_date}CPU temp: {temp_dec}°C")}");
             */
+        }
+
+        [Command("runs")]
+        [Description("Show how long the bot is running.")]
+        public async Task RunsAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} I got up before {runs.ToReadableString()}, it was {Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("dddd, dd MMMM yyyy HH:mm:ss", new CultureInfo("en"))}");
+        }
+
+        [Command("version")]
+        [Description("Get bot version.")]
+        public async Task VersionAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Program.version}");
+        }
+
+        [Command("netver")]
+        [Description("Get NET version.")]
+        public async Task NetVerAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            var runtimeVer = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
         }
 
         [Command("help")]
@@ -5469,5 +5330,214 @@ namespace JosephSeedBot
 
             await Task.CompletedTask;
         }
+        
+        /*[Command("say")]
+        [Summary("Echoes a message.")]
+        public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
+            => ReplyAsync(echo);*/
+
+        // ReplyAsync is a method on ModuleBase 
+
+        // ~sample square 20 -> 400
+        /*[Command("square")]
+        [Summary("Squares a number.")]
+        public async Task SquareAsync(
+            [Summary("The number to square.")]
+        int num)
+        {
+            // We can also access the channel from the Command Context.
+            await Context.Channel.SendMessageAsync($"{num}^2 = {Math.Pow(num, 2)}");
+        }*/
+
+        /*[Command("test")]
+        [Summary("test")]
+        public async Task TestAsync()
+        {
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+
+            EmbedBuilder builder = new EmbedBuilder();
+            builder.WithTitle($"{cultEmoteI} Member left Eden's Gate");
+            builder.AddField("Name", Context.User.Mention + " " + Context.User.ToString(), false);
+            builder.WithThumbnailUrl(Context.User.GetAvatarUrl());
+            builder.WithColor(Color.Green);
+            await Context.Channel.SendMessageAsync("My children, member left us.", false, builder.Build());
+        }*/
+
+        // ~sample userinfo --> foxbot#0282
+        // ~sample userinfo @Khionu --> Khionu#8708
+        // ~sample userinfo Khionu#8708 --> Khionu#8708
+        // ~sample userinfo Khionu --> Khionu#8708
+        // ~sample userinfo 96642168176807936 --> Khionu#8708
+        // ~sample whois 96642168176807936 --> Khionu#8708
+        /*[Command("userinfo")]
+        [Summary
+        ("Returns info about the current user, or the user parameter, if one passed.")]
+        [Alias("user", "whois")]
+        public async Task UserInfoAsync(
+            [Summary("The (optional) user to get info from")]
+        SocketUser user = null)
+        {
+            var userInfo = user ?? Context.Client.CurrentUser;
+            await ReplyAsync($"{userInfo.Username}#{userInfo.Discriminator}");
+        }*/
+
+        /*[Command("embed")]
+        [Summary("embed")]
+        public async Task EmbedAsync()
+        {
+            EmbedBuilder builder = new EmbedBuilder();
+
+            builder.WithTitle("Ice Wizard Stats");
+            builder.AddField("Cost", "3", true);    // true - for inline
+            builder.AddField("HP", "665", true);
+            builder.AddField("DPS", "42", true);
+            builder.AddField("Hit Speed", "1.5sec", true);
+            builder.AddField("SlowDown", "35%", true);
+            builder.AddField("AOE", "63", true);
+            //builder.WithThumbnailUrl("http://...");
+
+            builder.WithColor(Color.Red);
+            await Context.Channel.SendMessageAsync("", false, builder.Build());
+        }*/
+
+        /*[Command("runs")]
+        [Summary("runs")]
+        public async Task RunsAsync()
+        {
+            if (Context.User is SocketGuildUser callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Name == "Admin"))
+                {
+                    await Context.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            Emote.TryParse(Program.cultEmote, out var cultEmoteI);
+            var runs = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            await Context.Channel.SendMessageAsync($"{cultEmoteI} I got up before: {runs.ToReadableString()}");
+        }*/
+
+        /*[Command("test")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task TestAsync(CommandContext ctx)
+        {
+            if (ctx.User is DiscordMember callerUser)
+            {
+                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole))
+                {
+                    await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
+                    return;
+                }
+            }
+
+            await Program.DailyText(ctx.Client, ctx.Channel);
+        }*/
+
+        /*[Command("testin")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task TestInAsync(CommandContext ctx)
+        {
+            List<DiscordSelectComponentOption> options = new();
+            options.Add(new("Far Cry 5", "fc5", "Released in 2018"));
+            options.Add(new("Far Cry New Dawn", "fcnd", "Released in 2019"));
+            DiscordSelectComponent dsc = new("dsc", "Select what FC you like...", options);
+
+            List<DiscordSelectComponentOption> options2 = new();
+            options2.Add(new("Highwaymen", "highwaymen", "Nationwide confederation of marauders", false));
+            options2.Add(new("Scavengers", "scavengers", "People of Hope County who survived the Collapse", false));
+            DiscordSelectComponent dsc2 = new("dsc2", "Select what role you want...", options2, false, 1, options2.Count);
+
+            DiscordButtonComponent btn = new(ButtonStyle.Danger, "btn", "Remove all roles");
+
+            DiscordButtonComponent btn2 = new(ButtonStyle.Primary, "btn2", "Send me greeting");
+
+            DiscordMessageBuilder a = new();
+            a.Content = "Testing of Discord Components. None of these actions will affect your profile.";
+            a.AddComponents(dsc);
+            a.AddComponents(dsc2);
+            a.AddComponents(btn);
+            a.AddComponents(btn2);
+
+            await ctx.Channel.SendMessageAsync(a);
+        }*/
+
+        /*Process ffmpeg;
+
+        [Command("join")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task JoinCommand(CommandContext ctx, DiscordChannel channel = null)
+        {
+            channel ??= ctx.Member.VoiceState?.Channel;
+            await channel.ConnectAsync();
+        }
+
+        [Command("play")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task PlayCommand(CommandContext ctx, string path)
+        {
+            var vnext = ctx.Client.GetVoiceNext();
+            var connection = vnext.GetConnection(ctx.Guild);
+
+            var transmit = connection.GetTransmitSink();
+
+            var pcm = ConvertAudioToPcm(path);
+            await pcm.CopyToAsync(transmit);
+            await pcm.DisposeAsync();
+        }
+
+        [Command("stop")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task StopCommand(CommandContext ctx)
+        {
+            ffmpeg.Kill();
+        }
+
+        [Command("leave")]
+        [Hidden]
+        [RequirePermissions(Permissions.Administrator)]
+        public async Task LeaveCommand(CommandContext ctx)
+        {
+            var vnext = ctx.Client.GetVoiceNext();
+            var connection = vnext.GetConnection(ctx.Guild);
+
+            connection.Disconnect();
+        }
+
+        private Stream ConvertAudioToPcm(string filePath)
+        {
+            ffmpeg = Process.Start(new ProcessStartInfo
+            {
+                FileName = "ffmpeg",
+                Arguments = $@"-i ""{filePath}"" -ac 2 -f s16le -ar 48000 pipe:1",
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            });
+
+            return ffmpeg.StandardOutput.BaseStream;
+        }*/
+        
+        /*
+        [Command("radio")]
+        [Description("Loads radio list.")]
+        public async Task SystemAsync(CommandContext ctx, string name)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+
+            bool res = Program.LoadMusic(name);
+
+            if (res)
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} Music list changed to {Formatter.Bold(name)}.");
+            else
+                await ctx.Channel.SendMessageAsync($"{cultEmoteI} This music list was not found.");
+        }
+        */
     }
 }
