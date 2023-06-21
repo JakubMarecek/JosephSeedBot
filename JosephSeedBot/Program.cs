@@ -2536,6 +2536,9 @@ namespace JosephSeedBot
 
                 if (em != null)
                 {
+                    var rnd = new Random();
+                    Thread.Sleep(rnd.Next(1000, 10000)); // wait due to await funcs, caused double starboard posts
+
                     var channel = await _client.GetChannelAsync(channelStarboard);
 
                     string attsNames = "";
@@ -3127,7 +3130,7 @@ namespace JosephSeedBot
             builder.AddField("Bot version", $"Syntax: {Formatter.InlineCode("!version <bot type>") + Environment.NewLine}Example: {Formatter.InlineCode("!version 1")}", false);
             builder.AddField("Starboard info", $"Syntax: {Formatter.InlineCode("!starboard")} or {Formatter.InlineCode("!starboard <name or ID>")}" + Environment.NewLine + $"Example: {Formatter.InlineCode("!starboard ArmanIII")}", false);
             builder.AddField("Rotation converting help", $"Syntax: {Formatter.InlineCode("!helprot")}", false);
-            builder.AddField("List of <type>", "UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
+            builder.AddField("List of <type>", "UInt8, Int8, UInt16, Int16, UInt32, Int32, UInt64, Int64, Float32, Float64, Vector2, Vector3, Vector4, String, Enum, Hash32, Hash64, Id32, Id64, ComputeHash32, ComputeHash64", false);
             builder.WithThumbnail(user.GetAvatarUrl(ImageFormat.Auto));
             builder.WithColor(DiscordColor.Green);
             await channel.SendMessageAsync("", builder.Build());
