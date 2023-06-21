@@ -454,6 +454,8 @@ namespace JosephSeedBot
         public bool ByCommand { set; get; }
 
         public bool DeleteCommand { set; get; }
+
+        public bool ReplyToMessage { set; get; }
     }
 
     class Starboard

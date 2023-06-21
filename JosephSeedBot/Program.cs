@@ -30,7 +30,7 @@ namespace JosephSeedBot
     class Program
     {
         public EventId BotEventId;
-        public static string m_Path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
         public const string version = "20230518-2000";
@@ -828,9 +828,16 @@ namespace JosephSeedBot
         {
             message = message.ToLower();
 
+            string[] msgParts = null;
             bool process = false;
             OwnCommand c = null;
             string messageClean = message.Replace(commandsPrefix, "");
+
+            if (messageClean.Contains(' '))
+            {
+                msgParts = messageClean.Split(' ');
+                messageClean = msgParts[0];
+            }
 
             foreach (KeyValuePair<string, OwnCommand> oc in ownCommands)
             {
@@ -947,6 +954,11 @@ namespace JosephSeedBot
 
                 if (c.Respond)
                     await e.Message.RespondAsync(dmb);
+                else if (c.ReplyToMessage && msgParts != null)
+                {
+                    var chn = await e.Channel.GetMessageAsync(ulong.Parse(msgParts[1]));
+                    await chn.RespondAsync(dmb);
+                }
                 else
                     await e.Channel.SendMessageAsync(dmb);
 
@@ -1578,6 +1590,7 @@ namespace JosephSeedBot
                     c.ByPlain = command.Attribute("ByPlain").Value == "1";
                     c.ByCommand = command.Attribute("ByCommand").Value == "1";
                     c.DeleteCommand = command.Attribute("DeleteCommand").Value == "1";
+                    c.ReplyToMessage = command.Attribute("ReplyToMessage").Value == "1";
                     c.Files = new();
                     c.SelectRandom = new();
                     c.Words = new();
