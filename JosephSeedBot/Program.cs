@@ -33,7 +33,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
-        public const string version = "20230622-1030";
+        public const string version = "20230622-1700";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -956,8 +956,18 @@ namespace JosephSeedBot
                     await e.Message.RespondAsync(dmb);
                 else if (c.ReplyToMessage && msgParts != null)
                 {
-                    var chn = await e.Channel.GetMessageAsync(ulong.Parse(msgParts[1]));
-                    await chn.RespondAsync(dmb);
+                    if (e.Author is DiscordMember callerUser)
+                    {
+                        if (callerUser.Roles.Any(r => r.Id == adminRole || r.Id == moderatorRole))
+                        {
+                            var chn = await e.Channel.GetMessageAsync(ulong.Parse(msgParts[1]));
+
+                            if (!c.Embed)
+                                dmb.Content = chn.Author.Mention + " " + dmb.Content;
+
+                            await chn.RespondAsync(dmb);
+                        }
+                    }
                 }
                 else
                     await e.Channel.SendMessageAsync(dmb);
