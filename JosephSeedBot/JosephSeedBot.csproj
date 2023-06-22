@@ -107,7 +107,7 @@
 	  <PublishSingleFile>true</PublishSingleFile>
       <SelfContained>true</SelfContained>
 	  <IncludeAllContentForSelfExtract>false</IncludeAllContentForSelfExtract>
-	  <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+	  <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
 	  <DebugType>embedded</DebugType>
 
     <OutputPath>..\bin\</OutputPath>

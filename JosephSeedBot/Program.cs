@@ -33,7 +33,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
-        public const string version = "20230518-2000";
+        public const string version = "20230622-1030";
         string token = "";
         string nexusModsApiKey = "";
 
