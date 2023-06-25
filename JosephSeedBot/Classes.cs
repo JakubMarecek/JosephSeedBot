@@ -47,6 +47,11 @@ namespace JosephSeedBot
             for (int i = 0; i < str.Length; i += maxChunkSize)
                 yield return str.Substring(i, Math.Min(maxChunkSize, str.Length - i));
         }
+
+        public static bool Contains(this string text, List<string> strings)
+        {
+
+        }
     }
 
     public static class TimeSpanExtension

@@ -171,6 +171,7 @@ namespace JosephSeedBot
         static string warrantDefMsg = "";
         readonly List<ulong> onlyWithAttachmentChannels = new();
         static string onlyWithAttachmentMsg = "";
+        static List<string> onlyWithAttachmentExcept = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -1963,6 +1964,11 @@ namespace JosephSeedBot
 
             onlyWithAttachmentMsg = root.Element("OnlyWithAttachmentMsg").Value;
 
+            onlyWithAttachmentExcept.Clear();
+            IEnumerable<XElement> onlyWithAttachmentExceptC = root.Element("OnlyWithAttachmentExcept").Elements("Text");
+            foreach (XElement txt in onlyWithAttachmentExceptC)
+                onlyWithAttachmentExcept.Add(txt);
+
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
             DMReplyMsg = root.Element("DMReplyMsg").Value;
@@ -3035,7 +3041,7 @@ namespace JosephSeedBot
                     }
                 }
 
-                if (atts != null && atts.Count() == 0)
+                if (atts != null && atts.Count() == 0 && !msg.Content.Contains(onlyWithAttachmentExcept))
                 {
                     if (onlyWithAttachmentMsg != "")
                     {
