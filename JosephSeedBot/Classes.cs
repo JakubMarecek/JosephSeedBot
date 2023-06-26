@@ -48,9 +48,23 @@ namespace JosephSeedBot
                 yield return str.Substring(i, Math.Min(maxChunkSize, str.Length - i));
         }
 
-        public static bool Contains(this string text, List<string> strings)
+        public static bool Contains(this string text, List<string> strings, bool detectUppercaseLowercase = false)
         {
+            foreach (string str in strings)
+            {
+                if (detectUppercaseLowercase)
+                {
+                    if (text.ToLowerInvariant().Contains(str.ToLowerInvariant()))
+                        return true;
+                }
+                else
+                {
+                    if (text.Contains(str))
+                        return true;
+                }
+            }
 
+            return false;
         }
     }
 

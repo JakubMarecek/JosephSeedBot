@@ -2662,10 +2662,12 @@ namespace JosephSeedBot
                 bool isEveryone = message.Content.Contains("@everyone");
                 bool isHere = message.Content.Contains("@here");
 
-                bool containsUnallowed = false;
-                foreach (string uaw in unallowedWords)
-                    if (message.Content.ToLowerInvariant().Contains(uaw.ToLowerInvariant()))
-                        containsUnallowed = true;
+                //bool containsUnallowed = false;
+                //foreach (string uaw in unallowedWords)
+                //    if (message.Content.ToLowerInvariant().Contains(uaw.ToLowerInvariant()))
+                //        containsUnallowed = true;
+                
+                bool containsUnallowed = message.Content.Contains(unallowedWords, true);
 
                 bool sameMessages = false;
                 if (lastSameMessages.ContainsKey(message.Author.Id))
