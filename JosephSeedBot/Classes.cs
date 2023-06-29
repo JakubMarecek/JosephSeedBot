@@ -544,14 +544,14 @@ namespace JosephSeedBot
 
     class ChannelPermissionsUser
     {
-        public ulong ID { set; get; }
+        public List<ulong> IDs { set; get; }
 
         public List<string> Permissions { set; get; }
     }
 
     class ChannelPermissionsRole
     {
-        public ulong ID { set; get; }
+        public List<ulong> IDs { set; get; }
 
         public List<string> Permissions { set; get; }
     }

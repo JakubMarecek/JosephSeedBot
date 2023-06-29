@@ -10,6 +10,7 @@ using SkiaSharp;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Data;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -32,7 +33,7 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
-        private const bool runningAsTest = false;
+        private const bool runningAsTest = true;
         public const string version = "20230622-1700";
         string token = "";
         string nexusModsApiKey = "";
@@ -172,11 +173,11 @@ namespace JosephSeedBot
         readonly List<ulong> onlyWithAttachmentChannels = new();
         static string onlyWithAttachmentMsg = "";
         static List<string> onlyWithAttachmentExcept = new();
-        static List<ChannelPermissions> channelPermissions = new();
+        static List<ChannelPermissions> channelsPermissions = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
-        private SlashCommandsExtension _slash;
+        public static SlashCommandsExtension _slash;
         System.Timers.Timer aTimer;
         System.Timers.Timer bTimer;
         System.Timers.Timer cTimer;
@@ -815,12 +816,6 @@ namespace JosephSeedBot
                     Settings_Tick(null, null);
                     await e.Channel.SendMessageAsync($"{cultEmoteI} Settings loaded!");
                 }*/
-
-                if (e.Message.Content == $"{commandsPrefix}slashrefresh")
-                {
-                    await _slash.RefreshCommands();
-                    await e.Channel.SendMessageAsync($"{cultEmoteI} Slash commands refreshed!");
-                }
             });
 
             await Task.CompletedTask;
@@ -1968,7 +1963,52 @@ namespace JosephSeedBot
             onlyWithAttachmentExcept.Clear();
             IEnumerable<XElement> onlyWithAttachmentExceptC = root.Element("OnlyWithAttachmentExcept").Elements("Text");
             foreach (XElement txt in onlyWithAttachmentExceptC)
-                onlyWithAttachmentExcept.Add(txt);
+                onlyWithAttachmentExcept.Add(txt.Value);
+
+            channelsPermissions.Clear();
+            IEnumerable<XElement> channelPermissionsC = root.Element("ChannelsPermissions").Elements("ChannelPermissions");
+            foreach (XElement chP in channelPermissionsC)
+            {
+                ChannelPermissions channelPermissions = new();
+                channelPermissions.Channels = new();
+                channelPermissions.Users = new();
+                channelPermissions.Roles = new();
+
+                foreach (var channel in chP.Element("Channels").Elements("Channel"))
+                    channelPermissions.Channels.Add(ulong.Parse(channel.Value));
+
+                foreach (var role in chP.Element("Roles").Elements("Role"))
+                {
+                    ChannelPermissionsRole r = new();
+                    r.IDs = new();
+                    r.Permissions = new();
+
+                    foreach (var id in role.Elements("ID"))
+                        r.IDs.Add(ulong.Parse(id.Value));
+
+                    foreach (var perm in role.Elements("Permission"))
+                        r.Permissions.Add(perm.Value);
+
+                    channelPermissions.Roles.Add(r);
+                }
+
+                foreach (var member in chP.Element("Users").Elements("User"))
+                {
+                    ChannelPermissionsUser r = new();
+                    r.IDs = new();
+                    r.Permissions = new();
+
+                    foreach (var id in member.Elements("ID"))
+                        r.IDs.Add(ulong.Parse(id.Value));
+
+                    foreach (var perm in member.Elements("Permission"))
+                        r.Permissions.Add(perm.Value);
+
+                    channelPermissions.Users.Add(r);
+                }
+
+                channelsPermissions.Add(channelPermissions);
+            }
 
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
@@ -3061,48 +3101,108 @@ namespace JosephSeedBot
             }
         }
 
-        private async void SetChannelPermissions(MessageCreateEventArgs e)
+        public static async void SetChannelPermissions(CommandContext ctx)
         {
-            var lEveryoneRoleOfYourServer = e.Guild.GetRole(e.Guild.Id);
+            var lEveryoneRoleOfYourServer = ctx.Guild.GetRole(ctx.Guild.Id);
 
-            foreach (var chP in channelPermissions)
+            foreach (var chP in channelsPermissions)
             {
                 List<DiscordOverwriteBuilder> permsBuilder = new();
 
                 foreach (var member in chP.Users)
                 {
-                    var mem = await e.Guild.GetMemberAsync(member.ID);
+                    foreach (var id in member.IDs)
+                    {
+                        var mem = await ctx.Guild.GetMemberAsync(id);
 
-                    var pb = new DiscordOverwriteBuilder(mem);
-                    pb.Deny(Permissions.All);
+                        var pb = new DiscordOverwriteBuilder(mem);
+                        pb.Deny(Permissions.All);
 
-                    foreach (var perm in member.Permissions)
-                        pb.Allow(Permissions.AccessChannels); // todo parse
+                        foreach (var perm in member.Permissions)
+                            pb.Allow(ParsePermission(perm));
 
-                    permsBuilder.Add(pb);
+                        permsBuilder.Add(pb);
+                    }
                 }
 
                 foreach (var role in chP.Roles)
                 {
-                    var rl = e.Guild.GetRole(role.ID);
+                    foreach (var id in role.IDs)
+                    {
+                        var rl = ctx.Guild.GetRole(id);
 
-                    var pb = new DiscordOverwriteBuilder(rl);
-                    pb.Deny(Permissions.All);
+                        var pb = new DiscordOverwriteBuilder(rl);
+                        pb.Deny(Permissions.All);
 
-                    foreach (var perm in role.Permissions)
-                        pb.Allow(Permissions.AccessChannels); // todo parse
+                        foreach (var perm in role.Permissions)
+                            pb.Allow(ParsePermission(perm));
 
-                    permsBuilder.Add(pb);
+                        permsBuilder.Add(pb);
+                    }
                 }
 
                 foreach (var chn in chP.Channels)
                 {
-                    DiscordChannel channel = e.Guild.GetChannel(chn);
+                    DiscordChannel channel = ctx.Guild.GetChannel(chn);
                     await channel.ModifyAsync(x => x.PermissionOverwrites = permsBuilder);
                 }
+
+                Thread.Sleep(2000);
             }
 
-            await e.Channel.SendMessageAsync("perms set");
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Permissions were set!");
+        }
+
+        private static Permissions ParsePermission(string inputStr)
+        {
+            Permissions prm = Permissions.None;
+            if (inputStr == "AccessChannels") prm = Permissions.AccessChannels;
+            if (inputStr == "AddReactions") prm = Permissions.AddReactions;
+            if (inputStr == "Administrator") prm = Permissions.Administrator;
+            if (inputStr == "All") prm = Permissions.All;
+            if (inputStr == "AttachFiles") prm = Permissions.AttachFiles;
+            if (inputStr == "BanMembers") prm = Permissions.BanMembers;
+            if (inputStr == "ChangeNickname") prm = Permissions.ChangeNickname;
+            if (inputStr == "CreateInstantInvite") prm = Permissions.CreateInstantInvite;
+            if (inputStr == "CreatePrivateThreads") prm = Permissions.CreatePrivateThreads;
+            if (inputStr == "CreatePublicThreads") prm = Permissions.CreatePublicThreads;
+            if (inputStr == "DeafenMembers") prm = Permissions.DeafenMembers;
+            if (inputStr == "EmbedLinks") prm = Permissions.EmbedLinks;
+            if (inputStr == "KickMembers") prm = Permissions.KickMembers;
+            if (inputStr == "ManageChannels") prm = Permissions.ManageChannels;
+            if (inputStr == "ManageEmojis") prm = Permissions.ManageEmojis;
+            if (inputStr == "ManageEvents") prm = Permissions.ManageEvents;
+            if (inputStr == "ManageGuild") prm = Permissions.ManageGuild;
+            if (inputStr == "ManageMessages") prm = Permissions.ManageMessages;
+            if (inputStr == "ManageNicknames") prm = Permissions.ManageNicknames;
+            if (inputStr == "ManageRoles") prm = Permissions.ManageRoles;
+            if (inputStr == "ManageThreads") prm = Permissions.ManageThreads;
+            if (inputStr == "ManageWebhooks") prm = Permissions.ManageWebhooks;
+            if (inputStr == "MentionEveryone") prm = Permissions.MentionEveryone;
+            if (inputStr == "ModerateMembers") prm = Permissions.ModerateMembers;
+            if (inputStr == "MoveMembers") prm = Permissions.MoveMembers;
+            if (inputStr == "MuteMembers") prm = Permissions.MuteMembers;
+            if (inputStr == "None") prm = Permissions.None;
+            if (inputStr == "PrioritySpeaker") prm = Permissions.PrioritySpeaker;
+            if (inputStr == "ReadMessageHistory") prm = Permissions.ReadMessageHistory;
+            if (inputStr == "RequestToSpeak") prm = Permissions.RequestToSpeak;
+            if (inputStr == "SendMessages") prm = Permissions.SendMessages;
+            if (inputStr == "SendMessagesInThreads") prm = Permissions.SendMessagesInThreads;
+            if (inputStr == "SendTtsMessages") prm = Permissions.SendTtsMessages;
+            if (inputStr == "Speak") prm = Permissions.Speak;
+            if (inputStr == "StartEmbeddedActivities") prm = Permissions.StartEmbeddedActivities;
+            if (inputStr == "Stream") prm = Permissions.Stream;
+            if (inputStr == "UseApplicationCommands") prm = Permissions.UseApplicationCommands;
+            if (inputStr == "UseExternalEmojis") prm = Permissions.UseExternalEmojis;
+            if (inputStr == "UseExternalStickers") prm = Permissions.UseExternalStickers;
+            if (inputStr == "UsePrivateThreads") prm = Permissions.UsePrivateThreads;
+            if (inputStr == "UsePublicThreads") prm = Permissions.UsePublicThreads;
+            if (inputStr == "UseSlashCommands") prm = Permissions.UseSlashCommands;
+            if (inputStr == "UseVoice") prm = Permissions.UseVoice;
+            if (inputStr == "UseVoiceDetection") prm = Permissions.UseVoiceDetection;
+            if (inputStr == "ViewAuditLog") prm = Permissions.ViewAuditLog;
+            return prm;
         }
 
 
@@ -4623,6 +4723,29 @@ namespace JosephSeedBot
 
     public class InfoModule : BaseCommandModule
     {
+        [Command("slashrefresh")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task SlashRefreshAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program._slash.RefreshCommands();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Slash commands refreshed!");
+        }
+
+        [Command("perms")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task PermsAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            Program.SetChannelPermissions(ctx);
+        }
+
         [Command("a-say")]
         [Hidden]
         [RequireAdminRoleCommands]
@@ -4933,132 +5056,6 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
         }
-
-        [Command("help")]
-        [Description("Show help.")]
-        public async Task HelpAsync(CommandContext ctx)
-        {
-            await ctx.TriggerTypingAsync();
-
-            await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
-        }
-
-        [Command("helprot")]
-        [Description("Show help.")]
-        public async Task HelpRotAsync(CommandContext ctx)
-        {
-            await ctx.TriggerTypingAsync();
-
-            await Program.HelpRotation(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
-        }
-
-        [Command("serverinfo")]
-        [Description("Show info about the server.")]
-        public async Task ServerInfoAsync(CommandContext ctx)
-        {
-            await ctx.TriggerTypingAsync();
-
-            await Program.ServerInfo(ctx.Client, ctx.Channel, ctx.Guild);
-        }
-
-        [Command("user")]
-        [Aliases("userinfo", "whois", "member", "profile")]
-        [Description("Get info about an user.")]
-        public async Task UserAsync(CommandContext ctx, DiscordMember user)
-        {
-            await ctx.TriggerTypingAsync();
-
-            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, user, false);
-            await ctx.Channel.SendMessageAsync("", em);
-        }
-
-        [Command("avatar")]
-        [Description("Get user's avatar.")]
-        public async Task AvatarAsync(CommandContext ctx, DiscordMember user)
-        {
-            await ctx.TriggerTypingAsync();
-
-            DiscordEmbed em = Program.UserAvatar(ctx.Client, user);
-            await ctx.Channel.SendMessageAsync("", em);
-        }
-
-        [Command("sector")]
-        [Description("Return worldsector ID from position.")]
-        public async Task SectorAsync(CommandContext ctx, string position)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSector(ctx.Client, position));
-        }
-
-        [Command("crc")]
-        [Description("Make CRC from entered string.")]
-        public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingCRC(ctx.Client, message, type));
-        }
-
-        [Command("readable")]
-        [Description("Convert a BinHex value to defined type.")]
-        public async Task ReadableAsync(CommandContext ctx, string type, string value)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingReadable(ctx.Client, value, type));
-        }
-
-        [Command("binhex")]
-        [Description("Convert a defined type to BinHex value.")]
-        public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingBinHex(ctx.Client, value, type));
-        }
-
-        [Command("lookup")]
-        [Description("Will search in known filelist or in known strings list for entered hash.")]
-        public async Task LookupAsync(CommandContext ctx, string type, string hash)
-        {
-            await ctx.TriggerTypingAsync();
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            var message = await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Formatter.Italic("Searching...")}");
-
-            SupportCommandsClass.ConvertingLookup(ctx.Client, message, type, hash);
-        }
-
-        [Command("swap")]
-        [Aliases("reverse")]
-        [Description("Swap HEX string endianness.")]
-        public async Task SwapAsync(CommandContext ctx, string hex)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSwap(ctx.Client, hex));
-        }
-
-        [Command("lower")]
-        [Description("Make string lowercase.")]
-        public async Task LowerAsync(CommandContext ctx, [RemainingText] string str)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
-        }
-
-        [Command("color")]
-        [Description("Converts RGBA color to Vector4 or HTML HEX and vice versa.")]
-        public async Task ColorAsync(CommandContext ctx, string type, string color)
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingColor(ctx.Client, type, color));
-        }
-
-        [Command("rotation")]
-        [Description("Converts between various rotation formats.")]
-        public async Task RotationAsync(CommandContext ctx, string act, string src, string p1 = "", string p2 = "", string p3 = "")
-        {
-            await ctx.TriggerTypingAsync();
-            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertRotation(ctx.Client, act, src, p1, p2, p3));
-        }
-
         [Command("ban")]
         [Hidden]
         [RequireAdminRoleCommands]
@@ -5409,7 +5406,133 @@ namespace JosephSeedBot
 
             await Task.CompletedTask;
         }
-        
+
+        [Command("help")]
+        [Description("Show help.")]
+        public async Task HelpAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program.Help(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
+        }
+
+        [Command("helprot")]
+        [Description("Show help.")]
+        public async Task HelpRotAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program.HelpRotation(ctx.Client, ctx.Guild.CurrentMember, ctx.Channel);
+        }
+
+        [Command("serverinfo")]
+        [Description("Show info about the server.")]
+        public async Task ServerInfoAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            await Program.ServerInfo(ctx.Client, ctx.Channel, ctx.Guild);
+        }
+
+        [Command("user")]
+        [Aliases("userinfo", "whois", "member", "profile")]
+        [Description("Get info about an user.")]
+        public async Task UserAsync(CommandContext ctx, DiscordMember user)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmbed em = Program.UserJoinedMsg(ctx.Client, user, false);
+            await ctx.Channel.SendMessageAsync("", em);
+        }
+
+        [Command("avatar")]
+        [Description("Get user's avatar.")]
+        public async Task AvatarAsync(CommandContext ctx, DiscordMember user)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmbed em = Program.UserAvatar(ctx.Client, user);
+            await ctx.Channel.SendMessageAsync("", em);
+        }
+
+        [Command("sector")]
+        [Description("Return worldsector ID from position.")]
+        public async Task SectorAsync(CommandContext ctx, string position)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSector(ctx.Client, position));
+        }
+
+        [Command("crc")]
+        [Description("Make CRC from entered string.")]
+        public async Task CrcAsync(CommandContext ctx, int type, [RemainingText] string message)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingCRC(ctx.Client, message, type));
+        }
+
+        [Command("readable")]
+        [Description("Convert a BinHex value to defined type.")]
+        public async Task ReadableAsync(CommandContext ctx, string type, string value)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingReadable(ctx.Client, value, type));
+        }
+
+        [Command("binhex")]
+        [Description("Convert a defined type to BinHex value.")]
+        public async Task BinHexAsync(CommandContext ctx, string type, [RemainingText] string value)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingBinHex(ctx.Client, value, type));
+        }
+
+        [Command("lookup")]
+        [Description("Will search in known filelist or in known strings list for entered hash.")]
+        public async Task LookupAsync(CommandContext ctx, string type, string hash)
+        {
+            await ctx.TriggerTypingAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            var message = await ctx.Channel.SendMessageAsync($"{cultEmoteI} {Formatter.Italic("Searching...")}");
+
+            SupportCommandsClass.ConvertingLookup(ctx.Client, message, type, hash);
+        }
+
+        [Command("swap")]
+        [Aliases("reverse")]
+        [Description("Swap HEX string endianness.")]
+        public async Task SwapAsync(CommandContext ctx, string hex)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingSwap(ctx.Client, hex));
+        }
+
+        [Command("lower")]
+        [Description("Make string lowercase.")]
+        public async Task LowerAsync(CommandContext ctx, [RemainingText] string str)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingLower(ctx.Client, str));
+        }
+
+        [Command("color")]
+        [Description("Converts RGBA color to Vector4 or HTML HEX and vice versa.")]
+        public async Task ColorAsync(CommandContext ctx, string type, string color)
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertingColor(ctx.Client, type, color));
+        }
+
+        [Command("rotation")]
+        [Description("Converts between various rotation formats.")]
+        public async Task RotationAsync(CommandContext ctx, string act, string src, string p1 = "", string p2 = "", string p3 = "")
+        {
+            await ctx.TriggerTypingAsync();
+            await ctx.Channel.SendMessageAsync(SupportCommandsClass.ConvertRotation(ctx.Client, act, src, p1, p2, p3));
+        }
+
+
         /*[Command("say")]
         [Summary("Echoes a message.")]
         public Task SayAsync([Remainder][Summary("The text to echo")] string echo)
@@ -5600,7 +5723,7 @@ namespace JosephSeedBot
 
             return ffmpeg.StandardOutput.BaseStream;
         }*/
-        
+
         /*
         [Command("radio")]
         [Description("Loads radio list.")]
