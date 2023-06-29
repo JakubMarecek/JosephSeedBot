@@ -172,6 +172,7 @@ namespace JosephSeedBot
         readonly List<ulong> onlyWithAttachmentChannels = new();
         static string onlyWithAttachmentMsg = "";
         static List<string> onlyWithAttachmentExcept = new();
+        static List<ChannelPermissions> channelPermissions = new();
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -3058,6 +3059,50 @@ namespace JosephSeedBot
             {
                 Console.WriteLine(ex.ToString());
             }
+        }
+
+        private async void SetChannelPermissions(MessageCreateEventArgs e)
+        {
+            var lEveryoneRoleOfYourServer = e.Guild.GetRole(e.Guild.Id);
+
+            foreach (var chP in channelPermissions)
+            {
+                List<DiscordOverwriteBuilder> permsBuilder = new();
+
+                foreach (var member in chP.Users)
+                {
+                    var mem = await e.Guild.GetMemberAsync(member.ID);
+
+                    var pb = new DiscordOverwriteBuilder(mem);
+                    pb.Deny(Permissions.All);
+
+                    foreach (var perm in member.Permissions)
+                        pb.Allow(Permissions.AccessChannels); // todo parse
+
+                    permsBuilder.Add(pb);
+                }
+
+                foreach (var role in chP.Roles)
+                {
+                    var rl = e.Guild.GetRole(role.ID);
+
+                    var pb = new DiscordOverwriteBuilder(rl);
+                    pb.Deny(Permissions.All);
+
+                    foreach (var perm in role.Permissions)
+                        pb.Allow(Permissions.AccessChannels); // todo parse
+
+                    permsBuilder.Add(pb);
+                }
+
+                foreach (var chn in chP.Channels)
+                {
+                    DiscordChannel channel = e.Guild.GetChannel(chn);
+                    await channel.ModifyAsync(x => x.PermissionOverwrites = permsBuilder);
+                }
+            }
+
+            await e.Channel.SendMessageAsync("perms set");
         }
 
 

@@ -532,4 +532,27 @@ namespace JosephSeedBot
 
         public string Message { set; get; }
     }
+
+    class ChannelPermissions
+    {
+        public List<ulong> Channels { set; get; }
+
+        public List<ChannelPermissionsUser> Users { get; set; }
+
+        public List<ChannelPermissionsRole> Roles { get; set; }
+    }
+
+    class ChannelPermissionsUser
+    {
+        public ulong ID { set; get; }
+
+        public List<string> Permissions { set; get; }
+    }
+
+    class ChannelPermissionsRole
+    {
+        public ulong ID { set; get; }
+
+        public List<string> Permissions { set; get; }
+    }
 }
