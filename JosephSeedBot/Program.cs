@@ -3103,55 +3103,68 @@ namespace JosephSeedBot
 
         public static async void SetChannelPermissions(CommandContext ctx)
         {
-            var lEveryoneRoleOfYourServer = ctx.Guild.GetRole(ctx.Guild.Id);
-
-            foreach (var chP in channelsPermissions)
+            try
             {
-                List<DiscordOverwriteBuilder> permsBuilder = new();
+                DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, cultEmote);
+                var mid = await ctx.Channel.SendMessageAsync($"{cultEmoteI} *Setting permissions, please wait...*");
 
-                foreach (var member in chP.Users)
+                var lEveryoneRoleOfYourServer = ctx.Guild.GetRole(ctx.Guild.Id);
+
+                foreach (var chP in channelsPermissions)
                 {
-                    foreach (var id in member.IDs)
+                    List<DiscordOverwriteBuilder> permsBuilder = new();
+
+                    foreach (var member in chP.Users)
                     {
-                        var mem = await ctx.Guild.GetMemberAsync(id);
+                        foreach (var id in member.IDs)
+                        {
+                            var mem = await ctx.Guild.GetMemberAsync(id);
 
-                        var pb = new DiscordOverwriteBuilder(mem);
-                        pb.Deny(Permissions.All);
+                            var pb = new DiscordOverwriteBuilder(mem);
+                            pb.Deny(Permissions.All);
 
-                        foreach (var perm in member.Permissions)
-                            pb.Allow(ParsePermission(perm));
+                            foreach (var perm in member.Permissions)
+                                pb.Allow(ParsePermission(perm));
 
-                        permsBuilder.Add(pb);
+                            permsBuilder.Add(pb);
+                        }
                     }
-                }
 
-                foreach (var role in chP.Roles)
-                {
-                    foreach (var id in role.IDs)
+                    foreach (var role in chP.Roles)
                     {
-                        var rl = ctx.Guild.GetRole(id);
+                        foreach (var id in role.IDs)
+                        {
+                            var rl = ctx.Guild.GetRole(id);
 
-                        var pb = new DiscordOverwriteBuilder(rl);
-                        pb.Deny(Permissions.All);
+                            var pb = new DiscordOverwriteBuilder(rl);
+                            pb.Deny(Permissions.All);
 
-                        foreach (var perm in role.Permissions)
-                            pb.Allow(ParsePermission(perm));
+                            foreach (var perm in role.Permissions)
+                                pb.Allow(ParsePermission(perm));
 
-                        permsBuilder.Add(pb);
+                            permsBuilder.Add(pb);
+                        }
                     }
+
+                    Thread.Sleep(1000);
+
+                    foreach (var chn in chP.Channels)
+                    {
+                        DiscordChannel channel = ctx.Guild.GetChannel(chn);
+                        await channel.ModifyAsync(x => x.PermissionOverwrites = permsBuilder);
+
+                        Thread.Sleep(500);
+                    }
+
+                    Thread.Sleep(2000);
                 }
 
-                foreach (var chn in chP.Channels)
-                {
-                    DiscordChannel channel = ctx.Guild.GetChannel(chn);
-                    await channel.ModifyAsync(x => x.PermissionOverwrites = permsBuilder);
-                }
-
-                Thread.Sleep(2000);
+                await mid.ModifyAsync($"{cultEmoteI} Permissions were set!");
             }
-
-            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, cultEmote);
-            await ctx.Channel.SendMessageAsync($"{cultEmoteI} Permissions were set!");
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
         }
 
         private static Permissions ParsePermission(string inputStr)
