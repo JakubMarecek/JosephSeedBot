@@ -33,8 +33,8 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
-        private const bool runningAsTest = true;
-        public const string version = "20230622-1700";
+        private const bool runningAsTest = false;
+        public const string version = "20230712-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -78,6 +78,7 @@ namespace JosephSeedBot
 
         //const ulong rolesMessageID = 864459260587278336;
 
+        public static ulong ownerRole = 0;
         public static ulong adminRole = 0;
         public static ulong moderatorRole = 0;
         static ulong boostRole = 0;
@@ -174,6 +175,9 @@ namespace JosephSeedBot
         static string onlyWithAttachmentMsg = "";
         static List<string> onlyWithAttachmentExcept = new();
         static List<ChannelPermissions> channelsPermissions = new();
+        public static string menuCtxDupl = "";
+        public static string menuCtxLang = "";
+        public static string menuCtxRules = "";
 
         private DiscordClient _client;
         private CommandsNextExtension _commands;
@@ -955,7 +959,7 @@ namespace JosephSeedBot
                 {
                     if (e.Author is DiscordMember callerUser)
                     {
-                        if (callerUser.Roles.Any(r => r.Id == adminRole || r.Id == moderatorRole))
+                        if (callerUser.Roles.Any(r => r.Id == ownerRole || r.Id == adminRole || r.Id == moderatorRole))
                         {
                             var chn = await e.Channel.GetMessageAsync(ulong.Parse(msgParts[1]));
 
@@ -2010,6 +2014,10 @@ namespace JosephSeedBot
                 channelsPermissions.Add(channelPermissions);
             }
 
+            menuCtxDupl = root.Element("MenuCtxDupl").Value;
+            menuCtxLang = root.Element("MenuCtxLang").Value;
+            menuCtxRules = root.Element("MenuCtxRules").Value;
+
             askMsg = root.Element("AskMsg").Value;
             replyMsg = root.Element("ReplyMsg").Value;
             DMReplyMsg = root.Element("DMReplyMsg").Value;
@@ -2051,6 +2059,7 @@ namespace JosephSeedBot
             channelInfoBoostTier = ulong.Parse(root.Element("ChannelInfoBoostTier").Value);
             channelInfoStickers = ulong.Parse(root.Element("ChannelInfoStickers").Value);
 
+            ownerRole = ulong.Parse(root.Element("OwnerRole").Value);
             adminRole = ulong.Parse(root.Element("AdminRole").Value);
             moderatorRole = ulong.Parse(root.Element("ModeratorRole").Value);
             boostRole = ulong.Parse(root.Element("BoostRole").Value);
@@ -4718,7 +4727,7 @@ namespace JosephSeedBot
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.TargetMessage.RespondAsync($"{cultEmoteI} ");
-        }
+        }*/
 
         [ContextMenu(ApplicationCommandType.MessageContextMenu, "Duplicate")]
         [RequireAdminRole]
@@ -4730,8 +4739,34 @@ namespace JosephSeedBot
             await ctx.DeleteResponseAsync();
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
-            await ctx.TargetMessage.RespondAsync($"{cultEmoteI} ");
-        }*/
+            await ctx.TargetMessage.RespondAsync($"{cultEmoteI} {ctx.TargetMessage.Author.Mention} {Program.menuCtxDupl}");
+        }
+
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Language")]
+        [RequireAdminRole]
+        [RequireGuildContext]
+        public async Task LanguageMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.DeleteResponseAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.TargetMessage.RespondAsync($"{cultEmoteI} {ctx.TargetMessage.Author.Mention} {Program.menuCtxLang}");
+        }
+
+        [ContextMenu(ApplicationCommandType.MessageContextMenu, "Rules")]
+        [RequireAdminRole]
+        [RequireGuildContext]
+        public async Task RulesMenu(ContextMenuContext ctx)
+        {
+            await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
+
+            await ctx.DeleteResponseAsync();
+
+            DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
+            await ctx.TargetMessage.RespondAsync($"{cultEmoteI} {ctx.TargetMessage.Author.Mention} {Program.menuCtxRules}");
+        }
     }
 
     public class InfoModule : BaseCommandModule
@@ -5069,6 +5104,7 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
         }
+        
         [Command("ban")]
         [Hidden]
         [RequireAdminRoleCommands]

@@ -6,10 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DSharpPlus" Version="5.0.0-nightly-01612" />
-    <PackageReference Include="DSharpPlus.CommandsNext" Version="5.0.0-nightly-01612" />
-    <PackageReference Include="DSharpPlus.SlashCommands" Version="5.0.0-nightly-01612" />
-    <PackageReference Include="DSharpPlus.VoiceNext" Version="5.0.0-nightly-01612" />
+    <PackageReference Include="DSharpPlus" Version="5.0.0-nightly-01633" />
+    <PackageReference Include="DSharpPlus.CommandsNext" Version="5.0.0-nightly-01633" />
+    <PackageReference Include="DSharpPlus.SlashCommands" Version="5.0.0-nightly-01633" />
+    <PackageReference Include="DSharpPlus.VoiceNext" Version="5.0.0-nightly-01633" />
     <PackageReference Include="SkiaSharp" Version="2.88.3" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.3" />
   </ItemGroup>
@@ -104,11 +104,11 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
 
-	  <PublishSingleFile>true</PublishSingleFile>
+	  <!--<PublishSingleFile>true</PublishSingleFile>
       <SelfContained>true</SelfContained>
 	  <IncludeAllContentForSelfExtract>false</IncludeAllContentForSelfExtract>
 	  <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
-	  <DebugType>embedded</DebugType>
+	  <DebugType>embedded</DebugType>-->
 
     <OutputPath>..\bin\</OutputPath>
 

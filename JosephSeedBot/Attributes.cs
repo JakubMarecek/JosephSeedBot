@@ -52,7 +52,7 @@ namespace JosephSeedBot
         {
             if (ctx.Member is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                if (!callerUser.Roles.Any(r => r.Id == Program.ownerRole || r.Id == Program.adminRole || r.Id == Program.moderatorRole))
                 {
                     await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
                     await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("\u2757 You can't use that."));
