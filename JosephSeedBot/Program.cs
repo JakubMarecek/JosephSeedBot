@@ -34,7 +34,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
-        public const string version = "20230712-1730";
+        public const string version = "20230713-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -834,7 +834,7 @@ namespace JosephSeedBot
             OwnCommand c = null;
             string messageClean = message.Replace(commandsPrefix, "");
 
-            if (messageClean.Contains(' '))
+            if (messageClean.Contains(' ') && message.StartsWith(commandsPrefix))
             {
                 msgParts = messageClean.Split(' ');
                 messageClean = msgParts[0];
