@@ -34,7 +34,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
-        public const string version = "20230712-0100";
+        public const string version = "20230712-1730";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -284,7 +284,7 @@ namespace JosephSeedBot
                 _client.GuildBanAdded += Client_GuildBanAdded;
                 _client.GuildBanRemoved += Client_GuildBanRemoved;
                 _client.GuildMemberUpdated += Client_GuildMemberUpdated;
-                _client.Ready += Client_Ready;
+                _client.SessionCreated += Client_Ready;
             }
             if (runningAsTest)
             {
@@ -1118,7 +1118,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_Ready(DiscordClient sender, ReadyEventArgs e)
+        private async Task Client_Ready(DiscordClient sender, SessionReadyEventArgs e)
         {
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
@@ -1325,10 +1325,15 @@ namespace JosephSeedBot
                 _client.Logger.LogInformation(BotEventId, "Status server update.");
 
                 var chMembers = await _client.GetChannelAsync(channelInfoMembers);
+                Thread.Sleep(1000);
                 var chEmojis = await _client.GetChannelAsync(channelInfoEmojis);
+                Thread.Sleep(1000);
                 var chHeralds = await _client.GetChannelAsync(channelInfoHeralds);
+                Thread.Sleep(1000);
                 var chModders = await _client.GetChannelAsync(channelInfoModders);
+                Thread.Sleep(1000);
                 var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
+                Thread.Sleep(1000);
                 var chStickers = await _client.GetChannelAsync(channelInfoStickers);
 
                 var guild = chMembers.Guild;

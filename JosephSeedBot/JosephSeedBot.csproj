@@ -104,11 +104,11 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
 
-	  <!--<PublishSingleFile>true</PublishSingleFile>
-      <SelfContained>true</SelfContained>
+	  <PublishSingleFile>true</PublishSingleFile>
+	  <SelfContained>true</SelfContained>
 	  <IncludeAllContentForSelfExtract>false</IncludeAllContentForSelfExtract>
 	  <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
-	  <DebugType>embedded</DebugType>-->
+	  <DebugType>embedded</DebugType>
 
     <OutputPath>..\bin\</OutputPath>
 
