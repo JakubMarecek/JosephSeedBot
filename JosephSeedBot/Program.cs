@@ -34,7 +34,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
-        public const string version = "20230713-0100";
+        public const string version = "20230714-0100";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -1335,10 +1335,13 @@ namespace JosephSeedBot
                 var chBoostTier = await _client.GetChannelAsync(channelInfoBoostTier);
                 Thread.Sleep(1000);
                 var chStickers = await _client.GetChannelAsync(channelInfoStickers);
+                Thread.Sleep(1000);
 
                 var guild = chMembers.Guild;
 
                 var members = await guild.GetAllMembersAsync();
+
+                Thread.Sleep(1000);
 
                 string membersCnt = members.Where(u => !u.IsBot).Count().ToString();
                 string emojisCnt = guild.Emojis.Count.ToString();
@@ -1357,23 +1360,35 @@ namespace JosephSeedBot
                 string modders = $"\uD83D\uDD29 Modders: {moddersCnt}";*/
 
                 if (chMembers.Name.Split(':')[1].Trim() != membersCnt)
+                {
                     await chMembers.ModifyAsync(prop => prop.Name = $"{chMembers.Name.Split(':')[0]}: {membersCnt}");
-
+                    Thread.Sleep(1000);
+                }
                 if (chEmojis.Name.Split(':')[1].Trim() != emojisCnt)
+                {
                     await chEmojis.ModifyAsync(prop => prop.Name = $"{chEmojis.Name.Split(':')[0]}: {emojisCnt}");
-
+                    Thread.Sleep(1000);
+                }
                 if (chHeralds.Name.Split(':')[1].Trim() != heraldsCnt)
+                {
                     await chHeralds.ModifyAsync(prop => prop.Name = $"{chHeralds.Name.Split(':')[0]}: {heraldsCnt}");
-
+                    Thread.Sleep(1000);
+                }
                 if (chModders.Name.Split(':')[1].Trim() != moddersCnt)
+                {
                     await chModders.ModifyAsync(prop => prop.Name = $"{chModders.Name.Split(':')[0]}: {moddersCnt}");
-
+                    Thread.Sleep(1000);
+                }
                 if (chBoostTier.Name.Split(':')[1].Trim() != boostTierCnt)
+                {
                     await chBoostTier.ModifyAsync(prop => prop.Name = $"{chBoostTier.Name.Split(':')[0]}: {boostTierCnt}");
-
+                    Thread.Sleep(1000);
+                }
                 if (chStickers.Name.Split(':')[1].Trim() != stickersCnt)
+                {
                     await chStickers.ModifyAsync(prop => prop.Name = $"{chStickers.Name.Split(':')[0]}: {stickersCnt}");
-
+                    Thread.Sleep(1000);
+                }
                 lastSameMessages.Clear();
             }
             catch (Exception ex)

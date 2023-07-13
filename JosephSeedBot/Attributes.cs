@@ -74,7 +74,7 @@ namespace JosephSeedBot
         {
             if (ctx.User is DiscordMember callerUser)
             {
-                if (!callerUser.Roles.Any(r => r.Id == Program.adminRole || r.Id == Program.moderatorRole))
+                if (!callerUser.Roles.Any(r => r.Id == Program.ownerRole || r.Id == Program.adminRole || r.Id == Program.moderatorRole))
                 {
                     await ctx.Channel.SendMessageAsync($"\u2757 You can't use that.");
                     return false;
