@@ -34,7 +34,7 @@ namespace JosephSeedBot
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
         private const bool runningAsTest = false;
-        public const string version = "20230714-0100";
+        public const string version = "20230716-2200";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -289,6 +289,7 @@ namespace JosephSeedBot
             if (runningAsTest)
             {
                 LoadMainSettings();
+                _client.MessageCreated += Client_MessageCreated;
             }
 
             /*_client.ChannelCreated += _client_ChannelCreated;
@@ -2759,9 +2760,7 @@ namespace JosephSeedBot
                     await author.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == memberRole).Single());
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
-                    var roleAdmin = guild.GetRole(adminRole);
-                    var roleModerator = guild.GetRole(moderatorRole);
-                    string msgText = $"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from {roleAdmin.Mention} {roleModerator.Mention}.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.";
+                    string msgText = $"Wow, spamming and posting scams is not allowed here. You got muted, wait for review from <@&{ownerRole}> <@&{adminRole}> <@&{moderatorRole}>.{Environment.NewLine}In case of false detect, you'll be unmuted without any harm.";
 
                     if (unallowedMention)
                         await message.Channel.SendMessageAsync(author.Mention + " " + msgText);
@@ -2776,6 +2775,13 @@ namespace JosephSeedBot
 
                     if (unallowedWordsDelete)
                         await message.DeleteAsync();
+
+                    /*new Task(async () =>
+                    {
+                        Thread.Sleep(1000);
+                        var ch = guild.GetChannel(staffChannelID);
+                        await ch.SendMessageAsync($"Spam warning in {ch.Mention} by {author.Mention}");
+                    });*/
                 }
             }
             catch (Exception ex)
