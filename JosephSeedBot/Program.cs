@@ -2756,6 +2756,7 @@ namespace JosephSeedBot
                 {
                     var author = message.Author as DiscordMember;
                     await author.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == modderRole).Single());
+                    await author.RevokeRoleAsync(guild.Roles.Values.Where(r => r.Id == memberRole).Single());
                     await author.GrantRoleAsync(guild.Roles.Values.Where(r => r.Id == mutedRole).Single());
 
                     var roleAdmin = guild.GetRole(adminRole);
