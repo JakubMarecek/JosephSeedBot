@@ -33,7 +33,7 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
-        private const bool runningAsTest = false;
+        private const bool runningAsTest = true;
         public const string version = "20230716-2200";
         string token = "";
         string nexusModsApiKey = "";
@@ -722,9 +722,9 @@ namespace JosephSeedBot
 
                 if (e.Message.Author != null && !messageCounterDisabled.Contains(e.Channel.Id))
                     MemberMessage(false, e.Message.Author.Id, e.Message.Id);
-                
+
                 DiscordEmbedBuilder builder = new();
-                
+
                 if (e.Message.Author == null)
                 {
                     builder.WithTitle($"Message {e.Message.Id} was deleted");
@@ -793,8 +793,8 @@ namespace JosephSeedBot
                             await Help(_client, _client.CurrentUser, e.Channel);
                         else
                             if (askMsg != "")
-                                await e.Message.RespondAsync(askMsg); //{e.Author.Mention}
-                            //await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
+                            await e.Message.RespondAsync(askMsg); //{e.Author.Mention}
+                                                                  //await e.Message.RespondAsync($"{cultEmoteI} I can't tell you more, ask any admin here."); //{e.Author.Mention}
 
                     return;
                 }
@@ -806,9 +806,9 @@ namespace JosephSeedBot
                     if (!mex)
                         if (replyMsg != "")
                             await e.Message.RespondAsync(replyMsg); //{e.Author.Mention} 
-                        //await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
+                                                                    //await e.Message.RespondAsync($"{cultEmoteI} How can I help you? Ask me {Formatter.InlineCode("help")}."); //{e.Author.Mention} 
 
-                        return;
+                    return;
                 }
 
                 if (ownCommands.Count > 0) // && e.Message.Content.StartsWith(commandsPrefix)
@@ -1162,7 +1162,7 @@ namespace JosephSeedBot
                         st.UsersReacted.Add(ulong.Parse(ur.Value));
 
                     st.ChannelID = ulong.Parse(xmlMessage.Attribute("ChannelID").Value);
-                    
+
                     starboardData.TryAdd(ulong.Parse(xmlMessage.Attribute("ID").Value), st);
                 }
             }
@@ -1340,7 +1340,7 @@ namespace JosephSeedBot
 
                 var guild = chMembers.Guild;
 
-                var members = await guild.GetAllMembersAsync();
+                var members = await guild.GetAllMembersAsync().ToListAsync();
 
                 Thread.Sleep(1000);
 
@@ -1709,7 +1709,7 @@ namespace JosephSeedBot
                     xmlStarboard.Add(xmlMessages);
                     xmlStarboard.Save(m_Path + @"/" + starboardFile);
                 }
-                
+
                 factionRoles.Clear();
                 XDocument docRoles = XDocument.Load(m_Path + @"/a_roles.xml");
                 IEnumerable<XElement> rootRoles = docRoles.Element("Roles").Elements("Role");
@@ -2264,7 +2264,7 @@ namespace JosephSeedBot
 
                     MakeWarrantPicture(e.Member, channel, "Did not behave according to the server rules.");
                 }
-                
+
                 // mute auto add
                 bool oldHasMuteRole = e.RolesBefore.Any(r => r.Id == mutedRole);
                 bool newHasMuteRole = e.RolesAfter.Any(r => r.Id == mutedRole);
@@ -2623,7 +2623,7 @@ namespace JosephSeedBot
 
                     if (!starboardAllowOwnReacts)
                         usersReacted.RemoveAll(a => a.Id == message.Author.Id);
-                    
+
                     if (usersReacted.Count >= starboardEmoteLimit && reacts < usersReacted.Count)
                     {
                         em = reaction.Emoji;
@@ -2674,7 +2674,7 @@ namespace JosephSeedBot
                             var origMess = await channel.GetMessageAsync(starboardData[message.Id].StarboardID);
                             await origMess.ModifyAsync(dmb);
                         }
-                        catch(Exception)
+                        catch (Exception)
                         {
                             //starboardData.Remove(message.Id, out Starboard a);
                         }
@@ -2709,7 +2709,7 @@ namespace JosephSeedBot
                     return;
 
                 int highestWordCount = 0;
-                var Value = message.Content.Split(' '); 
+                var Value = message.Content.Split(' ');
                 Dictionary<string, int> RepeatedWordCount = new();
 
                 for (int i = 0; i < Value.Length; i++)
@@ -2737,7 +2737,7 @@ namespace JosephSeedBot
                 //foreach (string uaw in unallowedWords)
                 //    if (message.Content.ToLowerInvariant().Contains(uaw.ToLowerInvariant()))
                 //        containsUnallowed = true;
-                
+
                 bool containsUnallowed = message.Content.Contains(unallowedWords, true);
 
                 bool sameMessages = false;
@@ -2804,8 +2804,8 @@ namespace JosephSeedBot
                         return;
 
                     if (
-                        message.Content.Length > warnMessages[mChID].Length && 
-                        message.Attachments.Count == 0 && 
+                        message.Content.Length > warnMessages[mChID].Length &&
+                        message.Attachments.Count == 0 &&
                         message.Embeds.Count == 0 &&
                         !message.Content.Contains("http://") &&
                         !message.Content.Contains("https://")
@@ -3245,9 +3245,9 @@ namespace JosephSeedBot
             if (inputStr == "UseApplicationCommands") prm = Permissions.UseApplicationCommands;
             if (inputStr == "UseExternalEmojis") prm = Permissions.UseExternalEmojis;
             if (inputStr == "UseExternalStickers") prm = Permissions.UseExternalStickers;
-            if (inputStr == "UsePrivateThreads") prm = Permissions.UsePrivateThreads;
-            if (inputStr == "UsePublicThreads") prm = Permissions.UsePublicThreads;
-            if (inputStr == "UseSlashCommands") prm = Permissions.UseSlashCommands;
+            //if (inputStr == "UsePrivateThreads") prm = Permissions.UsePrivateThreads;
+            //if (inputStr == "UsePublicThreads") prm = Permissions.UsePublicThreads;
+            //if (inputStr == "UseSlashCommands") prm = Permissions.UseSlashCommands;
             if (inputStr == "UseVoice") prm = Permissions.UseVoice;
             if (inputStr == "UseVoiceDetection") prm = Permissions.UseVoiceDetection;
             if (inputStr == "ViewAuditLog") prm = Permissions.ViewAuditLog;
@@ -3259,7 +3259,7 @@ namespace JosephSeedBot
         public static DiscordEmbed UserJoinedMsg(DiscordClient client, DiscordMember user, bool welcome)
         {
             if (user.IsBot && welcome) return null;
-            
+
             var dateSpan = DateTimeSpan.CompareDates(user.CreationTimestamp.DateTime, DateTime.UtcNow);
             string time = dateSpan.ToFormattedString();
 
@@ -3371,16 +3371,16 @@ namespace JosephSeedBot
 
             builder.AddField("From axis to quaternion", $"Syntax: {Formatter.InlineCode("!rotation axis2quat <source> <type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation axis2quat -4,-10,150 deg")}", false);
             builder.AddField("From quaternion to axis", $"Syntax: {Formatter.InlineCode("!rotation quat2axis <source> <type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation quat2axis -0.02571,-0.06428,0.96431,0.25556 deg")}", false);
-            
+
             builder.AddField("From axis to euler", $"Syntax: {Formatter.InlineCode("!rotation axis2euler <source> <in type> <order> <out type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation axis2euler -4,-10,150 deg XYZ deg")}", false);
             builder.AddField("From euler to axis", $"Syntax: {Formatter.InlineCode("!rotation euler2axis <source> <in type> <order> <out type>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation euler2axis 6.38570,-4.72958,150.57727 deg XYZ deg")}", false);
-            
+
             builder.AddField("From euler to quaternion", $"Syntax: {Formatter.InlineCode("!rotation euler2quat <source> <type> <order>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation euler2quat 6.38570,-4.72958,150.57727 deg XYZ")}", false);
             builder.AddField("From quaternion to euler", $"Syntax: {Formatter.InlineCode("!rotation quat2euler <source> <type> <order>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation quat2euler -0.02571,-0.06428,0.96431,0.25556 deg XYZ")}", false);
-            
+
             builder.AddField("Convert radians to degrees", $"Syntax: {Formatter.InlineCode("!rotation rad2deg <source>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation rad2deg 1.745329")}", false);
             builder.AddField("Convert degrees to radians", $"Syntax: {Formatter.InlineCode("!rotation deg2rad <source>") + Environment.NewLine}Example: {Formatter.InlineCode("!rotation deg2rad 100")}", false);
-            
+
             builder.AddField("The <source>", "Source data of rotation.", false);
             builder.AddField("The <type>", "It can be deg or rad, defines type of input or output.", false);
             builder.AddField("The <order>", "Order of euler rotation. Possible orders are " + string.Join(", ", RotationConverting.EulerOrder), false);
@@ -3494,7 +3494,7 @@ namespace JosephSeedBot
             var dateSpan = DateTimeSpan.CompareDates(guild.CreationTimestamp.DateTime, DateTime.Now);
             string time = dateSpan.ToFormattedString();
 
-            var members = await guild.GetAllMembersAsync();
+            var members = await guild.GetAllMembersAsync().ToListAsync();
 
             int boosters = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count();
 
@@ -4177,7 +4177,7 @@ namespace JosephSeedBot
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
-    
+
         public static async Task Mute(CommandContext ctx, DiscordUser user, string duration = "", [RemainingText] string reason = "")
         {
             await ctx.TriggerTypingAsync();
@@ -4591,7 +4591,7 @@ namespace JosephSeedBot
             await ctx.CreateResponseAsync(InteractionResponseType.DeferredChannelMessageWithSource);
 
             string ret = SupportCommandsClass.ConvertingBinHex(ctx.Client, value, type.GetName());
-           
+
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(ret));
         }
 
@@ -4721,7 +4721,7 @@ namespace JosephSeedBot
 
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(em));
         }
-        
+
         [ContextMenu(ApplicationCommandType.UserContextMenu, "Starboard stats")]
         [RequireGuildContext]
         public async Task StarboardMenu(ContextMenuContext ctx)
@@ -4821,6 +4821,25 @@ namespace JosephSeedBot
             Program.SetChannelPermissions(ctx);
         }
 
+        [Command("permss")]
+        [Hidden]
+        [RequireAdminRoleCommands]
+        public async Task PermssAsync(CommandContext ctx)
+        {
+            await ctx.TriggerTypingAsync();
+
+            List<DiscordOverwriteBuilder> permsBuilder = new();
+
+            var rl = ctx.Guild.GetRole(846424998888734731);
+            var pb = new DiscordOverwriteBuilder(rl);
+            pb.Deny(Permissions.SendVoiceMessages | Permissions.All);
+            permsBuilder.Add(pb);
+
+            DiscordChannel channel = ctx.Guild.GetChannel(1187811138105262081);
+            //var p = channel.PermissionOverwrites;
+            await channel.ModifyAsync(x => x.PermissionOverwrites = permsBuilder);
+        }
+
         [Command("a-say")]
         [Hidden]
         [RequireAdminRoleCommands]
@@ -4852,7 +4871,7 @@ namespace JosephSeedBot
             await ctx.TriggerTypingAsync();
 
             var user = await ctx.Guild.GetMemberAsync(ulong.Parse(userID));
-            
+
             await user.SendMessageAsync(message);
 
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
@@ -4888,7 +4907,7 @@ namespace JosephSeedBot
             var channel = ctx.Guild.GetChannel(ulong.Parse(channelID));
             await channel.SendMessageAsync(dmb);
         }
-        
+
         [Command("a-reply")]
         [Hidden]
         [RequireAdminRoleCommands]
@@ -5023,7 +5042,7 @@ namespace JosephSeedBot
         {
             await ctx.TriggerTypingAsync();
 
-            var messages = await ctx.Channel.GetMessagesAsync(limit);
+            var messages = await ctx.Channel.GetMessagesAsync(limit).ToListAsync();
 
             var filteredMessages = messages.Where(x => (DateTimeOffset.UtcNow - x.Timestamp).TotalDays <= 14);
             var count = filteredMessages.Count();
@@ -5131,7 +5150,7 @@ namespace JosephSeedBot
             DiscordEmoji cultEmoteI = DiscordEmoji.FromGuildEmote(ctx.Client, Program.cultEmote);
             await ctx.Channel.SendMessageAsync($"{cultEmoteI} App running on {runtimeVer}");
         }
-        
+
         [Command("ban")]
         [Hidden]
         [RequireAdminRoleCommands]
@@ -5362,7 +5381,7 @@ namespace JosephSeedBot
 
             await ctx.Channel.SendMessageAsync("", builder.Build());
         }
-        
+
         [Command("infraction")]
         [Aliases("warn")]
         [Hidden]

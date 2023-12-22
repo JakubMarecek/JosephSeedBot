@@ -364,3 +364,5 @@ FodyWeavers.xsd
 /bin_debug/net5.0
 /bin_debug/net6.0
 /bin_debug/net7.0
+/bin_debug/net8.0
+/DSharpPlus-master/
