@@ -33,8 +33,8 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
-        private const bool runningAsTest = true;
-        public const string version = "20230716-2200";
+        private const bool runningAsTest = false;
+        public const string version = "20241026-1600";
         string token = "";
         string nexusModsApiKey = "";
 
@@ -284,7 +284,7 @@ namespace JosephSeedBot
                 _client.GuildBanAdded += Client_GuildBanAdded;
                 _client.GuildBanRemoved += Client_GuildBanRemoved;
                 _client.GuildMemberUpdated += Client_GuildMemberUpdated;
-                _client.SessionCreated += Client_Ready;
+                _client.GuildDownloadCompleted += Client_Ready;
             }
             if (runningAsTest)
             {
@@ -1119,7 +1119,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_Ready(DiscordClient sender, SessionReadyEventArgs e)
+        private async Task Client_Ready(DiscordClient sender, GuildDownloadCompletedEventArgs e)
         {
             sender.Logger.LogInformation(BotEventId, "Client is ready to process events.");
 
@@ -1340,7 +1340,7 @@ namespace JosephSeedBot
 
                 var guild = chMembers.Guild;
 
-                var members = await guild.GetAllMembersAsync().ToListAsync();
+                var members = (await guild.GetAllMembersAsync()).ToList();
 
                 Thread.Sleep(1000);
 
@@ -3494,7 +3494,7 @@ namespace JosephSeedBot
             var dateSpan = DateTimeSpan.CompareDates(guild.CreationTimestamp.DateTime, DateTime.Now);
             string time = dateSpan.ToFormattedString();
 
-            var members = await guild.GetAllMembersAsync().ToListAsync();
+            var members = (await guild.GetAllMembersAsync()).ToList();
 
             int boosters = members.Where(u => u.Roles.Any(r => r.Id == boostRole)).Count();
 
@@ -4832,7 +4832,7 @@ namespace JosephSeedBot
 
             var rl = ctx.Guild.GetRole(846424998888734731);
             var pb = new DiscordOverwriteBuilder(rl);
-            pb.Deny(Permissions.SendVoiceMessages | Permissions.All);
+            pb.Deny(Permissions.All);
             permsBuilder.Add(pb);
 
             DiscordChannel channel = ctx.Guild.GetChannel(1187811138105262081);
@@ -5042,7 +5042,7 @@ namespace JosephSeedBot
         {
             await ctx.TriggerTypingAsync();
 
-            var messages = await ctx.Channel.GetMessagesAsync(limit).ToListAsync();
+            var messages = (await ctx.Channel.GetMessagesAsync(limit)).ToList();
 
             var filteredMessages = messages.Where(x => (DateTimeOffset.UtcNow - x.Timestamp).TotalDays <= 14);
             var count = filteredMessages.Count();
