@@ -1,9 +1,8 @@
 ﻿using DSharpPlus;
-using DSharpPlus.CommandsNext;
-using DSharpPlus.CommandsNext.Attributes;
+using DSharpPlus.Commands;
+using DSharpPlus.Commands.ArgumentModifiers;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
-using DSharpPlus.SlashCommands;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using SkiaSharp;
@@ -33,7 +32,7 @@ namespace JosephSeedBot
         public EventId BotEventId;
         public static string m_Path = Path.GetDirectoryName(AppContext.BaseDirectory);
 
-        private const bool runningAsTest = true;
+        private const bool runningAsTest = false;
         public const string version = "20230716-2200";
         string token = "";
         string nexusModsApiKey = "";
@@ -221,6 +220,15 @@ namespace JosephSeedBot
 
             LoadMainSettings();
 
+            DiscordClientBuilder builder = DiscordClientBuilder.CreateDefault(token, DiscordIntents.AllUnprivileged | DiscordIntents.MessageContents);
+            builder.ConfigureEventHandlers(
+                b => { 
+                    b.HandleMessageCreated(Client_MessageCreated);
+                    b.HandleGuildAvailable(Client_GuildAvailable);
+                }
+            );
+            await builder.ConnectAsync();
+
             _client = new DiscordClient(new DiscordConfiguration
             {
                 MinimumLogLevel = LogLevel.Information,
@@ -286,11 +294,11 @@ namespace JosephSeedBot
                 _client.GuildMemberUpdated += Client_GuildMemberUpdated;
                 _client.SessionCreated += Client_Ready;
             }
-            if (runningAsTest)
+            /*if (runningAsTest)
             {
                 LoadMainSettings();
                 _client.MessageCreated += Client_MessageCreated;
-            }
+            }*/
 
             /*_client.ChannelCreated += _client_ChannelCreated;
             _client.ChannelDeleted += _client_ChannelDeleted;
@@ -603,7 +611,7 @@ namespace JosephSeedBot
         }
         */
 
-        private async Task _client_InviteDeleted(DiscordClient sender, InviteDeleteEventArgs e)
+        private async Task _client_InviteDeleted(DiscordClient sender, InviteDeletedEventArgs e)
         {
             _ = Task.Run(async () =>
             {
@@ -618,7 +626,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task _client_InviteCreated(DiscordClient sender, InviteCreateEventArgs e)
+        private async Task _client_InviteCreated(DiscordClient sender, InviteCreatedEventArgs e)
         {
             _ = Task.Run(async () =>
             {
@@ -667,7 +675,7 @@ namespace JosephSeedBot
             return Task.CompletedTask;
         }
 
-        private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdateEventArgs e)
+        private async Task Client_MessageUpdated(DiscordClient sender, MessageUpdatedEventArgs e)
         {
             if (e.Message == null) return;
 
@@ -713,7 +721,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_MessageDeleted(DiscordClient sender, MessageDeleteEventArgs e)
+        private async Task Client_MessageDeleted(DiscordClient sender, MessageDeletedEventArgs e)
         {
             _ = Task.Run(async () =>
             {
@@ -750,7 +758,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_MessageCreated(DiscordClient sender, MessageCreateEventArgs e)
+        private async Task Client_MessageCreated(DiscordClient sender, MessageCreatedEventArgs e)
         {
             if (e.Message == null) return;
 
@@ -826,7 +834,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task<bool> OwnMessagePost(string message, MessageCreateEventArgs e, bool mention, bool reply)
+        private async Task<bool> OwnMessagePost(string message, MessageCreatedEventArgs e, bool mention, bool reply)
         {
             message = message.ToLower();
 
@@ -1011,7 +1019,7 @@ namespace JosephSeedBot
             return dmb;
         }
 
-        private async Task Client_GuildMemberAdded(DiscordClient s, GuildMemberAddEventArgs e)
+        private async Task Client_GuildMemberAdded(DiscordClient s, GuildMemberAddedEventArgs e)
         {
             _ = Task.Run(async () =>
             {
@@ -1031,7 +1039,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_GuildMemberRemoved(DiscordClient s, GuildMemberRemoveEventArgs e)
+        private async Task Client_GuildMemberRemoved(DiscordClient s, GuildMemberRemovedEventArgs e)
         {
             _ = Task.Run(async () =>
             {
@@ -1056,7 +1064,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_GuildBanRemoved(DiscordClient sender, GuildBanRemoveEventArgs e)
+        private async Task Client_GuildBanRemoved(DiscordClient sender, GuildBanRemovedEventArgs e)
         {
             _ = Task.Run(() =>
             {
@@ -1086,7 +1094,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_GuildBanAdded(DiscordClient sender, GuildBanAddEventArgs e)
+        private async Task Client_GuildBanAdded(DiscordClient sender, GuildBanAddedEventArgs e)
         {
             _ = Task.Run(() =>
             {
@@ -2221,7 +2229,7 @@ namespace JosephSeedBot
             }
         }
 
-        private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdateEventArgs e)
+        private async Task Client_GuildMemberUpdated(DiscordClient s, GuildMemberUpdatedEventArgs e)
         {
             _ = Task.Run(async () =>
             {
@@ -2300,7 +2308,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_MessageReactionAdded(DiscordClient s, MessageReactionAddEventArgs e)
+        private async Task Client_MessageReactionAdded(DiscordClient s, MessageReactionAddedEventArgs e)
         {
             /*_ = Task.Run(async () =>
             {
@@ -2346,7 +2354,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_MessageReactionRemoved(DiscordClient s, MessageReactionRemoveEventArgs e)
+        private async Task Client_MessageReactionRemoved(DiscordClient s, MessageReactionRemovedEventArgs e)
         {
             /*_ = Task.Run(async () =>
             {
@@ -2378,7 +2386,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;
         }
 
-        private async Task Client_ComponentInteractionCreated(DiscordClient sender, ComponentInteractionCreateEventArgs e)
+        private async Task Client_ComponentInteractionCreated(DiscordClient sender, ComponentInteractionCreatedEventArgs e)
         {
             if (e.Id == "btnShowFactions")
             {
@@ -2490,7 +2498,7 @@ namespace JosephSeedBot
             await Task.CompletedTask;*/
         }
 
-        private Task Client_GuildAvailable(DiscordClient sender, GuildCreateEventArgs e)
+        private Task Client_GuildAvailable(DiscordClient sender, GuildCreatedEventArgs e)
         {
             // let's log the name of the guild that was just
             // sent to our client
@@ -2907,7 +2915,7 @@ namespace JosephSeedBot
             }
         }
 
-        private async Task<bool> SavePMSentMessages(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
+        private async Task<bool> SavePMSentMessages(MessageCreatedEventArgs e, MessageUpdatedEventArgs ee)
         {
             if ((e != null && e.Guild == null) || (ee != null && ee.Guild == null))
             {
@@ -2964,7 +2972,7 @@ namespace JosephSeedBot
             return false;
         }
 
-        private async void SameMessage(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
+        private async void SameMessage(MessageCreatedEventArgs e, MessageUpdatedEventArgs ee)
         {
             if (!saveMessagesHistoryFile)
                 return;
@@ -3095,7 +3103,7 @@ namespace JosephSeedBot
             }
         }
 
-        private async void OnlyWithAttachment(MessageCreateEventArgs e, MessageUpdateEventArgs ee)
+        private async void OnlyWithAttachment(MessageCreatedEventArgs e, MessageUpdatedEventArgs ee)
         {
             try
             {
@@ -3203,7 +3211,7 @@ namespace JosephSeedBot
             }
         }
 
-        private static Permissions ParsePermission(string inputStr)
+        private static DiscordPermissions ParsePermission(string inputStr)
         {
             Permissions prm = Permissions.None;
             if (inputStr == "AccessChannels") prm = Permissions.AccessChannels;
